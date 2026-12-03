@@ -271,15 +271,16 @@ static const int16_t PC_FROST[] = {        /* cold early-1980s Swiss new wave, t
     P_NCHAR, 1, P_CRACKLE, 7,
     P_ARC, 30, P_MOTION, 40,
     P_LMEM, 55, -1};
-static const int16_t PC_MOTOR[] = {        /* motorik: one steady pulse, the harmony nearly still, a gliding line */
-    P_TEMPO, 150, P_ROOT, 4, P_MODE, MODE_MIXOLYDIAN,
-    P_SEQ, 65, P_SVOICE, 5, P_SEQOCT, -1, P_SEQLEN, 4, P_DENSITY, 100, P_CUTOFF, 45, P_SWEEP, 55,
-    P_SEQ2, 45, P_S2VOICE, 5, P_SEQ2OCT, -2, P_SEQ2LEN, 8, P_MI3, 0,
-    P_CHORD, 80, P_CVOICE, 1, P_DRIFT, 2, P_PMODE, EN_WALK_HOME,
-    P_LEAD, 50, P_LVOICE, 0, P_LDENS, 35, P_LDIN, 16, P_GLIDE, 45,
-    P_REVERB, 30, P_PHASER, 40,
-    P_ARC, 35, P_MOTION, 55,
-    P_LMEM, 90, -1};
+static const int16_t PC_EISEN[] = {        /* early-1980s Duesseldorf body music: a dry, hard sequenced bass, one chord held
+                                             * dark under it, the drum machine on */
+    P_TEMPO, 124, P_ROOT, 4, P_MODE, MODE_PHRYGIAN, P_EVOLVE, 0,
+    P_SEQ, 70, P_SVOICE, 14, P_SACCENT, 80, P_SEQOCT, -2, P_SEQLEN, 16, P_SEQGRID, 1, P_DENSITY, 90, P_CUTOFF, 42, P_SWEEP, 40,
+    P_SEQ2, 30, P_S2VOICE, 14, P_SEQ2OCT, -1, P_SEQ2LEN, 8, P_MI3, 16,
+    P_CHORD, 45, P_CVOICE, 3, P_CCOL, -45, P_PEDAL, 85, P_DRIFT, 4, P_PMODE, EN_WALK_HOME,
+    P_LEAD, 30, P_LVOICE, 4, P_LDENS, 20, P_LDIN, 16,
+    P_REVERB, 15, P_ECHO, 10,
+    P_ARC, 15, P_MOTION, 30,
+    P_LMEM, 85, -1};
 static const int16_t PC_ARANCIA[] = {        /* solemn baroque synthesizer: organ, brass and a choir-like lead, slow and grave */
     P_TEMPO, 72, P_ROOT, 2, P_MODE, MODE_AEOLIAN,
     P_SEQ, 40, P_SVOICE, 1, P_SEQOCT, -1, P_SEQLEN, 8, P_DENSITY, 50, P_CUTOFF, 60, P_SWEEP, 20,
@@ -329,7 +330,7 @@ static const struct {
     {"Colori", PC_COLORI},
     {"Autostrada", PC_AUTOSTRADA},
     {"Frost", PC_FROST},
-    {"Motor", PC_MOTOR},
+    {"Eisen", PC_EISEN},
     {"Arancia", PC_ARANCIA},
     {"Rabarbaro", PC_RABARBARO},
     {"Schwebung", PC_SCHWEBUNG},
@@ -6445,35 +6446,39 @@ static void control(uint32_t n)                 /* once a chunk: the slow things
         en_loop_glow[i] *= 0.985f;
 }
 
-/* An 1980s drum machine, small (Frost's): a hard kick, a gated snare, closed hats; two bars of eighths and sixteenths
- * at the piece's tempo, from Play. Synthesized; on its own clock (it does not follow a MIDI clock). */
+/* An 1980s drum machine, small: a hard kick, a gated snare, closed hats; a bar of eighths and sixteenths, struck on
+ * the piece's own sixteenths (so on the beat whenever it is switched on, and with a MIDI clock too). Synthesized. */
 volatile uint8_t en_kit, en_kit_pat;
 static float kit_sine(float p) { float x = 2.0f * p - 1.0f; return 4.0f * x * (1.0f - (x < 0 ? -x : x)); }
 static void kit_render(int32_t *out, uint32_t n, float gain)
 {
-    static float left, kp, ke, kf, se, sp, he, hz;
-    static int step, st = 1000000, ht;
-    static uint32_t rnd = 22222u;
+    static float kp, ke, kf, se, sp, he, hz;
+    static int st = 1000000, ht;
+    static uint32_t rnd = 22222u, seen = ~0u;
     uint32_t i;
-    if (!en_kit || !en_playing) {
-        left = ke = se = he = 0.0f;
-        step = 0;
+    if (!en_playing) {
+        seen = ~0u;
+        ke = se = he = 0.0f;
         st = 1000000;
         return;
+    }
+    if (!en_kit) {
+        seen = sixteenth;
+        ke = se = he = 0.0f;
+        st = 1000000;
+        return;
+    }
+    if (sixteenth != seen && sixteenth) {            /* a tick has just sounded (this chunk begins on it) */
+        static const uint16_t KICK[3] = {0x0501u, 0x1111u, 0x0505u};   /* new wave, four on the floor, motorik */
+        const int q = (int)((sixteenth - 1u) & 15u);
+        seen = sixteenth;
+        if (KICK[en_kit_pat % 3u] >> q & 1u) { ke = 1.0f; kf = 170.0f; kp = 0.0f; }
+        if (q == 4 || q == 12) { se = 1.0f; st = 0; sp = 0.0f; }
+        if (!(q & 1) || q == 15) { he = 1.0f; ht = q & 3; }
     }
     for (i = 0; i < n; i++) {
         float w, k, sn = 0.0f, h, v;
         int32_t a;
-        if (left <= 0.0f) {
-            int q = step & 15;
-            left += step_len;
-            static const uint16_t KICK[3] = {0x0501u, 0x1111u, 0x0505u};   /* new wave, four on the floor, motorik */
-            if (KICK[en_kit_pat % 3u] >> q & 1u) { ke = 1.0f; kf = 170.0f; kp = 0.0f; }
-            if (q == 4 || q == 12) { se = 1.0f; st = 0; sp = 0.0f; }
-            if (!(q & 1) || q == 15) { he = 1.0f; ht = q & 3; }
-            step++;
-        }
-        left -= 1.0f;
         rnd = rnd * 1664525u + 1013904223u;
         w = (float)(int32_t)rnd * (1.0f / 2147483648.0f);
         kp += kf / EN_SR; if (kp >= 1.0f) kp -= 1.0f;

@@ -2119,13 +2119,43 @@ static void draw_duck(void)                      /* (BERLIN) right: the echo's l
     cv_text(216 - text_w(&FONT_XS, "ECHO"), 76, &FONT_XS, "ECHO", K_DIM);
 }
 
-static void draw_car(uint32_t now)               /* the main screen, low right: a little car of our own on the road,
-                                                  * its speed the tempo's; still when paused; its lamp beats with the drums */
+static void road_rect(int32_t x, int32_t y, int32_t w, int32_t h, uint16_t c)   /* clipped to the road's window */
+{
+    if (x < 130) w -= 130 - x, x = 130;
+    if (x + w > 234) w = 234 - x;
+    if (w > 0)
+        cv_rect(x, y, w, h, c);
+}
+static void road_wheel(int32_t x, int32_t y, int32_t d, int32_t turn)           /* d across: 10 near, 6 far */
+{
+    const int32_t m = d / 2 - 1;
+    road_rect(x + 2, y, d - 4, d, K_BG);
+    road_rect(x, y + 2, d, d - 4, K_BG);
+    road_rect(x + 1, y + 1, d - 2, d - 2, K_BG);
+    road_rect(x + 2, y + 2, d - 4, d - 4, RGB(188, 190, 198));
+    road_rect(x + m + (turn == 1) - (turn == 3), y + m + (turn == 2) - (turn == 0), 2, 2, K_BG);
+}
+static void road_other(int32_t x, int32_t y, uint16_t c)                        /* a car of the traffic, farther off */
+{
+    road_rect(x + 6, y, 12, 1, c);
+    road_rect(x + 5, y + 1, 14, 4, c);
+    road_rect(x + 7, y + 2, 4, 3, K_BG);
+    road_rect(x + 13, y + 2, 4, 3, K_BG);
+    road_rect(x + 1, y + 5, 24, 5, c);
+    road_rect(x, y + 6, 26, 3, c);
+    road_wheel(x + 3, y + 7, 6, 0);
+    road_wheel(x + 17, y + 7, 6, 0);
+}
+static void draw_car(uint32_t now)               /* the main screen, low right: a little grey car of the 1970s on the
+                                                  * motorway, trees behind, traffic passing and passed; all at the
+                                                  * tempo's speed, still when paused; its lamp beats with the drums */
 {
     static uint32_t last, road, beat;            /* road: 1/256 px; beat: 1/60000 of a beat */
-    uint32_t dt = now - last;
-    int32_t off, i, bob;
-    const int32_t x = 156, y = 111;
+    const uint16_t body = RGB(156, 160, 170), lit = RGB(206, 209, 218), shade = RGB(96, 99, 110),
+                   leaf = RGB(38, 96, 72), leaf_hi = RGB(58, 128, 94), trunk = RGB(98, 80, 44);
+    uint32_t dt = now - last, px;
+    int32_t i, p, bob;
+    const int32_t x = 152, y = 113;
     last = now;
     if (dt > 200u)
         dt = 0;
@@ -2133,36 +2163,55 @@ static void draw_car(uint32_t now)               /* the main screen, low right: 
         road += dt * (uint32_t)proj.par[P_TEMPO] * 256u / 2500u;     /* tempo * 0.4 px a second */
         beat = (beat + dt * (uint32_t)proj.par[P_TEMPO]) % 60000u;
     }
-    off = (int32_t)((road >> 8) % 24u);
+    px = road >> 8;
     bob = en_playing ? (int32_t)(road >> 11 & 1u) : 0;
-    cv_rect(130, 134, 104, 1, K_LINE);                               /* the road, its dashes running back */
-    for (i = 0; i < 6; i++) {
-        int32_t a = 130 + i * 24 - off, b = a + 11;
-        if (a < 130) a = 130;
-        if (b > 234) b = 234;
-        if (b > a)
-            cv_rect(a, 139, b - a, 2, K_DIM);
+    for (i = 0; i < 4; i++) {                                        /* the trees, far: at half the road's speed */
+        static const uint8_t AT[4] = {4, 43, 69, 118}, TALL[4] = {16, 11, 14, 9};
+        const int32_t tx = 130 - 12 + (int32_t)((AT[i] + 140u - (px / 2u) % 140u) % 140u), h = TALL[i], top = 116 - h - 6;
+        road_rect(tx + 4, 116 - 7, 2, 12, trunk);
+        road_rect(tx + 3, top, 4, 2, leaf_hi);
+        road_rect(tx + 1, top + 2, 8, 3, leaf_hi);
+        road_rect(tx, top + 5, 10, h - 6, leaf);
+        road_rect(tx + 2, top + h - 1, 6, 2, leaf);
     }
-    if (en_playing)                                                  /* the air going by */
-        for (i = 0; i < 3; i++)
-            cv_rect(x - 12 - (off + i * 7) % 16, y + 6 + i * 5, 7, 1, K_PULSE_T);
-    cv_round(x + 9, y + bob, 24, 13, 4, K_BELL);                     /* the cab, its windows */
-    cv_rect(x + 13, y + 3 + bob, 7, 6, K_BG);
-    cv_rect(x + 23, y + 3 + bob, 7, 6, K_BG);
-    cv_round(x, y + 9 + bob, 46, 9, 3, K_BELL);                      /* the body */
-    cv_rect(x, y + 11 + bob, 2, 4, K_FROST);                         /* the tail lamp */
-    cv_rect(x + 43, y + 11 + bob, 3, 4, K_CLAP);                     /* the head lamp, and its beam */
+    road_rect(130, 121, 104, 1, K_PANEL);                            /* the far lane's edge */
+    p = (int32_t)((px / 3u + 60u) % 330u);                           /* one overtaking us, left to right */
+    if (p < 132)
+        road_other(104 + p, 111, K_PAD);
+    p = (int32_t)((px * 2u / 3u + 330u) % 470u);                     /* one we overtake, right to left */
+    if (p < 132)
+        road_other(235 - p, 112, K_BASS);
+    road_rect(130, 135, 104, 1, K_LINE);                             /* the road, its dashes running back */
+    for (i = 0; i < 6; i++)
+        road_rect(130 + i * 24 - (int32_t)(px % 24u), 139, 11, 2, K_DIM);
+    {
+        const int32_t cy = y + bob;
+        road_rect(x + 12, cy, 19, 1, lit);                           /* the roof, round at its corners */
+        road_rect(x + 10, cy + 1, 23, 1, lit);
+        road_rect(x + 9, cy + 2, 25, 1, body);
+        road_rect(x + 8, cy + 3, 27, 6, body);
+        road_rect(x + 11, cy + 3, 10, 6, K_PULSE_T);                 /* two windows, a glint */
+        road_rect(x + 23, cy + 3, 9, 6, K_PULSE_T);
+        road_rect(x + 18, cy + 4, 2, 2, K_PULSE);
+        road_rect(x + 29, cy + 4, 2, 2, K_PULSE);
+        road_rect(x + 3, cy + 9, 40, 1, lit);                        /* the body: a short tail, a sloping nose */
+        road_rect(x + 1, cy + 10, 46, 2, body);
+        road_rect(x, cy + 12, 49, 5, body);
+        road_rect(x + 1, cy + 17, 47, 2, shade);
+        road_rect(x + 22, cy + 9, 1, 9, shade);                      /* the door, its handle */
+        road_rect(x + 24, cy + 11, 4, 1, lit);
+        road_rect(x, cy + 11, 2, 4, K_FROST);                        /* the lamps */
+        road_rect(x + 46, cy + 11, 3, 3, K_CLAP);
+        road_rect(x - 1, cy + 16, 4, 2, lit);                        /* the bumpers */
+        road_rect(x + 46, cy + 16, 4, 2, lit);
+    }
     {
         const int hot = en_kit && en_playing && beat < 15000u;
         for (i = 0; i < (hot ? 4 : 2); i++)
-            cv_rect(x + 49 + i * 5, y + 12 + bob, 3, 2, hot ? K_CLAP : K_CLAP_T);
+            road_rect(x + 52 + i * 5, y + 12 + bob, 3, 2, hot ? K_CLAP : K_CLAP_T);
     }
-    for (i = 0; i < 2; i++) {                                        /* the wheels, turning */
-        const int32_t wx = x + 5 + i * 27, t = (int32_t)(road >> 9 & 3u);
-        cv_round(wx, y + 13, 10, 10, 5, K_TEXT);
-        cv_round(wx + 2, y + 15, 6, 6, 3, K_BG);
-        cv_rect(wx + 4 + (t == 1) - (t == 3), y + 17 + (t == 2) - (t == 0), 2, 2, K_TEXT);
-    }
+    for (i = 0; i < 2; i++)                                          /* the wheels, turning */
+        road_wheel(x + 6 + i * 27, y + 13, 10, (int32_t)(road >> 9 & 3u));
 }
 
 /* (BERLIN) below: the two sequences, a lane each, as long as it is, each with its own step (white): the steps that

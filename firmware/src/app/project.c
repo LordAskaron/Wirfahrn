@@ -185,7 +185,7 @@ void project_apply(void)                         /* (then en_regrow keeps the pi
         static int last = -1;
         if (proj.piece != last) {                  /* a new piece: the drum machine on for Frost only */
             last = proj.piece;
-            en_kit = proj.piece == 14;
+            en_kit = proj.piece == 14 || proj.piece == 15, en_kit_pat = proj.piece == 15 ? 1 : en_kit_pat;   /* Frost, Eisen */
         }
     }
     en_seq(s->pings_ok ? s->pings : 0);

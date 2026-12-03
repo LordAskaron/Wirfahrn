@@ -233,6 +233,91 @@ static const int16_t PC_OSSIGENO[] = {        /* the eleventh: after the pulsing
     P_NCHAR, 1, P_CRACKLE, 7,
     P_MW0, 30, P_MR0, 25, P_MW3, 25, P_BRIDGE, 35,
     P_MI1, 8, P_ARC, 15, P_MOTION, 45, P_LMEM, 70, -1};
+static const int16_t PC_TERMINAL[] = {        /* airport ambient: sparse sampled piano and choir, very slow, a long room */
+    P_TEMPO, 62, P_ROOT, 8, P_MODE, MODE_IONIAN,
+    P_SEQ, 35, P_SVOICE, 16, P_SEQOCT, 0, P_SEQLEN, 13, P_SEQGRID, 1, P_DENSITY, 20, P_SWEEP, 10,
+    P_SEQ2, 25, P_S2VOICE, 17, P_SEQ2OCT, -1, P_SEQ2LEN, 11, P_MI3, 24,
+    P_CHORD, 55, P_CVOICE, 5, P_DRIFT, 4, P_PMODE, EN_WALK_HOME,
+    P_LEAD, 25, P_LVOICE, 9, P_LDENS, 20, P_LDIN, 24,
+    P_REVERB, 75, P_SIZE, 95, P_ECHO, 40,
+    P_MI1, 32, P_ARC, 10, P_MOTION, 20,
+    P_LMEM, 80, -1};
+static const int16_t PC_COLORI[] = {        /* a wistful film theme manner: piano arpeggio, strings, a flute */
+    P_TEMPO, 84, P_ROOT, 1, P_MODE, MODE_LYDIAN,
+    P_SEQ, 55, P_SVOICE, 16, P_SEQOCT, 0, P_SEQLEN, 12, P_DENSITY, 45, P_SWEEP, 15,
+    P_SEQ2, 25, P_S2VOICE, 4, P_SEQ2OCT, 0, P_SEQ2LEN, 16, P_MI3, 0,
+    P_CHORD, 75, P_CVOICE, 1, P_DRIFT, 2, P_PMODE, EN_WALK_WANDER,
+    P_LEAD, 55, P_LVOICE, 2, P_LDENS, 50, P_LDIN, 8, P_VIB, 45,
+    P_REVERB, 55, P_SIZE, 75,
+    P_ARC, 20, P_MOTION, 30,
+    P_LMEM, 70, -1};
+static const int16_t PC_AUTOSTRADA[] = {        /* a motorway pulse: a bright bass line in eighths, a simple major tune */
+    P_TEMPO, 105, P_ROOT, 7, P_MODE, MODE_MIXOLYDIAN,
+    P_SEQ, 70, P_SVOICE, 1, P_SEQOCT, -2, P_SEQLEN, 8, P_DENSITY, 90, P_CUTOFF, 50, P_SWEEP, 25,
+    P_SEQ2, 40, P_S2VOICE, 3, P_SEQ2OCT, 0, P_SEQ2LEN, 16, P_MI3, 0,
+    P_CHORD, 45, P_CVOICE, 3, P_DRIFT, 4, P_PMODE, EN_WALK_HOME,
+    P_LEAD, 60, P_LVOICE, 1, P_LDENS, 45, P_LDIN, 8,
+    P_REVERB, 25, P_ECHO, 35,
+    P_NCHAR, 5, P_CRACKLE, 10,
+    P_ARC, 15, P_MOTION, 35,
+    P_LMEM, 85, -1};
+static const int16_t PC_FROST[] = {        /* cold early-1980s Swiss new wave, the darkest: a driving low pulse, a thin icy lead */
+    P_TEMPO, 136, P_ROOT, 4, P_MODE, MODE_PHRYGIAN,
+    P_SEQ, 70, P_SVOICE, 0, P_SEQOCT, -2, P_SEQLEN, 8, P_DENSITY, 95, P_CUTOFF, 28, P_SWEEP, 20,
+    P_SEQ2, 35, P_S2VOICE, 14, P_SEQ2OCT, 0, P_SEQ2LEN, 6, P_MI3, 32,
+    P_CHORD, 50, P_CVOICE, 3, P_CCOL, -40, P_PEDAL, 85, P_DRIFT, 4, P_PMODE, EN_WALK_HOME,
+    P_LEAD, 55, P_LVOICE, 4, P_LDENS, 30, P_LDIN, 12, P_GLIDE, 20,
+    P_REVERB, 45, P_SIZE, 70, P_ECHO, 40,
+    P_NCHAR, 1, P_CRACKLE, 7,
+    P_ARC, 30, P_MOTION, 40,
+    P_LMEM, 55, -1};
+static const int16_t PC_MOTOR[] = {        /* motorik: one steady pulse, the harmony nearly still, a gliding line */
+    P_TEMPO, 150, P_ROOT, 4, P_MODE, MODE_MIXOLYDIAN,
+    P_SEQ, 65, P_SVOICE, 5, P_SEQOCT, -1, P_SEQLEN, 4, P_DENSITY, 100, P_CUTOFF, 45, P_SWEEP, 55,
+    P_SEQ2, 45, P_S2VOICE, 5, P_SEQ2OCT, -2, P_SEQ2LEN, 8, P_MI3, 0,
+    P_CHORD, 40, P_CVOICE, 0, P_DRIFT, 6,
+    P_LEAD, 50, P_LVOICE, 0, P_LDENS, 35, P_LDIN, 16, P_GLIDE, 45,
+    P_REVERB, 30, P_PHASER, 40,
+    P_ARC, 35, P_MOTION, 55,
+    P_LMEM, 90, -1};
+static const int16_t PC_ARANCIA[] = {        /* solemn baroque synthesizer: organ, brass and a choir-like lead, slow and grave */
+    P_TEMPO, 72, P_ROOT, 2, P_MODE, MODE_AEOLIAN,
+    P_SEQ, 40, P_SVOICE, 1, P_SEQOCT, -1, P_SEQLEN, 8, P_DENSITY, 50, P_CUTOFF, 60, P_SWEEP, 20,
+    P_SEQ2, 0,
+    P_CHORD, 80, P_CVOICE, 2, P_DRIFT, 1, P_PMODE, EN_WALK_WANDER,
+    P_LEAD, 60, P_LVOICE, 8, P_LDENS, 55, P_LDIN, 4, P_VIB, 35, P_LOCT, -1,
+    P_REVERB, 60, P_SIZE, 85, P_ECHO, 20,
+    P_ARC, 30, P_MOTION, 25,
+    P_LMEM, 65, -1};
+static const int16_t PC_RABARBARO[] = {        /* beatless warm pads: three slow chords, almost no sequence */
+    P_TEMPO, 70, P_ROOT, 0, P_MODE, MODE_IONIAN,
+    P_SEQ, 0, P_SEQ2, 0,
+    P_CHORD, 90, P_CVOICE, 3, P_CCOL, -45, P_DRIFT, 2, P_PMODE, EN_WALK_HOME,
+    P_LEAD, 25, P_LVOICE, 2, P_LDENS, 15, P_LDIN, 16, P_LOCT, -1,
+    P_REVERB, 70, P_SIZE, 90, P_ECHO, 30,
+    P_NCHAR, 5, P_CRACKLE, 10,
+    P_ARC, 10, P_MOTION, 20,
+    P_LMEM, 90, -1};
+static const int16_t PC_SCHWEBUNG[] = {        /* early-1970s Berlin psychedelia: a swelling drone, a liquid gliding lead, deep phaser */
+    P_TEMPO, 76, P_ROOT, 9, P_MODE, MODE_DORIAN,
+    P_SEQ, 15, P_SVOICE, 2, P_SEQLEN, 16, P_DENSITY, 25,
+    P_SEQ2, 0,
+    P_CHORD, 90, P_CVOICE, 0, P_PEDAL, 85, P_PHASER, 90, P_CRES, 20, P_DRIFT, 5,
+    P_LEAD, 65, P_LVOICE, 0, P_GLIDE, 85, P_VIB, 60, P_LDENS, 45, P_LDIN, 16,
+    P_REVERB, 65, P_SIZE, 85, P_ECHO, 70, P_FEEDBACK, 75,
+    P_NCHAR, 3, P_CRACKLE, 10,
+    P_ARC, 65, P_MOTION, 65,
+    P_LMEM, 40, -1};
+static const int16_t PC_SOLE[] = {        /* a looping, warping electronic dance manner without drums: one figure that slowly opens */
+    P_TEMPO, 122, P_ROOT, 11, P_MODE, MODE_AEOLIAN,
+    P_SEQ, 65, P_SVOICE, 8, P_SEQOCT, 0, P_SEQLEN, 6, P_DENSITY, 75, P_CUTOFF, 35, P_SWEEP, 95,
+    P_SEQ2, 55, P_S2VOICE, 15, P_SEQ2OCT, -2, P_SEQ2LEN, 16, P_MI3, 0,
+    P_TAPB, 55, P_TAPBT, 1,
+    P_CHORD, 45, P_CVOICE, 4, P_DRIFT, 3, P_PMODE, EN_WALK_HOME,
+    P_LEAD, 30, P_LVOICE, 5, P_LDENS, 20, P_LDIN, 24,
+    P_REVERB, 40, P_PHASER, 55,
+    P_ARC, 55, P_MOTION, 80,
+    P_LMEM, 95, -1};
 static const struct {
     const char *name;
     const int16_t *set;
@@ -241,6 +326,15 @@ static const struct {
     {"Stratosfear", PC_STRATOSFEAR}, {"Sunrain", PC_SUNRAIN}, {"Mirage", PC_MIRAGE}, {"Cyborg", PC_CYBORG},
     {"Sakura Rain", PC_SAKURA}, {"Umeda", PC_UMEDA},
     {"Ossigeno", PC_OSSIGENO},
+    {"Terminal", PC_TERMINAL},
+    {"Colori", PC_COLORI},
+    {"Autostrada", PC_AUTOSTRADA},
+    {"Frost", PC_FROST},
+    {"Motor", PC_MOTOR},
+    {"Arancia", PC_ARANCIA},
+    {"Rabarbaro", PC_RABARBARO},
+    {"Schwebung", PC_SCHWEBUNG},
+    {"Sole", PC_SOLE},
 };
 
 const char *en_piece_name(int i) { return PIECES[(unsigned)i < EN_NPIECES ? i : 0].name; }

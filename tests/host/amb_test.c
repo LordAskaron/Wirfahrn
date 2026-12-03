@@ -5797,7 +5797,7 @@ int main(void)
         static const char *const NAME[EN_NPIECES] = {"Timewind", "Wahnfried", "Phaedra", "Rubycon", "Stratosfear",
                                                      "Sunrain", "Mirage", "Cyborg", "Sakura Rain", "Umeda",
                                                      "Ossigeno",
-                                                     "Terminal", "Colori", "Autostrada", "Frost", "Motor", "Arancia", "Rabarbaro", "Schwebung", "Sole"};
+                                                     "Terminal", "Colori", "Autostrada", "Frost", "Motor", "Arancia", "Rabarbaro", "Schwebung", "Scheinen"};
         static const int KEY[] = {P_TEMPO, P_ROOT, P_MODE, P_SVOICE, P_CVOICE, P_LVOICE, P_NCHAR, P_MI1, P_MI3,
                                   P_S2VOICE, P_LOCT, P_SEQOCT, P_CCOL, P_GLIDE};
         int16_t pa[EN_NPIECES][P_NPARAMS];

@@ -6445,6 +6445,61 @@ static void control(uint32_t n)                 /* once a chunk: the slow things
         en_loop_glow[i] *= 0.985f;
 }
 
+/* An 1980s drum machine, small (Frost's): a hard kick, a gated snare, closed hats; two bars of eighths and sixteenths
+ * at the piece's tempo, from Play. Synthesized; on its own clock (it does not follow a MIDI clock). */
+volatile uint8_t en_kit;
+static float kit_sine(float p) { float x = 2.0f * p - 1.0f; return 4.0f * x * (1.0f - (x < 0 ? -x : x)); }
+static void kit_render(int32_t *out, uint32_t n, float gain)
+{
+    static float left, kp, ke, kf, se, sp, he, hz;
+    static int step, st = 1000000, ht;
+    static uint32_t rnd = 22222u;
+    uint32_t i;
+    if (!en_kit || !en_playing) {
+        left = ke = se = he = 0.0f;
+        step = 0;
+        st = 1000000;
+        return;
+    }
+    for (i = 0; i < n; i++) {
+        float w, k, sn = 0.0f, h, v;
+        int32_t a;
+        if (left <= 0.0f) {
+            int q = step & 15;
+            left += step_len;
+            if (q == 0 || q == 8 || q == 10) { ke = 1.0f; kf = 170.0f; kp = 0.0f; }
+            if (q == 4 || q == 12) { se = 1.0f; st = 0; sp = 0.0f; }
+            if (!(q & 1) || q == 15) { he = 1.0f; ht = q & 3; }
+            step++;
+        }
+        left -= 1.0f;
+        rnd = rnd * 1664525u + 1013904223u;
+        w = (float)(int32_t)rnd * (1.0f / 2147483648.0f);
+        kp += kf / EN_SR; if (kp >= 1.0f) kp -= 1.0f;
+        kf += (48.0f - kf) * 0.0015f;
+        k = kit_sine(kp) * ke * 2.2f;                      /* driven into a clip: hard */
+        k = k > 1.0f ? 1.0f : k < -1.0f ? -1.0f : k;
+        ke *= 0.99972f;
+        if (st < (int)(0.24f * EN_SR)) {                   /* the gate: a held tail, cut off short */
+            sp += 190.0f / EN_SR; if (sp >= 1.0f) sp -= 1.0f;
+            sn = w * (0.28f + 0.72f * se) + kit_sine(sp) * se * se * 0.8f;
+            if (st > (int)(0.22f * EN_SR))
+                sn *= ((int)(0.24f * EN_SR) - st) / (0.02f * EN_SR);
+            se *= 0.9988f;
+            st++;
+        }
+        h = (w - hz) * he * (ht ? 0.7f : 1.0f);
+        hz = w;
+        he *= 0.9965f;
+        v = (k * 0.20f + sn * 0.09f + h * 0.035f) * gain * 8388608.0f;
+        a = (int32_t)v;
+        out[2 * i] += a;
+        out[2 * i + 1] += a;
+        if (out[2 * i] > 8388607) out[2 * i] = 8388607; else if (out[2 * i] < -8388608) out[2 * i] = -8388608;
+        if (out[2 * i + 1] > 8388607) out[2 * i + 1] = 8388607; else if (out[2 * i + 1] < -8388608) out[2 * i + 1] = -8388608;
+    }
+}
+
 void en_render(int32_t *out, uint32_t n, uint32_t gain_q12)
 {
     const float gain = (float)gain_q12 * (1.0f / 4096.0f) * 2.0f;
@@ -6475,6 +6530,7 @@ void en_render(int32_t *out, uint32_t n, uint32_t gain_q12)
             pulse_left -= (float)k;
         control(k);
         render_chunk(out, k, gain);
+        kit_render(out, k, gain);
         if (tick_wait > 0 && (tick_wait -= (int32_t)k) <= 0) {
             tick_wait = 0;
             if (en_playing)

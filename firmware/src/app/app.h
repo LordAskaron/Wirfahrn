@@ -3,6 +3,7 @@
  * build after gfx.c (drawing helpers in scope) and by the host simulator. */
 #pragma once
 #include <stdint.h>
+#include <stddef.h>
 #include "plat.h"
 #include "../dsp/amb.h"
 
@@ -15,6 +16,9 @@
                                          * slot that changes meaning moves the format on, so a save from before gives the
                                          * recipes) */
 #define NPIECES EN_NPIECES
+#define NBASE 10                         /* the pieces saved in project_t (OBJ_PROJ, its layout as 1.0's) */
+#define NEXT_MAX 10                      /* room for the later ones, saved apart (OBJ_PROJ2) */
+_Static_assert(NPIECES > NBASE && NPIECES <= NBASE + NEXT_MAX, "pieces");
 
 typedef struct {
     int16_t par[P_NPARAMS];
@@ -32,11 +36,17 @@ typedef struct {
     uint8_t piece;                       /* which piece */
     uint8_t screen;                      /* the Dub page's middle: 0 ripples, 1 scope, 2 spectrum (HOME again) */
     uint8_t rsv0;
-    slot_t slot[NPIECES];                /* every piece as it was left (Tune and MIDI out are global) */
+    slot_t slot[NBASE];                  /* the first ten pieces as they were left (Tune and MIDI out are global) */
     uint8_t rsv[16];                     /* room to grow */
 } project_t;
 
+typedef struct {                         /* the pieces after the tenth; a shorter save (fewer pieces) still loads */
+    uint32_t magic, format;
+    slot_t slot[NEXT_MAX];
+} project_ext_t;
+
 extern project_t proj;
+slot_t *piece_slot(int i);
 
 void project_defaults(void);
 int project_load(void);                  /* 0 = loaded; else defaults are in place */

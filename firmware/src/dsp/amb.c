@@ -220,6 +220,19 @@ static const int16_t PC_UMEDA[] = {           /* (2026-10-31) the tenth piece, t
     P_LEAD, 70, P_LVOICE, 9, P_GLIDE, 0, P_LDENS, 50, P_LDIN, 2,   /* (the user: no glide, a piano's notes struck) */
     P_REVERB, 60,
     P_ARC, 15, P_MOTION, 30, P_LMEM, 60, -1};
+static const int16_t PC_OSSIGENO[] = {        /* the eleventh: after the pulsing, melodic side of mid-1970s French
+                                                * synthesizer records: phased strings, a running sequence, a high second line,
+                                                * a singing Synthi lead, wind. No drums: the sequences carry the rhythm */
+    P_TEMPO, 124, P_ROOT, 0, P_MODE, MODE_AEOLIAN,
+    P_SEQ, 55, P_SVOICE, 3, P_SEQOCT, -1, P_SEQLEN, 16, P_DENSITY, 70, P_CUTOFF, 48, P_SWEEP, 45,
+    P_SEQ2, 40, P_S2VOICE, 4, P_SEQ2OCT, 0, P_SEQ2LEN, 12, P_MI3, 8,
+    P_TAPB, 45, P_TAPBT, 3, P_ECHO, 60, P_FEEDBACK, 65,
+    P_CHORD, 70, P_CVOICE, 1, P_PHASER, 85, P_DRIFT, 2, P_PMODE, EN_WALK_HOME,
+    P_LEAD, 60, P_LVOICE, 4, P_GLIDE, 35, P_VIB, 45, P_LDENS, 55, P_LDIN, 8,
+    P_REVERB, 55, P_SIZE, 80,
+    P_NCHAR, 1, P_CRACKLE, 7,
+    P_MW0, 30, P_MR0, 25, P_MW3, 25, P_BRIDGE, 35,
+    P_MI1, 8, P_ARC, 15, P_MOTION, 45, P_LMEM, 70, -1};
 static const struct {
     const char *name;
     const int16_t *set;
@@ -227,6 +240,7 @@ static const struct {
     {"Timewind", PC_TIMEWIND}, {"Wahnfried", PC_WAHNFRIED}, {"Phaedra", PC_PHAEDRA},   {"Rubycon", PC_RUBYCON},
     {"Stratosfear", PC_STRATOSFEAR}, {"Sunrain", PC_SUNRAIN}, {"Mirage", PC_MIRAGE}, {"Cyborg", PC_CYBORG},
     {"Sakura Rain", PC_SAKURA}, {"Umeda", PC_UMEDA},
+    {"Ossigeno", PC_OSSIGENO},
 };
 
 const char *en_piece_name(int i) { return PIECES[(unsigned)i < EN_NPIECES ? i : 0].name; }

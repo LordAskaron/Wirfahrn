@@ -27,7 +27,7 @@ enum { V_DUB, V_CHORD, V_TEXTURE, V_BASS, V_DRUMS, V_SPACE, V_SETUP, NPAGES, V_M
        V_DSND, V_CFM, V_PFM, V_BFM, V_CHORDS, V_PAT, V_PERF, V_KEY, V_NSND, V_ESND, V_NSND2, V_ARC, V_SMOVE, V_S2MOVE, V_AMOVE, NVIEWS };
 /* (V_PERF: PERFORM's knobs, the master actions; V_MIX while white 6 is held. V_KEY: HOME again, the key and the
  * tempo, the Dub page's second) */
-static const char *const VIEW_NAME[NVIEWS] = {"Nachtfahrt", "Drone", "Sequence", "Lead", "Sequence 2", "Space", "Setup",
+static const char *const VIEW_NAME[NVIEWS] = {"Wirfahrn", "Drone", "Sequence", "Lead", "Sequence 2", "Space", "Setup",
                                               "Mix", "Drone sound", "Seq sound", "Lead sound", "Seq2 sound",
                                               "Drone move", "Repeats", "Lead move", "Chords", "Pattern", "Perform", "Key",
                                               "Atmosphere", "Echo", "Atmos sound", "Arc", "Seq move", "Seq2 move",
@@ -2119,6 +2119,52 @@ static void draw_duck(void)                      /* (BERLIN) right: the echo's l
     cv_text(216 - text_w(&FONT_XS, "ECHO"), 76, &FONT_XS, "ECHO", K_DIM);
 }
 
+static void draw_car(uint32_t now)               /* the main screen, low right: a little car of our own on the road,
+                                                  * its speed the tempo's; still when paused; its lamp beats with the drums */
+{
+    static uint32_t last, road, beat;            /* road: 1/256 px; beat: 1/60000 of a beat */
+    uint32_t dt = now - last;
+    int32_t off, i, bob;
+    const int32_t x = 156, y = 111;
+    last = now;
+    if (dt > 200u)
+        dt = 0;
+    if (en_playing) {
+        road += dt * (uint32_t)proj.par[P_TEMPO] * 256u / 2500u;     /* tempo * 0.4 px a second */
+        beat = (beat + dt * (uint32_t)proj.par[P_TEMPO]) % 60000u;
+    }
+    off = (int32_t)((road >> 8) % 24u);
+    bob = en_playing ? (int32_t)(road >> 11 & 1u) : 0;
+    cv_rect(130, 134, 104, 1, K_LINE);                               /* the road, its dashes running back */
+    for (i = 0; i < 6; i++) {
+        int32_t a = 130 + i * 24 - off, b = a + 11;
+        if (a < 130) a = 130;
+        if (b > 234) b = 234;
+        if (b > a)
+            cv_rect(a, 139, b - a, 2, K_DIM);
+    }
+    if (en_playing)                                                  /* the air going by */
+        for (i = 0; i < 3; i++)
+            cv_rect(x - 12 - (off + i * 7) % 16, y + 6 + i * 5, 7, 1, K_PULSE_T);
+    cv_round(x + 9, y + bob, 24, 13, 4, K_BELL);                     /* the cab, its windows */
+    cv_rect(x + 13, y + 3 + bob, 7, 6, K_BG);
+    cv_rect(x + 23, y + 3 + bob, 7, 6, K_BG);
+    cv_round(x, y + 9 + bob, 46, 9, 3, K_BELL);                      /* the body */
+    cv_rect(x, y + 11 + bob, 2, 4, K_FROST);                         /* the tail lamp */
+    cv_rect(x + 43, y + 11 + bob, 3, 4, K_CLAP);                     /* the head lamp, and its beam */
+    {
+        const int hot = en_kit && en_playing && beat < 15000u;
+        for (i = 0; i < (hot ? 4 : 2); i++)
+            cv_rect(x + 49 + i * 5, y + 12 + bob, 3, 2, hot ? K_CLAP : K_CLAP_T);
+    }
+    for (i = 0; i < 2; i++) {                                        /* the wheels, turning */
+        const int32_t wx = x + 5 + i * 27, t = (int32_t)(road >> 9 & 3u);
+        cv_round(wx, y + 13, 10, 10, 5, K_TEXT);
+        cv_round(wx + 2, y + 15, 6, 6, 3, K_BG);
+        cv_rect(wx + 4 + (t == 1) - (t == 3), y + 17 + (t == 2) - (t == 0), 2, 2, K_TEXT);
+    }
+}
+
 /* (BERLIN) below: the two sequences, a lane each, as long as it is, each with its own step (white): the steps that
  * play in its colour, the rests a dot; on a layer's page the other lane greyed */
 static void draw_lanes(void)
@@ -2126,13 +2172,14 @@ static void draw_lanes(void)
     static const uint16_t C[2] = {K_BELL, K_PULSE}, T[2] = {K_BELL_T, K_PULSE_T};
     const int lay = oct_layer(ui.view);
     int l, i;
+    const int dx = ui.view == 0 && (proj.par[P_SEQLEN] > 8 || proj.par[P_SEQ2LEN] > 8) ? 6 : 12;   /* (room for the car) */
     for (l = 0; l < 2; l++) {
         const uint32_t p = lane_steps(l);
         const int len = proj.par[l ? P_SEQ2LEN : P_SEQLEN], pos = en_loop_pos[l],
                   lit = lay < 0 || lay == (l ? 3 : 1);
         const int32_t y = 108 + l * 16;
         for (i = 0; i < len && i < 16; i++) {
-            const int32_t x = 32 + i * 12;
+            const int32_t x = 32 + i * dx;
             if (en_playing && i == pos)
                 cv_round(x - 3, y - 3, 7, 7, 3, lit ? K_TEXT : K_DIM);
             else if (p >> i & 1u)
@@ -2474,6 +2521,8 @@ static void draw_main(void)
     draw_meters();
     draw_duck();
     draw_lanes();
+    if (ui.view == 0)
+        draw_car(now);
     {   /* (BERLIN) a sound page: its brightness knob's filter, moved by the filter motion, said under the lanes */
         int layer;
         float per;

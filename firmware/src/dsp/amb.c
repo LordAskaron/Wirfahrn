@@ -6447,7 +6447,7 @@ static void control(uint32_t n)                 /* once a chunk: the slow things
 
 /* An 1980s drum machine, small (Frost's): a hard kick, a gated snare, closed hats; two bars of eighths and sixteenths
  * at the piece's tempo, from Play. Synthesized; on its own clock (it does not follow a MIDI clock). */
-volatile uint8_t en_kit;
+volatile uint8_t en_kit, en_kit_pat;
 static float kit_sine(float p) { float x = 2.0f * p - 1.0f; return 4.0f * x * (1.0f - (x < 0 ? -x : x)); }
 static void kit_render(int32_t *out, uint32_t n, float gain)
 {
@@ -6467,7 +6467,8 @@ static void kit_render(int32_t *out, uint32_t n, float gain)
         if (left <= 0.0f) {
             int q = step & 15;
             left += step_len;
-            if (q == 0 || q == 8 || q == 10) { ke = 1.0f; kf = 170.0f; kp = 0.0f; }
+            static const uint16_t KICK[3] = {0x0501u, 0x1111u, 0x0505u};   /* new wave, four on the floor, motorik */
+            if (KICK[en_kit_pat % 3u] >> q & 1u) { ke = 1.0f; kf = 170.0f; kp = 0.0f; }
             if (q == 4 || q == 12) { se = 1.0f; st = 0; sp = 0.0f; }
             if (!(q & 1) || q == 15) { he = 1.0f; ht = q & 3; }
             step++;

@@ -181,6 +181,12 @@ void project_apply(void)                         /* (then en_regrow keeps the pi
     for (i = 0; i < P_NPARAMS; i++)
         en_set(i, proj.par[i]);
     en_pool(proj.pool);
-    en_kit = proj.piece == 14;                     /* (Frost: the drum machine) */
+    {
+        static int last = -1;
+        if (proj.piece != last) {                  /* a new piece: the drum machine on for Frost only */
+            last = proj.piece;
+            en_kit = proj.piece == 14;
+        }
+    }
     en_seq(s->pings_ok ? s->pings : 0);
 }

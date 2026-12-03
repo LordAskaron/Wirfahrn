@@ -1183,8 +1183,17 @@ static void oct_step(int b)
 {
     int l = oct_layer(ui.view), k;
     char t[12];
-    if (l < 0 || LAYER_OCT[l] == NO_OCT)
+    if (l < 0 || LAYER_OCT[l] == NO_OCT) {       /* elsewhere: the drum machine (OCT+ on / off, OCT- its pattern) */
+        static const char *const PAT[3] = {"NEW WAVE", "DRITTO", "MOTORIK"};
+        if (b == B_OCTUP) {
+            en_kit = !en_kit;
+            say("DRUMS", en_kit ? "ON" : "OFF");
+        } else {
+            en_kit_pat = (uint8_t)((en_kit_pat + 1u) % 3u);
+            say("DRUMS", PAT[en_kit_pat]);
+        }
         return;
+    }
     k = LAYER_OCT[l];
     knob_set(k, knob_get(k) + (b == B_OCTUP ? 1 : -1));
     en_param_text(k, knob_get(k), t);
@@ -2694,7 +2703,8 @@ static void leds(void)
             const int v = knob_get(LAYER_OCT[l]);
             if (v != ui.oct_home[l])
                 b |= 1u << (v > ui.oct_home[l] ? B_OCTUP : B_OCTDN);
-        }
+        } else if (en_kit)
+            b |= 1u << B_OCTUP;                   /* (the drum machine on) */
     }
     plat_glow(proj.leds == 1);
     plat_leds(b, k);

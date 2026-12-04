@@ -2935,6 +2935,50 @@ static void draw_main(void)
  * it a cell a knob: its name, a ring (or pips, for a switch of a few positions), the value. The
  * knob being turned is drawn on a tint. Only redrawn when what it shows changes (the rings cost a
  * square root and an arctangent per pixel). */
+/* Motion as a 1970s speedometer: a half dial and its needle, three drums under it rolling as fast as Motion says
+ * (at 0 the car stands: drums and needle still) */
+static uint32_t car_ms, car_run;                 /* (the last look; the way driven, in 1/100000 of a pixel) */
+static uint32_t car_drive(int v)                 /* the way driven, in pixels of the last drum */
+{
+    const uint32_t now = plat_ms(), dt = now - car_ms;
+    car_ms = now;
+    car_run = (car_run + (dt > 200u ? 200u : dt) * (uint32_t)(v < 0 ? 0 : v) * 96u) % (8u * 10u * 16u * 100000u);
+    return car_run / 100000u;
+}
+static void speedo(int32_t cx, int v, uint16_t col)
+{
+    static const uint16_t DIG[10] = {0x7B6F, 0x2C97, 0x73E7, 0x73CF, 0x5BC9, 0x79CF, 0x79EF, 0x7249, 0x7BEF, 0x7BCF};
+    static const uint8_t SLOW[3] = {16, 4, 1};
+    const int32_t cy = 38;
+    const uint32_t px = car_run / 100000u;
+    float t = (float)v * 0.01f, a;
+    int i, w, x, y;
+    for (i = 0; i <= 20; i++) {                  /* the dial: its rim and eleven ticks */
+        a = FM_TWO_PI * (0.5f + 0.025f * (float)i);
+        cv_line(cx + (int32_t)(fm_cosf(a) * 17.0f), cy + (int32_t)(fm_sinf(a) * 13.0f),
+                cx + (int32_t)(fm_cosf(a) * (i & 1 ? 17.0f : 13.5f)), cy + (int32_t)(fm_sinf(a) * (i & 1 ? 13.0f : 10.0f)),
+                (float)i * 0.05f <= t ? col : K_DIM);
+    }
+    if (v > 0)                                   /* (the needle shivers, the more the faster) */
+        t += (float)((int)((px * 7u + px / 3u) % 3u) - 1) * 0.018f * t;
+    a = FM_TWO_PI * (0.5f + 0.5f * fm_clampf(t, 0.0f, 1.0f));
+    x = cx + (int32_t)(fm_cosf(a) * 12.0f), y = cy + (int32_t)(fm_sinf(a) * 10.0f);
+    cv_line(cx, cy, x, y, K_TEXT);
+    cv_line(cx, cy - 1, x, y, col);
+    cv_disc(cx, cy, 2, col);
+    for (w = 0; w < 3; w++) {                    /* the drums */
+        const int32_t wx = cx - 13 + w * 9;
+        const uint32_t roll = px / SLOW[w];
+        cv_rect(wx, 41, 8, 9, K_LINE);
+        for (y = 0; y < 9; y++) {
+            const uint32_t at = roll + (uint32_t)y + 6u, d = at / 8u % 10u, row = at % 8u;
+            if (row < 5u)
+                for (x = 0; x < 3; x++)
+                    if (DIG[d] >> (14u - (row * 3u + (uint32_t)x)) & 1u)
+                        cv_pset(wx + 2 + x, 41 + y, col);
+        }
+    }
+}
 static void draw_knobs(void)
 {
     uint32_t h = hash(2166136261u, ui.view | (uint32_t)ui.touched << 8), i;
@@ -2952,6 +2996,9 @@ static void draw_knobs(void)
     h = hash(h, (uint32_t)now_touch | (uint32_t)(knob_dot(ui.view) + 1000) << 1);   /* (the filter's dot moving) */
     if (dens_knob(ui.view) >= 0)
         h = hash(h, (uint32_t)(dens_dot() + 1000));   /* (Density's dot moving) */
+    for (i = 0; i < 4; i++)
+        if (VIEW_KNOB[ui.view][i] == P_MOTION)   /* (the speedometer: drawn again as it rolls) */
+            h = hash(h, car_drive(knob_get(P_MOTION)));
     if (h == ui.sig[2])
         return;
     ui.sig[2] = h;
@@ -3015,6 +3062,8 @@ static void draw_knobs(void)
             int n = hi - lo + 1, j, pw = n > 6 ? 3 : n > 4 ? 6 : 9, gap = n > 6 ? 2 : 3, w0 = n * (pw + gap) - gap;
             for (j = 0; j < n; j++)
                 cv_round(cx - w0 / 2 + j * (pw + gap), 33, pw, 8, 2, j == v - lo ? fill : K_LINE);
+        } else if (k == P_MOTION) {
+            speedo(cx, v, fill);
         } else if (k != K_CPU) {
             arc(cx, 37, 12, hi > lo ? (float)(v - lo) / (float)(hi - lo) : 0.0f, K_LINE, fill, bg, lo < 0);
             {   /* (a knob the music moves: the filter motion's, Density's drift: where the sound is now, as a second arc inside the
@@ -3026,10 +3075,6 @@ static void draw_knobs(void)
                     heard = knob_dot(ui.view);
                 if (heard > -999 && heard != v && hi > lo)
                     arc_span(cx, 37, 8, 2.4f, (float)(v - lo) / (float)(hi - lo), (float)(heard - lo) / (float)(hi - lo), K_AUTO);
-            }
-            if (k == P_MOTION) {                 /* (Motion's three regions: the loop held, variations, Breaks) */
-                arc_mark(cx, 37, 12, 0.4f, K_TEXT);
-                arc_mark(cx, 37, 12, 0.7f, K_TEXT);
             }
         }
         knob_text(k, t);

@@ -2003,7 +2003,7 @@ static void draw_stars(void)
             cv_rect(star_x[i], star_y[i], 1, 1, mix(K_BG, K_DIM, star_b[i]));
 }
 
-/* Ã¢â€â‚¬Ã¢â€â‚¬ 24-minute Day/Night Cycle on HOME (1 min = 1 virtual hour, starts at 06:00) Ã¢â€â‚¬Ã¢â€â‚¬ */
+/* ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ 24-minute Day/Night Cycle on HOME (1 min = 1 virtual hour, starts at 06:00) ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ */
 #define DAY_CYCLE_MS (24u * 60u * 1000u)
 #define DAY_START_MS (6u  * 60u * 1000u)
 
@@ -2079,7 +2079,7 @@ static void draw_celestial(uint32_t ms, uint16_t sky)
     const float fx = 18.0f + (float)(p * 204) / 1024.0f;
     const int d = p - 512;
     const int arc = 262144 - d * d;
-    const float fy = 108.0f - (float)(((int64_t)arc * 86) / 262144);
+    const float fy = 108.0f - (float)(((arc >> 8) * 86) / 1024);
 
     if (fy > 116.0f)
         return;

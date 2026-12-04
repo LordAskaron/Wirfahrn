@@ -183,9 +183,24 @@ void project_apply(void)                         /* (then en_regrow keeps the pi
     en_pool(proj.pool);
     {
         static int last = -1;
-        if (proj.piece != last) {                  /* a new piece: the drum machine on for Frost only */
+        if (proj.piece != last) {                  /* a new piece: its own drums: on or off, and the pattern */
+            static const struct { uint8_t piece, pat; } KIT[] = {
+                {0, 4},                            /* Casello: Italo */
+                {2, 0},                            /* Rosso: new wave */
+                {3, 4},                            /* Riviera: Italo */
+                {4, 2},                            /* Tankstelle: motorik */
+                {5, 2},                            /* Brenner: motorik */
+                {7, 5},                            /* Sosta: boom bap */
+                {8, 3},                            /* Lights: cassa */
+                {14, 0},                           /* Frost */
+                {15, 1},                           /* Eisen: dritto */
+            };
+            unsigned k;
             last = proj.piece;
-            en_kit = proj.piece == 14 || proj.piece == 15, en_kit_pat = proj.piece == 15 ? 1 : en_kit_pat;   /* Frost, Eisen */
+            en_kit = 0;
+            for (k = 0; k < sizeof KIT / sizeof KIT[0]; k++)
+                if (KIT[k].piece == proj.piece)
+                    en_kit = 1, en_kit_pat = KIT[k].pat;
         }
     }
     en_seq(s->pings_ok ? s->pings : 0);

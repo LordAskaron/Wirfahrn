@@ -1179,19 +1179,45 @@ static void energy_turn(int32_t e)               /* (the user, 2026-10-28) SELEC
     say("ENERGY", t);
     ui.sel_until = plat_ms() + 1200u;
 }
+/* the drum machine's grid: on the screen a while after an OCT tap, and while OCT- is held; K1 K2 K3 then mute the
+ * kick, the snare, the hats */
+#define KIT_SHOW 3000u
+#define KIT_HOLD 350u
+static uint32_t kit_until;
+static int kit_page(void)                        /* where OCT is the drum machine's */
+{
+    const int l = oct_layer(ui.view);
+    return l < 0 || LAYER_OCT[l] == NO_OCT;
+}
+static int kit_held(void)
+{
+    return (ui.btn >> B_OCTDN & 1u) && !(ui.btn >> B_OCTUP & 1u) && plat_ms() - ui.down_t[B_OCTDN] >= KIT_HOLD;
+}
+static int kit_up(void) { return kit_page() && !grid_up() && (plat_ms() < kit_until || kit_held()); }
+static void kit_knob(int k, int32_t e)
+{
+    static const char *const WHAT[3] = {"KICK", "SNARE", "HI-HAT"};
+    const uint8_t bit = (uint8_t)(1u << k);
+    en_kit_mute = (uint8_t)(e < 0 ? en_kit_mute | bit : en_kit_mute & ~bit);
+    say(WHAT[k], e < 0 ? "MUTED" : "ON");
+    kit_until = plat_ms() + KIT_SHOW;
+    if (ui.btn >> B_OCTDN & 1u)
+        ui.btn_used |= 1u << B_OCTDN;            /* (held and turned: its release no tap) */
+}
 static void oct_step(int b)
 {
     int l = oct_layer(ui.view), k;
     char t[12];
     if (l < 0 || LAYER_OCT[l] == NO_OCT) {       /* elsewhere: the drum machine (OCT+ on / off, OCT- its pattern) */
-        static const char *const PAT[3] = {"NEW WAVE", "DRITTO", "MOTORIK"};
+        static const char *const PAT[EN_NKIT] = {"NEW WAVE", "DRITTO", "MOTORIK", "CASSA", "ITALO", "BOOM BAP"};
         if (b == B_OCTUP) {
             en_kit = !en_kit;
             say("DRUMS", en_kit ? "ON" : "OFF");
         } else {
-            en_kit_pat = (uint8_t)((en_kit_pat + 1u) % 3u);
+            en_kit_pat = (uint8_t)((en_kit_pat + 1u) % EN_NKIT);
             say("DRUMS", PAT[en_kit_pat]);
         }
+        kit_until = plat_ms() + KIT_SHOW;
         return;
     }
     k = LAYER_OCT[l];
@@ -1211,6 +1237,8 @@ static void oct_press(int b)
 }
 static void oct_release(int b)
 {
+    if (b == B_OCTDN && kit_page() && plat_ms() - ui.down_t[b] >= KIT_HOLD)
+        return;                                  /* (held: only looked at) */
     if (!(ui.btn_used >> b & 1u))
         oct_step(b);                             /* a tap */
 }
@@ -1528,6 +1556,12 @@ static void input(void)
             }
         } else if (vp >= 0) {
             set_voice(vp, proj.par[vp] + (int)e);   /* (every detent: a quick turn comes as several at once) */
+        } else if (ui.view == V_DUB) {           /* HOME: the tempo, 1 bpm a detent */
+            char t[8];
+            knob_set(P_TEMPO, proj.par[P_TEMPO] + (int)e);
+            itoa_u((uint32_t)proj.par[P_TEMPO], t);
+            say("TEMPO", t);
+            mark_dirty();
         }                                        /* (elsewhere: nothing; the scope and the spectrum are gone) */
         ui.turn_t = plat_ms();
     }
@@ -1551,6 +1585,10 @@ static void input(void)
         if ((e = plat_enc(EN_K1 + (int)i)) != 0) {
             if (grid_up())
                 continue;                        /* (the grid on the screen: the knobs rest) */
+            if (i < 3 && kit_up()) {
+                kit_knob((int)i, e);
+                continue;
+            }
             turn(EN_K1 + (int)i, VIEW_KNOB[ui.view][i], e);
             ui.touched = (int8_t)i;
             ui.touch_until = plat_ms() + 1200u;
@@ -2093,14 +2131,15 @@ static void draw_meters(void)                    /* (BERLIN) left: the five laye
     static const uint16_t C[5] = {K_PAD, K_BELL, K_BASS, K_PULSE, K_NOISE},
                           T[5] = {K_PAD_T, K_BELL_T, K_BASS_T, K_PULSE_T, K_PANEL};
     int i;
+    const int32_t H = ui.view == V_DUB ? 36 : 56;        /* (HOME: shorter, the motorway below) */
     for (i = 0; i < 5; i++) {
-        int32_t x = 8 + i * 9, h = (int32_t)(fm_clampf(en_layer_act[i], 0.0f, 1.0f) * 52.0f + 0.5f);
-        cv_round(x, 32, 6, 56, 2, T[i]);
+        int32_t x = 8 + i * 9, h = (int32_t)(fm_clampf(en_layer_act[i], 0.0f, 1.0f) * (float)(H - 4) + 0.5f);
+        cv_round(x, 32, 6, H, 2, T[i]);
         if (h > 0)
-            cv_round(x, 32 + 56 - h - 2, 6, h + 2, 2, C[i]);
+            cv_round(x, 32 + H - h - 2, 6, h + 2, 2, C[i]);
         {   /* the filter: a tick, 6 px an octave from the middle (up: brighter) */
-            const int32_t o = (int32_t)(fm_clampf(en_fo[i], -4.5f, 4.5f) * 6.0f);
-            cv_rect(x - 1, 59 - o, 8, 1, K_TEXT);
+            const int32_t o = (int32_t)(fm_clampf(en_fo[i], -4.5f, 4.5f) * (float)(H - 2) / 9.0f);
+            cv_rect(x - 1, 31 + H / 2 - o, 8, 1, K_TEXT);
         }
     }
 }
@@ -2111,107 +2150,136 @@ static void draw_duck(void)                      /* (BERLIN) right: the echo's l
     static float lv;
     const float pk = epk[(epk_w + EPK_N - 1u) % EPK_N].pk;
     int32_t h;
+    const int32_t H = ui.view == V_DUB ? 36 : 56;
     lv = fm_maxf(fm_clampf(pk * 3.0f, 0.0f, 1.0f), lv * 0.93f);
-    h = (int32_t)(lv * 52.0f + 0.5f);
-    cv_round(220, 32, 8, 56, 3, K_PULSE_T);
+    h = (int32_t)(lv * (float)(H - 4) + 0.5f);
+    cv_round(220, 32, 8, H, 3, K_PULSE_T);
     if (h > 0)
-        cv_round(220, 32 + 54 - h, 8, h + 2, 3, K_PULSE);
-    cv_text(216 - text_w(&FONT_XS, "ECHO"), 76, &FONT_XS, "ECHO", K_DIM);
+        cv_round(220, 32 + H - 2 - h, 8, h + 2, 3, K_PULSE);
+    cv_text(216 - text_w(&FONT_XS, "ECHO"), H + 20, &FONT_XS, "ECHO", K_DIM);
 }
 
-static void road_rect(int32_t x, int32_t y, int32_t w, int32_t h, uint16_t c)   /* clipped to the road's window */
+static void road_rect(int32_t x, int32_t y, int32_t w, int32_t h, uint16_t c)   /* clipped to the screen's width */
 {
-    if (x < 130) w -= 130 - x, x = 130;
-    if (x + w > 234) w = 234 - x;
+    if (x < 0) w += x, x = 0;
+    if (x + w > 240) w = 240 - x;
     if (w > 0)
         cv_rect(x, y, w, h, c);
 }
-static void road_wheel(int32_t x, int32_t y, int32_t d, int32_t turn)           /* d across: 10 near, 6 far */
+static void road_wheel(int32_t x, int32_t y, int32_t d, int32_t turn)           /* d across: 14 near, 6 far */
 {
-    const int32_t m = d / 2 - 1;
+    const int32_t m = d / 2 - 1, in = d > 8 ? 3 : 2;
     road_rect(x + 2, y, d - 4, d, K_BG);
     road_rect(x, y + 2, d, d - 4, K_BG);
     road_rect(x + 1, y + 1, d - 2, d - 2, K_BG);
-    road_rect(x + 2, y + 2, d - 4, d - 4, RGB(188, 190, 198));
-    road_rect(x + m + (turn == 1) - (turn == 3), y + m + (turn == 2) - (turn == 0), 2, 2, K_BG);
+    road_rect(x + in, y + in, d - 2 * in, d - 2 * in, RGB(188, 190, 198));
+    if (d > 8)
+        road_rect(x + 5, y + 5, 4, 4, RGB(96, 99, 110));
+    road_rect(x + m + ((turn == 1) - (turn == 3)) * (d > 8 ? 3 : 1),
+              y + m + ((turn == 2) - (turn == 0)) * (d > 8 ? 3 : 1), 2, 2, K_BG);
 }
 static void road_other(int32_t x, int32_t y, uint16_t c)                        /* a car of the traffic, farther off */
 {
-    road_rect(x + 6, y, 12, 1, c);
-    road_rect(x + 5, y + 1, 14, 4, c);
-    road_rect(x + 7, y + 2, 4, 3, K_BG);
-    road_rect(x + 13, y + 2, 4, 3, K_BG);
-    road_rect(x + 1, y + 5, 24, 5, c);
-    road_rect(x, y + 6, 26, 3, c);
-    road_wheel(x + 3, y + 7, 6, 0);
-    road_wheel(x + 17, y + 7, 6, 0);
+    road_rect(x + 7, y, 12, 1, c);
+    road_rect(x + 5, y + 1, 16, 4, c);
+    road_rect(x + 7, y + 2, 5, 3, K_BG);
+    road_rect(x + 14, y + 2, 5, 3, K_BG);
+    road_rect(x + 1, y + 5, 28, 5, c);
+    road_rect(x, y + 6, 30, 3, c);
+    road_wheel(x + 4, y + 7, 6, 0);
+    road_wheel(x + 20, y + 7, 6, 0);
 }
-static void draw_car(uint32_t now)               /* the main screen, low right: a little grey car of the 1970s on the
-                                                  * motorway, trees behind, traffic passing and passed; all at the
+static void road_tree(int32_t x, int32_t base, int32_t h, int32_t w, uint16_t leaf, uint16_t hi)
+{
+    const int32_t top = base - h;
+    road_rect(x + w / 2 - 1, top + h / 2, 2, h - h / 2, RGB(98, 80, 44));
+    road_rect(x + w / 4, top, w / 2, 2, hi);
+    road_rect(x + 1, top + 2, w - 2, h / 4, hi);
+    road_rect(x, top + 2 + h / 4, w, h / 3, leaf);
+    road_rect(x + 2, top + 2 + h / 4 + h / 3, w - 4, 3, leaf);
+}
+static void draw_road(uint32_t now)              /* HOME, below: the motorway across the screen: a little grey car of the
+                                                  * 1970s, two rows of trees, traffic passing and passed; all at the
                                                   * tempo's speed, still when paused; its lamp beats with the drums */
 {
     static uint32_t last, road, beat;            /* road: 1/256 px; beat: 1/60000 of a beat */
-    const uint16_t body = RGB(156, 160, 170), lit = RGB(206, 209, 218), shade = RGB(96, 99, 110),
-                   leaf = RGB(38, 96, 72), leaf_hi = RGB(58, 128, 94), trunk = RGB(98, 80, 44);
+    const uint16_t body = RGB(156, 160, 170), lit = RGB(206, 209, 218), shade = RGB(96, 99, 110);
     uint32_t dt = now - last, px;
     int32_t i, p, bob;
-    const int32_t x = 152, y = 113;
+    const int32_t x = 54, y = 111;
     last = now;
     if (dt > 200u)
         dt = 0;
     if (en_playing) {
-        road += dt * (uint32_t)proj.par[P_TEMPO] * 256u / 2500u;     /* tempo * 0.4 px a second */
+        road += dt * (uint32_t)proj.par[P_TEMPO] * 256u / 1800u;     /* tempo * 0.55 px a second */
         beat = (beat + dt * (uint32_t)proj.par[P_TEMPO]) % 60000u;
     }
     px = road >> 8;
-    bob = en_playing ? (int32_t)(road >> 11 & 1u) : 0;
-    for (i = 0; i < 4; i++) {                                        /* the trees, far: at half the road's speed */
-        static const uint8_t AT[4] = {4, 43, 69, 118}, TALL[4] = {16, 11, 14, 9};
-        const int32_t tx = 130 - 12 + (int32_t)((AT[i] + 140u - (px / 2u) % 140u) % 140u), h = TALL[i], top = 116 - h - 6;
-        road_rect(tx + 4, 116 - 7, 2, 12, trunk);
-        road_rect(tx + 3, top, 4, 2, leaf_hi);
-        road_rect(tx + 1, top + 2, 8, 3, leaf_hi);
-        road_rect(tx, top + 5, 10, h - 6, leaf);
-        road_rect(tx + 2, top + h - 1, 6, 2, leaf);
+    bob = en_playing ? (int32_t)(road >> 12 & 1u) : 0;
+    for (i = 0; i < 7; i++) {                                        /* the far trees, small and slow */
+        static const uint8_t AT[7] = {5, 38, 66, 121, 150, 197, 236}, TALL[7] = {16, 12, 19, 14, 18, 11, 15};
+        road_tree((int32_t)((AT[i] + 280u - (px / 4u) % 280u) % 280u) - 20, 104, TALL[i], 9,
+                  RGB(24, 58, 52), RGB(34, 76, 66));
     }
-    road_rect(130, 121, 104, 1, K_PANEL);                            /* the far lane's edge */
-    p = (int32_t)((px / 3u + 60u) % 330u);                           /* one overtaking us, left to right */
-    if (p < 132)
-        road_other(104 + p, 111, K_PAD);
-    p = (int32_t)((px * 2u / 3u + 330u) % 470u);                     /* one we overtake, right to left */
-    if (p < 132)
-        road_other(235 - p, 112, K_BASS);
-    road_rect(130, 135, 104, 1, K_LINE);                             /* the road, its dashes running back */
-    for (i = 0; i < 6; i++)
-        road_rect(130 + i * 24 - (int32_t)(px % 24u), 139, 11, 2, K_DIM);
+    for (i = 0; i < 3; i++) {                                        /* the near ones, taller, quicker */
+        static const uint16_t AT[3] = {20, 131, 233};
+        static const uint8_t TALL[3] = {32, 26, 30};
+        road_tree((int32_t)((AT[i] + 330u - (px / 2u) % 330u) % 330u) - 30, 105, TALL[i], 14,
+                  RGB(38, 96, 72), RGB(58, 128, 94));
+    }
+    road_rect(0, 104, 240, 39, RGB(20, 19, 28));                     /* the carriageway */
+    road_rect(0, 104, 240, 1, K_LINE);
+    road_rect(0, 142, 240, 1, K_DIM);
+    for (i = 0; i < 8; i++)
+        road_rect(i * 36 - (int32_t)(px % 36u), 123, 17, 2, K_DIM);
+    p = (int32_t)((px / 3u + 80u) % 560u);                           /* one overtaking us, left to right */
+    if (p < 272)
+        road_other(p - 31, 106, K_PAD);
+    p = (int32_t)((px * 2u / 3u + 500u) % 740u);                     /* one we overtake, right to left */
+    if (p < 272)
+        road_other(240 - p, 107, K_BASS);
     {
         const int32_t cy = y + bob;
-        road_rect(x + 12, cy, 19, 1, lit);                           /* the roof, round at its corners */
-        road_rect(x + 10, cy + 1, 23, 1, lit);
-        road_rect(x + 9, cy + 2, 25, 1, body);
-        road_rect(x + 8, cy + 3, 27, 6, body);
-        road_rect(x + 11, cy + 3, 10, 6, K_PULSE_T);                 /* two windows, a glint */
-        road_rect(x + 23, cy + 3, 9, 6, K_PULSE_T);
-        road_rect(x + 18, cy + 4, 2, 2, K_PULSE);
-        road_rect(x + 29, cy + 4, 2, 2, K_PULSE);
-        road_rect(x + 3, cy + 9, 40, 1, lit);                        /* the body: a short tail, a sloping nose */
-        road_rect(x + 1, cy + 10, 46, 2, body);
-        road_rect(x, cy + 12, 49, 5, body);
-        road_rect(x + 1, cy + 17, 47, 2, shade);
-        road_rect(x + 22, cy + 9, 1, 9, shade);                      /* the door, its handle */
-        road_rect(x + 24, cy + 11, 4, 1, lit);
-        road_rect(x, cy + 11, 2, 4, K_FROST);                        /* the lamps */
-        road_rect(x + 46, cy + 11, 3, 3, K_CLAP);
-        road_rect(x - 1, cy + 16, 4, 2, lit);                        /* the bumpers */
-        road_rect(x + 46, cy + 16, 4, 2, lit);
+        road_rect(x + 21, cy, 23, 1, lit);                           /* the roof, round at its corners */
+        road_rect(x + 18, cy + 1, 29, 1, lit);
+        road_rect(x + 16, cy + 2, 33, 1, body);
+        road_rect(x + 14, cy + 3, 36, 2, body);
+        road_rect(x + 13, cy + 5, 38, 7, body);
+        road_rect(x + 18, cy + 4, 13, 8, K_PULSE_T);                 /* two windows, their glints */
+        road_rect(x + 17, cy + 6, 1, 6, K_PULSE_T);
+        road_rect(x + 34, cy + 4, 12, 8, K_PULSE_T);
+        road_rect(x + 46, cy + 6, 2, 6, K_PULSE_T);
+        road_rect(x + 26, cy + 5, 3, 2, K_PULSE);
+        road_rect(x + 24, cy + 7, 2, 2, K_PULSE);
+        road_rect(x + 41, cy + 5, 3, 2, K_PULSE);
+        road_rect(x + 5, cy + 12, 58, 1, lit);                       /* the body: a short tail, a sloping nose */
+        road_rect(x + 2, cy + 13, 65, 2, body);
+        road_rect(x + 1, cy + 15, 68, 7, body);
+        road_rect(x + 2, cy + 22, 66, 3, shade);
+        road_rect(x + 3, cy + 17, 64, 1, lit);                       /* the trim */
+        road_rect(x + 32, cy + 12, 1, 13, shade);                    /* the door, its handle */
+        road_rect(x + 35, cy + 14, 6, 1, K_TEXT);
+        road_rect(x + 49, cy + 9, 3, 3, shade);                      /* the mirror */
+        road_rect(x + 1, cy + 15, 3, 5, K_FROST);                    /* the lamps */
+        road_rect(x + 65, cy + 15, 4, 4, K_CLAP);
+        road_rect(x - 1, cy + 21, 6, 3, lit);                        /* the bumpers */
+        road_rect(x + 65, cy + 21, 6, 3, lit);
     }
     {
         const int hot = en_kit && en_playing && beat < 15000u;
-        for (i = 0; i < (hot ? 4 : 2); i++)
-            road_rect(x + 52 + i * 5, y + 12 + bob, 3, 2, hot ? K_CLAP : K_CLAP_T);
+        for (i = 0; i < (hot ? 6 : 3); i++)
+            road_rect(x + 74 + i * 7, y + 16 + bob, 4, 2, hot ? K_CLAP : K_CLAP_T);
     }
     for (i = 0; i < 2; i++)                                          /* the wheels, turning */
-        road_wheel(x + 6 + i * 27, y + 13, 10, (int32_t)(road >> 9 & 3u));
+        road_wheel(x + 9 + i * 39, y + 17, 14, (int32_t)(road >> 10 & 3u));
+}
+static void draw_progress(void)                  /* HOME: the chord's progress, a line of dots under the sequences */
+{
+    int last, n = ring_dots(&last), k;
+    if (n < 0)
+        return;
+    for (k = 0; k < RING_N; k++)
+        cv_rect(72 + k * 3, 60, 2, 2, k < n ? (en_frozen ? K_FROST : last ? K_TEXT : K_PAD) : K_PANEL);
 }
 
 /* (BERLIN) below: the two sequences, a lane each, as long as it is, each with its own step (white): the steps that
@@ -2221,14 +2289,17 @@ static void draw_lanes(void)
     static const uint16_t C[2] = {K_BELL, K_PULSE}, T[2] = {K_BELL_T, K_PULSE_T};
     const int lay = oct_layer(ui.view);
     int l, i;
-    const int dx = ui.view == 0 && (proj.par[P_SEQLEN] > 8 || proj.par[P_SEQ2LEN] > 8) ? 6 : 12;   /* (room for the car) */
+    const int home = ui.view == V_DUB,           /* (HOME: centred, right under the chord) */
+              longest = proj.par[P_SEQLEN] > proj.par[P_SEQ2LEN] ? proj.par[P_SEQLEN] : proj.par[P_SEQ2LEN],
+              n = longest > 16 ? 16 : longest, dx = !home ? 12 : n > 8 ? 6 : 10,
+              x0 = home ? 120 - (n - 1) * dx / 2 : 32;
     for (l = 0; l < 2; l++) {
         const uint32_t p = lane_steps(l);
         const int len = proj.par[l ? P_SEQ2LEN : P_SEQLEN], pos = en_loop_pos[l],
                   lit = lay < 0 || lay == (l ? 3 : 1);
-        const int32_t y = 108 + l * 16;
+        const int32_t y = home ? 41 + l * 10 : 108 + l * 16;
         for (i = 0; i < len && i < 16; i++) {
-            const int32_t x = 32 + i * dx;
+            const int32_t x = x0 + i * dx;
             if (en_playing && i == pos)
                 cv_round(x - 3, y - 3, 7, 7, 3, lit ? K_TEXT : K_DIM);
             else if (p >> i & 1u)
@@ -2411,6 +2482,35 @@ static void draw_card(uint32_t now)
 }
 
 #define BERLIN_BY "alb:bis"                   /* (the user's name, on the main screen and the launch screen) */
+static void draw_kit(void)                       /* the drum machine's bar: a row an instrument, sixteen steps */
+{
+    static const char *const PAT[EN_NKIT] = {"NEW WAVE", "DRITTO", "MOTORIK", "CASSA", "ITALO", "BOOM BAP"};
+    static const char *const ROW[3] = {"KICK", "SNARE", "HAT"};
+    const uint16_t C[3] = {K_BELL, K_BASS, K_PULSE};
+    const int at = en_playing ? en_kit_step : 255;
+    uint16_t r[4];
+    int k, i;
+    en_kit_rows(en_kit_pat, r);
+    cv_text(8, 4, &FONT_B, PAT[en_kit_pat % EN_NKIT], K_TEXT);
+    cv_text(232 - text_w(&FONT_B, en_kit ? "ON" : "OFF"), 4, &FONT_B, en_kit ? "ON" : "OFF", en_kit ? K_ACC : K_DIM);
+    for (k = 0; k < 3; k++) {
+        const int32_t y = 34 + k * 28;
+        const int mute = en_kit_mute >> k & 1;
+        cv_text(6, y, &FONT_XS, ROW[k], mute ? K_FROST : K_DIM);
+        if (mute)
+            cv_text(6, y + 11, &FONT_XS, "mute", K_FROST);
+        for (i = 0; i < 16; i++) {
+            const int32_t x = 60 + i * 10 + i / 4 * 5;
+            const int on = r[k] >> i & 1, open = k == 2 && (r[3] >> i & 1);
+            cv_rect(x, y, 8, 18, on ? (mute ? K_LINE : C[k]) : K_PANEL);
+            if (on && open)
+                cv_rect(x + 2, y + 2, 4, 14, K_BG);
+            if (i == at)
+                cv_rect(x, y + 20, 8, 3, K_TEXT);
+        }
+    }
+    text_c(120, 124, &FONT_XS, "K1 K2 K3: LEFT MUTE, RIGHT ON", K_DIM);
+}
 static void draw_main(void)
 {
     uint32_t now = plat_ms(), h = hash(2166136261u, (uint32_t)en_frozen << 16 | proj.piece << 24 | (uint32_t)en_playing << 17), i;
@@ -2436,6 +2536,13 @@ static void draw_main(void)
         return;
     }
     ui.grid_said = 0;
+    if (kit_up()) {
+        cv_begin(240, MAIN_H, K_BG);
+        draw_kit();
+        cv_blit(0, MAIN_Y);
+        ui.sig[1] = 0;                           /* (the page drawn again after it) */
+        return;
+    }
     if (ui.view == V_PAT) {                      /* the Pattern page: the steps */
         h = hash(hash(0x50415454u, ui.lane | (uint32_t)proj.par[P_SMODE] << 4 | (uint32_t)en_drum_pos[0] << 8), en_playing);
         for (i = 0; i < EN_NDRUM; i++)
@@ -2490,8 +2597,14 @@ static void draw_main(void)
     ui.sig[1] = h;
     cv_begin(240, MAIN_H, K_BG);
     draw_stars();
-    moving = (uint8_t)(draw_orbits() | en_playing);
-    draw_ring();                                 /* (the chord's progress, round it: over the orbits, under its name) */
+    const int home = ui.view == V_DUB;
+    if (home) {
+        moving = en_playing;
+        draw_road(now);
+    } else {
+        moving = (uint8_t)(draw_orbits() | en_playing);
+        draw_ring();                             /* (the chord's progress, round it: over the orbits, under its name) */
+    }
     const int named = parent_of(ui.view) < 0 || scr_layer(ui.view) >= 0;   /* (a sound page: as its layer's) */
     static char ch_last[16];
     static uint32_t ch_t;
@@ -2511,7 +2624,14 @@ static void draw_main(void)
                                                   * the orbits, the user; a new chord: cyan, settling) */
     if (ch_age < 900u)
         moving = 1;
-    if (named) {                                 /* the chord, in the middle */
+    if (home) {                                  /* HOME: the chord small, at the top; Loop's place under the progress */
+        text_c(120, 6, text_w(&FONT_B, nm) <= 90 ? &FONT_B : &FONT_XS, nm, ch_c);
+        if ((proj.par[P_PMODE] & EN_PLOOP) && en_prog_pos >= 0 && prog_count()) {
+            char t[8];
+            t[0] = (char)('1' + en_prog_pos), t[1] = '/', t[2] = (char)('0' + prog_count()), t[3] = 0;
+            text_c(120, 62, &FONT_XS, t, K_DIM);
+        }
+    } else if (named) {                          /* the chord, in the middle */
         if ((ch_age < 200u || (ch_age >= 400u && ch_age < 600u)) && text_w(&FONT_L, nm) <= 96) {   /* (big, small, big,
                                                                                          * small: a ping-pong) */
             text_c(CX, CY - 16, &FONT_L, nm, ch_c);
@@ -2570,8 +2690,8 @@ static void draw_main(void)
     draw_meters();
     draw_duck();
     draw_lanes();
-    if (ui.view == 0)
-        draw_car(now);
+    if (home)
+        draw_progress();
     {   /* (BERLIN) a sound page: its brightness knob's filter, moved by the filter motion, said under the lanes */
         int layer;
         float per;

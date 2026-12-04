@@ -97,129 +97,99 @@ int en_voice_shake_n(int p)
  *  is Sweep); the Lead's Width kept low; Bridge the middle section's move. Memory: how much the Lead keeps its ideas,
  *  the Lead's memory spec 3.3's starting values, to tune by ear; every piece's set, Mirage's 50 the default too, so
  *  the table reads whole) */
-static const int16_t PC_TIMEWIND[] = {        /* Schulze, Bayreuth Return: an organ through the phaser; Sequence 2
-                                                * at its default 60 and the reverb at 50, the lengths 16/15 (the user's
-                                                * ear) */
-    P_TEMPO, 96, P_ROOT, 2, P_MODE, MODE_AEOLIAN,
-    P_SVOICE, 0, P_SEQLEN, 16, P_SEQ2LEN, 15, P_SEQGRID, 1, P_DENSITY, 65, P_REVERB, 50,
-    P_TAPB, 50, P_TAPBT, 2,
-    P_CVOICE, 0, P_PHASER, 60, P_DRIFT, 3, P_PMODE, EN_WALK_HOME,
-    P_LVOICE, 0, P_LDIN, 32,
-    P_NCHAR, 1, P_CRACKLE, 7,
-    P_MW0, 30, P_MR0, 25, P_MW2, 15, P_MW4, 30, P_BRIDGE, 45,
-    P_MI1, 32, P_ARC, 25, P_MOTION, 45, P_LMEM, 55, -1};
-static const int16_t PC_WAHNFRIED[] = {       /* Schulze, Wahnfried 1883: roots walking with no home, strings, the
-                                                * Sequence a faint heartbeat under them (the user's ear) */
-    P_TEMPO, 80, P_ROOT, 10, P_MODE, MODE_DORIAN,
-    P_SEQ, 30, P_MI1, 16, P_SEQ2, 50, P_SEQ2OCT, -1,
-    P_CHORD, 95, P_CVOICE, 1, P_PEDAL, 85, P_PHASER, 50, P_CRES, -5, P_DRIFT, 2, P_PMODE, EN_WALK_FREE,
-    P_LEAD, 54, P_LVOICE, 3, P_LTONE, 75, P_VIB, 55, P_LDENS, 60, P_LDIN, 8,
-    P_FEEDBACK, 75, P_REVERB, 45,
-    P_MW0, 45, P_MT0, 60, P_MR0, 45, P_MW2, 15, P_BRIDGE, 30,
-    P_ARC, 20, P_MOTION, 55, P_LMEM, 40, -1};
-static const int16_t PC_SAKURA[] = {         /* (2026-10-30) the ninth piece, the user's: Wahnfried's Lead melody, tempo,
-                                                * key and Strings, the Lead a Theremin two octaves down, gliding ("almost
-                                                * like singing"); Jean-Michel Jarre's arps (the Sequence on 2600 an octave
-                                                * down, dark; Sequence 2 on Sub two down, open); the Drone darker (Colour
-                                                * -30) and quieter (75), on the royal road. First Umeda, then Ryokuu (緑雨,
-                                                * "green rain") with Rain outside; the FM-1's CPU went over 75% and stopped the
-                                                * rain, so, the user (2026-10-31): "it's not point chasing effect if it takes
-                                                * too much cpu": Sakura Rain, no Atmosphere */
-    P_TEMPO, 80, P_ROOT, 10, P_MODE, MODE_DORIAN,
-    P_SEQ, 30, P_MI1, 16, P_SVOICE, 0, P_SEQOCT, -1, P_CUTOFF, 30,
-    P_SEQ2, 50, P_S2VOICE, 5, P_SEQ2OCT, -2, P_S2CUT, 90,
-    P_CHORD, 75, P_CVOICE, 1, P_CCOL, -30, P_PEDAL, 85, P_PHASER, 50, P_CRES, -5, P_DRIFT, 2,
-    /* (the user: "royal road progression, keep Bb Dorian"; research_notes/japanese-chords, progression A) A flat's
-     * royal road in B flat Dorian's notes, IV maj7 - V7 - iii7 - vi7, again, then D flat over E flat and home to B flat
-     * minor 11: the eight slots written, looping, a chord every Drift (8 bars) */
-    P_PMODE, EN_WALK_FREE | EN_PLOOP,
-    P_CR0, 1, P_CQ0, EN_CQ_MAJOR, P_CX0, EN_CX_MAJ7, P_CR1, 3, P_CQ1, EN_CQ_MAJOR, P_CX1, EN_CX_7,
-    P_CR2, 0, P_CQ2, EN_CQ_MINOR, P_CX2, EN_CX_7, P_CR3, 5, P_CQ3, EN_CQ_MINOR, P_CX3, EN_CX_7,
-    P_CR4, 1, P_CQ4, EN_CQ_MAJOR, P_CX4, EN_CX_MAJ7, P_CR5, 3, P_CQ5, EN_CQ_SUS4, P_CX5, EN_CX_9,
-    P_CR6, 0, P_CQ6, EN_CQ_MINOR, P_CX6, EN_CX_11, P_CR7, 10, P_CQ7, EN_CQ_MINOR, P_CX7, EN_CX_11,
-    P_LEAD, 60, P_LVOICE, 3, P_LOCT, -2, P_GLIDE, 70, P_LTONE, 75, P_VIB, 55, P_LDENS, 60, P_LDIN, 2,   /* (the user: the
-                                                  * Lead too quiet for the speaker, 60; in sooner, 2 bars) */
-    P_FEEDBACK, 75, P_REVERB, 45,
-    P_MW0, 45, P_MT0, 60, P_MR0, 45, P_MW2, 15, P_BRIDGE, 30,
-    P_ARC, 20, P_MOTION, 55, P_LMEM, 40, -1};
-static const int16_t PC_PHAEDRA[] = {         /* Tangerine Dream, Phaedra: a Moog bass line, Mellotron flutes and choir */
-    P_TEMPO, 149, P_ROOT, 2, P_MODE, MODE_AEOLIAN,
-    P_SVOICE, 1, P_SEQOCT, -1, P_SEQLEN, 16, P_DENSITY, 70, P_SWEEP, 85,
-    P_SEQ2, 40, P_S2VOICE, 1, P_SEQ2OCT, 0, P_SEQ2LEN, 15, P_MI3, 0,
-    P_CHORD, 70, P_CVOICE, 5, P_DRIFT, 4,         /* (the user's ear: the Drone a formant Choir, at 70) */
-    P_LVOICE, 2, P_LDIN, 24,
-    P_NCHAR, 5, P_CRACKLE, 10,
-    P_MW0, 25, P_MW3, 30, P_MR3, 40, P_MW4, 25,
-    P_MI1, 16, P_ARC, 30, P_MOTION, 55, P_LMEM, 75, -1};
-static const int16_t PC_RUBYCON[] = {         /* Tangerine Dream, Rubycon: dark, two sequences out of the drone (the
-                                                * octaves and voices the user's ear: the Sequence -2 on the 2600, Sequence 2 0,
-                                                * the Lead the Synthi) */
-    P_TEMPO, 144, P_ROOT, 5, P_MODE, MODE_AEOLIAN,
-    P_SVOICE, 0, P_SEQOCT, -2, P_SEQLEN, 8, P_CUTOFF, 32, P_SWEEP, 60,
-    P_SEQ2, 55, P_S2VOICE, 5, P_SEQ2OCT, 0, P_SEQ2LEN, 7, P_MI3, 32,
-    P_TAPB, 40, P_TAPBT, 4,
-    P_CHORD, 65, P_CVOICE, 0, P_CCOL, -20, P_PEDAL, 85, P_DRIFT, 4,
-    P_LVOICE, 4, P_LDIN, 32,
-    P_MW0, 35, P_MR0, 25, P_MW3, 30, P_BRIDGE, 50,
-    P_MI1, 16, P_ARC, 40, P_MOTION, 65, P_LMEM, 45, -1};
-static const int16_t PC_STRATOSFEAR[] = {     /* Tangerine Dream, Stratosfear: brighter, driving, the Lead forward */
-    P_TEMPO, 138, P_ROOT, 4, P_MODE, MODE_AEOLIAN,
-    P_SVOICE, 3, P_SEQLEN, 16, P_DENSITY, 70, P_CUTOFF, 55,
-    P_SEQ2, 60, P_S2VOICE, 0, P_SEQ2LEN, 15, P_MI3, 0,
-    P_CVOICE, 1, P_DRIFT, 3,
-    P_LEAD, 52, P_LVOICE, 1, P_LDENS, 65, P_LDIN, 12,
-    P_MR1, 40, P_MW3, 30, P_MR3, 40, P_BRIDGE, 35,
-    P_ARC, 20, P_MOTION, 50, P_LMEM, 85, -1};
-static const int16_t PC_SUNRAIN[] = {         /* Ashra, New Age of Earth: major, the strongest repeats, bright strings;
-                                                * the lengths 8/7 (the user: "works best") */
-    P_TEMPO, 130, P_ROOT, 2, P_MODE, MODE_IONIAN,
-    P_SVOICE, 3, P_SEQLEN, 8, P_CUTOFF, 55,
-    P_SEQ2, 50, P_S2VOICE, 4, P_SEQ2OCT, 0, P_SEQ2LEN, 7, P_MI3, 0,
-    P_TAPA, 100, P_TAPB, 100, P_TAPBT, 3, P_ECHO, 65, P_FEEDBACK, 65,
-    P_CVOICE, 1, P_DRIFT, 3,
-    P_LVOICE, 0, P_LDIN, 16,
-    P_NCHAR, 2, P_CRACKLE, 5,
-    P_MW3, 25, P_MW4, 25, P_BRIDGE, 35,
-    P_ARC, 25, P_MOTION, 45, P_LMEM, 60, -1};
-static const int16_t PC_MIRAGE[] = {          /* Schulze, Mirage: icy, a glass sequence, sparse, a long reverb; the
-                                                * lengths 12/11 (the user's) */
-    P_TEMPO, 95, P_ROOT, 6, P_MODE, MODE_AEOLIAN,
-    P_SVOICE, 4, P_SEQLEN, 12, P_SEQGRID, 1, P_DENSITY, 40, P_SWEEP, 30,
-    P_SEQ2, 45, P_S2VOICE, 4, P_SEQ2OCT, 0, P_SEQ2LEN, 11, P_MI3, 24,
-    P_TAPB, 60, P_TAPBT, 4,
-    P_CVOICE, 4, P_PHASER, 85, P_DRIFT, 4,
-    P_LVOICE, 3, P_LDIN, 24,
-    P_REVERB, 55, P_SIZE, 90,
-    P_NCHAR, 3, P_CRACKLE, 10,
-    P_MW0, 25, P_MR0, 20, P_MW4, 35, P_MR4, 20,
-    P_MI1, 16, P_ARC, 20, P_MOTION, 40, P_LMEM, 50, -1};
-static const int16_t PC_CYBORG[] = {          /* Schulze, Cyborg: early, raw, deep organ drones beating; a quiet
-                                                * Sequence (20, the user's: at its defaults), no Sequence 2; the Lead
-                                                * up front (70, the user's) */
-    P_TEMPO, 70, P_ROOT, 0, P_MODE, MODE_PHRYGIAN,
-    P_SEQ, 20, P_SEQ2, 0,
-    P_CHORD, 70, P_CVOICE, 0, P_CCOL, 25, P_PEDAL, 90, P_PHASER, 20, P_DRIFT, 4, P_PMODE, EN_WALK_WANDER,
-    P_LEAD, 70, P_LVOICE, 3, P_LDENS, 30, P_LOCT, -1, P_LDIN, 8,
-    P_MW0, 50, P_MT0, 70, P_MR0, 45, P_MW2, 10, P_BRIDGE, 30,
-    P_ARC, 15, P_MOTION, 35, P_LMEM, 35, -1};
-static const int16_t PC_UMEDA[] = {           /* (2026-10-31) the tenth piece, the user's: Kankyo Ongaku, the piano in the
-                                                * plazas of Umeda; F sharp major pentatonic at 50 (a sixteenth 0.3 s: the
-                                                * motive's own grid), a quiet Organ pad on the home chord, the Piano on
-                                                * both sequences (sparse, low) and the Lead, the Lead's theme the user's
-                                                * second motive (ld_seed); no Atmosphere (the user: "I prefer the Umeda
-                                                * with None atmosphere": the Rain, then, took about 8 points of
-                                                * the FM-1's load, 72 to 80) */
-    P_TEMPO, 50, P_ROOT, 6, P_MODE, MODE_PENT_MAJ,
-    P_SEQ, 25, P_SVOICE, 16, P_DENSITY, 20, P_SEQOCT, -1, P_MI1, 8,   /* (the user, in the browser: the Piano on both
-                                                  * sequences; Sequence: Volume 25, Density 20, octave -1, Intro 8) */
-    P_SEQ2, 30, P_S2VOICE, 17, P_SCH1, 65, P_SEQ2OCT, -2, P_S2DEC, 70,   /* (Sequence 2: Volume 30, Chance 65, octave -2,
-                                                  * Decay 70) */
-    P_CHORD, 45, P_CVOICE, 0, P_PEDAL, 85, P_DRIFT, 1, P_PMODE, EN_WALK_HOME,   /* (the user: "the drone sounds better with
-                                                  * Organ"; Drift 4 bars; by ear in the browser, "the current good volumes":
-                                                  * Drone 45) */
-    P_LEAD, 70, P_LVOICE, 9, P_GLIDE, 0, P_LDENS, 50, P_LDIN, 2,   /* (the user: no glide, a piano's notes struck) */
-    P_REVERB, 60,
-    P_ARC, 15, P_MOTION, 30, P_LMEM, 60, -1};
+static const int16_t PC_CASELLO[] = {      /* Italy, late-1970s disco of the machines: a pulsing Moog bass in sixteenths, its
+                                             * echo, strings over it; the drum machine on, Italo */
+    P_TEMPO, 124, P_ROOT, 9, P_MODE, MODE_AEOLIAN, P_EVOLVE, 15,
+    P_SEQ, 70, P_SVOICE, 1, P_SEQOCT, -2, P_SEQLEN, 8, P_SEQGRID, 1, P_DENSITY, 100, P_CUTOFF, 48, P_SWEEP, 60,
+    P_SEQ2, 35, P_S2VOICE, 3, P_SEQ2OCT, 0, P_SEQ2LEN, 16, P_MI3, 8,
+    P_CHORD, 55, P_CVOICE, 1, P_PEDAL, 60, P_DRIFT, 2, P_PMODE, EN_WALK_HOME,
+    P_LEAD, 45, P_LVOICE, 1, P_LDENS, 35, P_LDIN, 16, P_GLIDE, 25,
+    P_ECHO, 40, P_ETIME, 1, P_REVERB, 30,
+    P_ARC, 20, P_MOTION, 45,
+    P_LMEM, 85, -1};
+static const int16_t PC_NEBBIA[] = {   /* Italy, the early-1970s experiment: a thin wandering oscillator in fog, wind, an organ that shifts */
+    P_TEMPO, 84, P_ROOT, 0, P_MODE, MODE_DORIAN, P_EVOLVE, 55,
+    P_SEQ, 65, P_SVOICE, 2, P_SEQOCT, 0, P_SEQLEN, 11, P_DENSITY, 55, P_CUTOFF, 50, P_SWEEP, 70,
+    P_SEQ2, 40, P_S2VOICE, 0, P_SEQ2OCT, -1, P_SEQ2LEN, 7, P_MI3, 16,
+    P_CHORD, 85, P_CVOICE, 0, P_PHASER, 55, P_PEDAL, 60, P_DRIFT, 2, P_PMODE, EN_WALK_WANDER,
+    P_LEAD, 60, P_LVOICE, 4, P_GLIDE, 70, P_VIB, 30, P_LDENS, 35, P_LDIN, 8,
+    P_NCHAR, 1, P_CRACKLE, 12, P_REVERB, 55, P_ECHO, 35, P_FEEDBACK, 60,
+    P_ARC, 25, P_MOTION, 60, P_LMEM, 30,
+    -1};
+static const int16_t PC_LIGHTS[] = {       /* America, the early-1980s film synthesizer: a dark, stubborn bass, sparse high
+                                             * notes, a wide saw pad; the drum machine on, four on the floor */
+    P_TEMPO, 120, P_ROOT, 6, P_MODE, MODE_AEOLIAN, P_EVOLVE, 0,
+    P_SEQ, 70, P_SVOICE, 1, P_SEQOCT, -2, P_SEQLEN, 10, P_SEQGRID, 1, P_DENSITY, 90, P_CUTOFF, 38, P_SWEEP, 30,
+    P_SEQ2, 35, P_S2VOICE, 0, P_SEQ2OCT, 0, P_SEQ2LEN, 16, P_MI3, 16,
+    P_CHORD, 55, P_CVOICE, 3, P_CCOL, -35, P_PEDAL, 85, P_DRIFT, 3, P_PMODE, EN_WALK_HOME,
+    P_LEAD, 40, P_LVOICE, 4, P_GLIDE, 15, P_LDENS, 25, P_LDIN, 24,
+    P_REVERB, 40, P_SIZE, 70, P_ECHO, 25,
+    P_ARC, 20, P_MOTION, 35,
+    P_LMEM, 90, -1};
+static const int16_t PC_ROSSO[] = {        /* Italy, the 1970s thriller: a glassy ostinato that won't sit in the bar, a low bass
+                                             * against it, a cold organ, a wailing lead */
+    P_TEMPO, 112, P_ROOT, 4, P_MODE, MODE_PHRYGIAN, P_EVOLVE, 10,
+    P_SEQ, 60, P_SVOICE, 4, P_SEQOCT, 0, P_SEQLEN, 15, P_SEQGRID, 1, P_DENSITY, 85, P_CUTOFF, 60, P_SWEEP, 20,
+    P_SEQ2, 55, P_S2VOICE, 1, P_SEQ2OCT, -2, P_SEQ2LEN, 14, P_MI3, 8,
+    P_CHORD, 55, P_CVOICE, 0, P_CCOL, -20, P_PEDAL, 85, P_DRIFT, 3, P_PMODE, EN_WALK_HOME,
+    P_LEAD, 45, P_LVOICE, 3, P_GLIDE, 55, P_VIB, 50, P_LDENS, 30, P_LDIN, 16,
+    P_REVERB, 55, P_SIZE, 75, P_ECHO, 20,
+    P_ARC, 25, P_MOTION, 40,
+    P_LMEM, 80, -1};
+static const int16_t PC_RIVIERA[] = {   /* Italy, a melancholy early-1980s dance tune by the sea: a bouncing bass, a bright arpeggio, a singing lead */
+    P_TEMPO, 118, P_ROOT, 5, P_MODE, MODE_AEOLIAN, P_EVOLVE, 15,
+    P_SEQ, 65, P_SVOICE, 1, P_SEQOCT, -2, P_SEQLEN, 8, P_SEQGRID, 1, P_DENSITY, 90, P_CUTOFF, 50, P_SWEEP, 25,
+    P_SEQ2, 40, P_S2VOICE, 3, P_SEQ2OCT, 0, P_SEQ2LEN, 12, P_MI3, 8,
+    P_CHORD, 50, P_CVOICE, 1, P_DRIFT, 1, P_PMODE, EN_WALK_HOME,
+    P_LEAD, 60, P_LVOICE, 1, P_GLIDE, 20, P_VIB, 35, P_LDENS, 55, P_LDIN, 8,
+    P_REVERB, 35, P_ECHO, 35, P_ETIME, 1,
+    P_ARC, 15, P_MOTION, 30, P_LMEM, 90,
+    -1};
+static const int16_t PC_TANKSTELLE[] = {   /* Germany, the mid-1970s toy machines: a hopping, playful pair of sequences that never quite line up */
+    P_TEMPO, 96, P_ROOT, 7, P_MODE, MODE_MIXOLYDIAN, P_EVOLVE, 20,
+    P_SEQ, 65, P_SVOICE, 3, P_SEQOCT, -1, P_SEQLEN, 7, P_SEQGRID, 1, P_DENSITY, 70, P_CUTOFF, 55, P_SWEEP, 35,
+    P_SEQ2, 50, P_S2VOICE, 2, P_SEQ2OCT, 0, P_SEQ2LEN, 12, P_MI3, 4,
+    P_CHORD, 35, P_CVOICE, 0, P_PEDAL, 85, P_DRIFT, 4, P_PMODE, EN_WALK_HOME,
+    P_LEAD, 40, P_LVOICE, 0, P_GLIDE, 30, P_LDENS, 25, P_LDIN, 16,
+    P_REVERB, 20, P_ECHO, 25,
+    P_ARC, 20, P_MOTION, 40, P_LMEM, 80,
+    -1};
+static const int16_t PC_BRENNER[] = {   /* Germany, the open mid-1970s road: a steady glowing pulse, long major chords, a slow rising lead */
+    P_TEMPO, 108, P_ROOT, 2, P_MODE, MODE_MIXOLYDIAN, P_EVOLVE, 15,
+    P_SEQ, 80, P_SVOICE, 0, P_SEQOCT, -1, P_SEQLEN, 8, P_SEQGRID, 1, P_DENSITY, 85, P_CUTOFF, 45, P_SWEEP, 60,
+    P_SEQ2, 50, P_S2VOICE, 4, P_SEQ2OCT, 0, P_SEQ2LEN, 6, P_MI3, 16,
+    P_CHORD, 90, P_CVOICE, 1, P_PHASER, 35, P_DRIFT, 3, P_PMODE, EN_WALK_HOME,
+    P_LEAD, 75, P_LVOICE, 1, P_GLIDE, 60, P_VIB, 30, P_LDENS, 35, P_LDIN, 16,
+    P_REVERB, 45, P_ECHO, 35,
+    P_ARC, 30, P_MOTION, 55, P_LMEM, 75,
+    -1};
+static const int16_t PC_VROCHI[] = {   /* Greece (rain), the early-1980s film synthesizer: slow brass chords in a wet city, high glass drops */
+    P_TEMPO, 66, P_ROOT, 1, P_MODE, MODE_AEOLIAN, P_EVOLVE, 20,
+    P_SEQ, 30, P_SVOICE, 4, P_SEQOCT, 0, P_SEQLEN, 7, P_DENSITY, 30, P_CUTOFF, 55, P_MI1, 8,
+    P_SEQ2, 0,
+    P_CHORD, 85, P_CVOICE, 2, P_CATT, 70, P_PEDAL, 60, P_DRIFT, 1, P_PMODE, EN_WALK_WANDER,
+    P_LEAD, 65, P_LVOICE, 1, P_GLIDE, 45, P_VIB, 45, P_LDENS, 45, P_LDIN, 4,
+    P_NCHAR, 9, P_CRACKLE, 10, P_REVERB, 70, P_SIZE, 85, P_ECHO, 30,
+    P_ARC, 20, P_MOTION, 30, P_LMEM, 65,
+    -1};
+static const int16_t PC_SOSTA[] = {   /* Italy, soft 1970s library music for a stop on the road: an electric-piano figure, a round bass, warm strings */
+    P_TEMPO, 90, P_ROOT, 3, P_MODE, MODE_DORIAN, P_EVOLVE, 20,
+    P_SEQ, 80, P_SVOICE, 8, P_SEQOCT, 0, P_SEQLEN, 12, P_DENSITY, 55, P_CUTOFF, 55,
+    P_SEQ2, 85, P_S2VOICE, 5, P_SEQ2OCT, -2, P_SEQ2LEN, 16, P_MI3, 0,
+    P_CHORD, 80, P_CVOICE, 1, P_CCOL, -15, P_DRIFT, 1, P_PMODE, EN_WALK_HOME,
+    P_LEAD, 75, P_LVOICE, 2, P_VIB, 30, P_LDENS, 40, P_LDIN, 8,
+    P_NCHAR, 5, P_CRACKLE, 10, P_REVERB, 35, P_ECHO, 15,
+    P_ARC, 15, P_MOTION, 25, P_LMEM, 80,
+    -1};
+static const int16_t PC_ALBA[] = {   /* the end of the night: no drums, warm slow chords, a few notes as the light comes */
+    P_TEMPO, 60, P_ROOT, 5, P_MODE, MODE_PENT_MAJ, P_EVOLVE, 20,
+    P_SEQ, 55, P_SVOICE, 4, P_SEQOCT, 0, P_SEQLEN, 8, P_DENSITY, 35, P_CUTOFF, 50, P_MI1, 8,
+    P_SEQ2, 0,
+    P_CHORD, 100, P_CVOICE, 0, P_CATT, 80, P_PEDAL, 60, P_DRIFT, 1, P_PMODE, EN_WALK_HOME,
+    P_LEAD, 95, P_LVOICE, 2, P_GLIDE, 50, P_VIB, 30, P_LDENS, 30, P_LDIN, 8,
+    P_REVERB, 70, P_SIZE, 85, P_ECHO, 25,
+    P_ARC, 20, P_MOTION, 35, P_LMEM, 70,
+    -1};
 static const int16_t PC_OSSIGENO[] = {        /* the eleventh: after the pulsing, melodic side of mid-1970s French
                                                 * synthesizer records: phased strings, a running sequence, a high second line,
                                                 * a singing Synthi lead, wind. No drums: the sequences carry the rhythm */
@@ -274,8 +244,8 @@ static const int16_t PC_FROST[] = {        /* cold early-1980s Swiss new wave, t
 static const int16_t PC_EISEN[] = {        /* early-1980s Duesseldorf body music: a dry, hard sequenced bass, one chord held
                                              * dark under it, the drum machine on */
     P_TEMPO, 124, P_ROOT, 4, P_MODE, MODE_PHRYGIAN, P_EVOLVE, 0,
-    P_SEQ, 70, P_SVOICE, 14, P_SACCENT, 80, P_SEQOCT, -2, P_SEQLEN, 16, P_SEQGRID, 1, P_DENSITY, 90, P_CUTOFF, 42, P_SWEEP, 40,
-    P_SEQ2, 30, P_S2VOICE, 14, P_SEQ2OCT, -1, P_SEQ2LEN, 8, P_MI3, 16,
+    P_SEQ, 70, P_SVOICE, 1, P_SACCENT, 80, P_SEQOCT, -2, P_SEQLEN, 16, P_SEQGRID, 1, P_DENSITY, 90, P_CUTOFF, 42, P_SWEEP, 40,
+    P_SEQ2, 30, P_S2VOICE, 1, P_SEQ2OCT, -1, P_SEQ2LEN, 8, P_MI3, 16,
     P_CHORD, 45, P_CVOICE, 3, P_CCOL, -45, P_PEDAL, 85, P_DRIFT, 4, P_PMODE, EN_WALK_HOME,
     P_LEAD, 30, P_LVOICE, 4, P_LDENS, 20, P_LDIN, 16,
     P_REVERB, 15, P_ECHO, 10,
@@ -313,7 +283,7 @@ static const int16_t PC_SOLE[] = {        /* a looping, warping electronic dance
     P_TEMPO, 122, P_ROOT, 11, P_MODE, MODE_AEOLIAN,
     P_SEQ, 65, P_SVOICE, 8, P_SEQOCT, 0, P_SEQLEN, 6, P_DENSITY, 75, P_CUTOFF, 35, P_SWEEP, 95,
     P_SEQ2, 55, P_S2VOICE, 15, P_SEQ2OCT, -2, P_SEQ2LEN, 16, P_MI3, 0,
-    P_CHORD, 45, P_CVOICE, 4, P_DRIFT, 3, P_PMODE, EN_WALK_HOME,
+    P_CHORD, 45, P_CVOICE, 3, P_DRIFT, 3, P_PMODE, EN_WALK_HOME,
     P_LEAD, 30, P_LVOICE, 5, P_LDENS, 20, P_LDIN, 24,
     P_REVERB, 40, P_PHASER, 55,
     P_ARC, 15, P_MOTION, 25,
@@ -322,9 +292,9 @@ static const struct {
     const char *name;
     const int16_t *set;
 } PIECES[EN_NPIECES] = {
-    {"Timewind", PC_TIMEWIND}, {"Wahnfried", PC_WAHNFRIED}, {"Phaedra", PC_PHAEDRA},   {"Rubycon", PC_RUBYCON},
-    {"Stratosfear", PC_STRATOSFEAR}, {"Sunrain", PC_SUNRAIN}, {"Mirage", PC_MIRAGE}, {"Cyborg", PC_CYBORG},
-    {"Sakura Rain", PC_SAKURA}, {"Umeda", PC_UMEDA},
+    {"Casello", PC_CASELLO}, {"Nebbia", PC_NEBBIA}, {"Rosso", PC_ROSSO},   {"Riviera", PC_RIVIERA},
+    {"Tankstelle", PC_TANKSTELLE}, {"Brenner", PC_BRENNER}, {"Vrochi", PC_VROCHI}, {"Sosta", PC_SOSTA},
+    {"Lights", PC_LIGHTS}, {"Alba", PC_ALBA},
     {"Ossigeno", PC_OSSIGENO},
     {"Terminal", PC_TERMINAL},
     {"Colori", PC_COLORI},
@@ -3204,7 +3174,7 @@ static void ld_seed(void)
     ld_motif_t *m = &ld_bank[0];
     const int r = ld_cdeg(0);
     int i;
-    if (theme_pc != 9)
+    if (theme_pc != -2)                          /* (no piece has a written theme now) */
         return;
     for (i = 0; i < 6; i++)
         m->off[i] = (int8_t)(UM_DEG[i] - r), m->dur[i] = UM_DUR[i];
@@ -6448,37 +6418,65 @@ static void control(uint32_t n)                 /* once a chunk: the slow things
 
 /* An 1980s drum machine, small: a hard kick, a gated snare, closed hats; a bar of eighths and sixteenths, struck on
  * the piece's own sixteenths (so on the beat whenever it is switched on, and with a MIDI clock too). Synthesized. */
-volatile uint8_t en_kit, en_kit_pat;
+volatile uint8_t en_kit, en_kit_pat, en_kit_mute, en_kit_step = 255;
+void en_kit_rows(int pat, uint16_t r[4])
+{
+    /* new wave, dritto, motorik, cassa, Italo (open hats off the beat), boom bap */
+    static const uint16_t R[EN_NKIT][4] = {{0x0501u, 0x1010u, 0xD555u, 0}, {0x1111u, 0x1010u, 0xD555u, 0},
+        {0x0505u, 0x1010u, 0xD555u, 0}, {0x1111u, 0x1010u, 0x5555u, 0}, {0x1111u, 0x1010u, 0xFFFFu, 0x4444u},
+        {0x0481u, 0x1010u, 0xDD55u, 0}};
+    int k;
+    for (k = 0; k < 4; k++)
+        r[k] = R[(unsigned)pat % EN_NKIT][k];
+}
 static float kit_sine(float p) { float x = 2.0f * p - 1.0f; return 4.0f * x * (1.0f - (x < 0 ? -x : x)); }
 static void kit_render(int32_t *out, uint32_t n, float gain)
 {
     static float kp, ke, kf, se, sp, he, hz;
-    static int st = 1000000, ht;
+    static int st = 1000000, ht, wait, accent;
+    static uint8_t hit;
+    static float hd = 0.9965f;
     static uint32_t rnd = 22222u, seen = ~0u;
     uint32_t i;
     if (!en_playing) {
         seen = ~0u;
+        en_kit_step = 255;
         ke = se = he = 0.0f;
         st = 1000000;
+        hit = 0;
         return;
     }
+    if (sixteenth)
+        en_kit_step = (uint8_t)((sixteenth - 1u) & 15u);
     if (!en_kit) {
         seen = sixteenth;
         ke = se = he = 0.0f;
         st = 1000000;
+        hit = 0;
         return;
     }
     if (sixteenth != seen && sixteenth) {            /* a tick has just sounded (this chunk begins on it) */
-        static const uint16_t KICK[3] = {0x0501u, 0x1111u, 0x0505u};   /* new wave, four on the floor, motorik */
-        const int q = (int)((sixteenth - 1u) & 15u);
+        const int q = (int)((sixteenth - 1u) & 15u), p = en_kit_pat % EN_NKIT;
         seen = sixteenth;
-        if (KICK[en_kit_pat % 3u] >> q & 1u) { ke = 1.0f; kf = 170.0f; kp = 0.0f; }
-        if (q == 4 || q == 12) { se = 1.0f; st = 0; sp = 0.0f; }
-        if (!(q & 1) || q == 15) { he = 1.0f; ht = q & 3; }
+        uint16_t r[4];
+        int k;
+        en_kit_rows(p, r);
+        wait = p == 5 && (q & 1) ? (int)(0.33f * step_len) : 0;   /* (boom bap: the off sixteenths late) */
+        hit = 0;
+        for (k = 0; k < 4; k++)
+            hit = (uint8_t)(hit | (r[k] >> q & 1u) << k);
+        accent = q & 3;
     }
     for (i = 0; i < n; i++) {
         float w, k, sn = 0.0f, h, v;
         int32_t a;
+        if (hit && wait-- <= 0) {
+            hit = (uint8_t)(hit & ~(en_kit_mute | (en_kit_mute & 4u) << 1));
+            if (hit & 1u) { ke = 1.0f; kf = 170.0f; kp = 0.0f; }
+            if (hit & 2u) { se = 1.0f; st = 0; sp = 0.0f; }
+            if (hit & 4u) { he = 1.0f; ht = accent; hd = hit & 8u ? 0.99975f : 0.9965f; }
+            hit = 0;
+        }
         rnd = rnd * 1664525u + 1013904223u;
         w = (float)(int32_t)rnd * (1.0f / 2147483648.0f);
         kp += kf / EN_SR; if (kp >= 1.0f) kp -= 1.0f;
@@ -6496,7 +6494,7 @@ static void kit_render(int32_t *out, uint32_t n, float gain)
         }
         h = (w - hz) * he * (ht ? 0.7f : 1.0f);
         hz = w;
-        he *= 0.9965f;
+        he *= hd;
         v = (k * 0.20f + sn * 0.09f + h * 0.035f) * gain * 8388608.0f;
         a = (int32_t)v;
         out[2 * i] += a;

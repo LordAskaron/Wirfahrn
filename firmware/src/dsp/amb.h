@@ -392,3 +392,4 @@ const char *en_piece_name(int i);
 void en_piece(int i, int16_t *par, uint16_t *pool);
 void en_piece_theme(int i);                    /* the piece playing, for en_regrow: a piece with a written theme (Umeda)
                                                 * starts its Lead from it (the keys' kind of theme: its offspring follow) */
+void en_intro_horn(void);

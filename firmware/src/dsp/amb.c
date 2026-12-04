@@ -3480,7 +3480,7 @@ static void plate_init(void)
 /* (the voices batch, item 0) Shimmer, the grid's fourth and the fifth black key (where Swell was): while held, the
  * plate's tail pitched an octave up and fed back into the plate, so each time round it climbs another octave: a
  * shimmer reverb. The shifter is the classic rotating delay, after Felucca's OCT UP and its SHIMMER (perform.c, Leo
- * Kuroshita, Hügelton Instruments, GPL-3.0-only; Skiff's too), written again in float: two taps of a short line,
+ * Kuroshita, HÃ¼gelton Instruments, GPL-3.0-only; Skiff's too), written again in float: two taps of a short line,
  * half a sweep apart, each coming a sample nearer every sample (the pitch doubled) from ~49 ms back to ~3 ms, then
  * jumping back; a raised-cosine crossfade hides each one's jump (its weight 0 there; the curve a smoothstep, near a
  * raised cosine, the two always summing to one); read between samples, linear. It runs inside the plate's loop,
@@ -4637,7 +4637,7 @@ static void noise_step(int s)
  * machine (render_crackle); Rain: soft drops, each a short ring, over a quiet hush. Colour: darker .. brighter;
  * Density: calmer .. busier; Drift: slower .. quicker. While playing, as the dub's was.
  * (The voices batch, item 4: Wind's pink, Surf's brown, Wind's level following its band and Rain's drops after Skiff's
- * NOISE, eng_noise.c, Leo Kuroshita, Hügelton Instruments, GPL-3.0-only: its COLR tilt, white -> pink (three leaky
+ * NOISE, eng_noise.c, Leo Kuroshita, HÃ¼gelton Instruments, GPL-3.0-only: its COLR tilt, white -> pink (three leaky
  * poles, Paul Kellet's "economy" filter) -> brown (a leaky integrator), its DRFT (the cutoff wandering, the level
  * following it) and its DUST (sparse impulses through a resonance); written again in float. The user: the FM-1's
  * speaker is bright, the noise was hissy; each level is matched by its A-weighted loudness to the one he tuned.) */
@@ -5797,7 +5797,7 @@ static float ens_tap(float d)                    /* d samples back, between two 
  *   Colour left it up to 7 dB louder): once a chunk, the power the formants and the tilt add to a saw's (its power
  *   falling as 1/f^2, summed over 1/6-octave steps from 80 Hz to 6.4 kHz), both under Colour's low-pass (exact, the
  *   TPT's own magnitude), from the coefficients as set; the gain the square root of the ratio, ramped over the chunk.
- * After Felucca's VOICE (eng_formant.c, Leo Kuroshita, Hügelton Instruments, GPL-3.0), written again in floating
+ * After Felucca's VOICE (eng_formant.c, Leo Kuroshita, HÃ¼gelton Instruments, GPL-3.0), written again in floating
  * point; its vowel table (F1..F3) is Felucca's VOWEL_F as it stands, itself Hillenbrand's means */
 #define CV_CHOIR 5
 #define CH_TILT 0.0950f                          /* (the tilt's one-pole: 1 - exp(-2 pi 700 / fs), its corner 700 Hz) */
@@ -6504,6 +6504,48 @@ static void kit_render(int32_t *out, uint32_t n, float gain)
     }
 }
 
+static uint32_t intro_horn_pos = 0xFFFFFFFFu;
+void en_intro_horn(void) { intro_horn_pos = 0u; }
+
+static void intro_horn_render(int32_t *out, uint32_t k, float gain)
+{
+    uint32_t i;
+    const uint32_t d1 = (uint32_t)(0.12f * EN_SR);   /* primo colpo: 120 ms */
+    const uint32_t g1 = (uint32_t)(0.21f * EN_SR);   /* pausa: 90 ms */
+    const uint32_t d2 = (uint32_t)(0.45f * EN_SR);   /* secondo colpo: 240 ms */
+    static float p1, p2, p3, lp;
+    if (intro_horn_pos >= d2)
+        return;
+    for (i = 0; i < k && intro_horn_pos < d2; i++, intro_horn_pos++) {
+        uint32_t t = intro_horn_pos;
+        float env = 0.0f, s, l, r;
+        if (t < d1) {
+            float a = (float)t / (0.012f * EN_SR);
+            float rel = (float)(d1 - t) / (0.025f * EN_SR);
+            env = (a < 1.0f ? a : 1.0f) * (rel < 1.0f ? rel : 1.0f);
+        } else if (t >= g1) {
+            uint32_t u = t - g1;
+            uint32_t len = d2 - g1;
+            float a = (float)u / (0.014f * EN_SR);
+            float rel = (float)(len - u) / (0.045f * EN_SR);
+            env = (a < 1.0f ? a : 1.0f) * (rel < 1.0f ? rel : 1.0f);
+        }
+        if (env <= 0.0f)
+            continue;
+        /* Bicordo grave (Re2 ~73.4 Hz + La2 ~110 Hz + Re3 ~146.8 Hz) */
+        p1 += 73.42f / (float)EN_SR;  if (p1 >= 1.0f) p1 -= 1.0f;
+        p2 += 110.00f / (float)EN_SR; if (p2 >= 1.0f) p2 -= 1.0f;
+        p3 += 146.83f / (float)EN_SR; if (p3 >= 1.0f) p3 -= 1.0f;
+        s = (p1 * 2.0f - 1.0f) * 0.45f + (p2 * 2.0f - 1.0f) * 0.35f + (p3 * 2.0f - 1.0f) * 0.30f;
+        lp += 0.14f * (s - lp);
+        s = (lp * 0.85f + s * 0.15f) * env * 0.34f * gain * 8388607.0f;
+        l = (float)out[2 * i] + s;
+        r = (float)out[2 * i + 1] + s;
+        out[2 * i]     = l > 8388607.0f ? 8388607 : l < -8388608.0f ? -8388608 : (int32_t)l;
+        out[2 * i + 1] = r > 8388607.0f ? 8388607 : r < -8388608.0f ? -8388608 : (int32_t)r;
+    }
+}
+
 void en_render(int32_t *out, uint32_t n, uint32_t gain_q12)
 {
     const float gain = (float)gain_q12 * (1.0f / 4096.0f) * 2.0f;
@@ -6535,6 +6577,7 @@ void en_render(int32_t *out, uint32_t n, uint32_t gain_q12)
         control(k);
         render_chunk(out, k, gain);
         kit_render(out, k, gain);
+        intro_horn_render(out, k, gain);
         if (tick_wait > 0 && (tick_wait -= (int32_t)k) <= 0) {
             tick_wait = 0;
             if (en_playing)

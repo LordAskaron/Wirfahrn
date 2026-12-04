@@ -1976,7 +1976,7 @@ static void line(int32_t x0, int32_t y0, int32_t x1, int32_t y1, uint16_t c);
 #define STAR_N 36
 static uint8_t star_x[STAR_N], star_y[STAR_N], star_b[STAR_N];
 static uint8_t star_init, star_t;
-static void draw_stars(void)
+static void stars_step(void)
 {
     int i;
     if (!star_init) {                            /* (the same sky every start) */
@@ -1993,9 +1993,139 @@ static void draw_stars(void)
         for (i = 0; i < STAR_N; i++)
             star_x[i]--;                         /* (past the left edge: back in at the right, 16 px later) */
     }
+}
+static void draw_stars(void)
+{
+    int i;
+    stars_step();
     for (i = 0; i < STAR_N; i++)
         if (star_x[i] < 240)
             cv_rect(star_x[i], star_y[i], 1, 1, mix(K_BG, K_DIM, star_b[i]));
+}
+
+/* Ã¢â€â‚¬Ã¢â€â‚¬ 24-minute Day/Night Cycle on HOME (1 min = 1 virtual hour, starts at 06:00) Ã¢â€â‚¬Ã¢â€â‚¬ */
+#define DAY_CYCLE_MS (24u * 60u * 1000u)
+#define DAY_START_MS (6u  * 60u * 1000u)
+
+static uint32_t day_elapsed_ms(uint32_t now)
+{
+    static uint32_t acc = DAY_START_MS;
+    static uint32_t last = 0;
+    static uint8_t init = 0;
+    uint32_t dt;
+    if (!init) {
+        last = now;
+        init = 1;
+    }
+    dt = now - last;
+    last = now;
+    if (en_playing && dt < 2000u)
+        acc = (acc + dt) % DAY_CYCLE_MS;
+    return acc;
+}
+
+static uint16_t sky_color_at(uint32_t ms, int *bright_out)
+{
+    static const uint16_t PAL[12] = {
+        RGB(6, 8, 14),     /* 00:00 midnight */
+        RGB(6, 8, 14),     /* 02:00 deep night */
+        RGB(16, 20, 40),   /* 04:00 pre-dawn */
+        RGB(216, 104, 68), /* 06:00 dawn */
+        RGB(92, 168, 232), /* 08:00 morning */
+        RGB(60, 142, 220), /* 10:00 late morning */
+        RGB(50, 130, 214), /* 12:00 noon */
+        RGB(66, 146, 224), /* 14:00 afternoon */
+        RGB(100, 158, 216),/* 16:00 late afternoon */
+        RGB(212, 88, 60),  /* 18:00 sunset */
+        RGB(40, 28, 68),   /* 20:00 dusk */
+        RGB(10, 12, 22),   /* 22:00 night */
+    };
+    static const uint8_t BR[12] = {0, 0, 1, 7, 14, 16, 16, 16, 14, 7, 2, 0};
+    const uint32_t seg_len = DAY_CYCLE_MS / 12u;
+    const uint32_t idx = (ms / seg_len) % 12u;
+    const uint32_t nxt = (idx + 1u) % 12u;
+    const int t = (int)(((ms % seg_len) * 16u) / seg_len);
+    if (bright_out)
+        *bright_out = (int)BR[idx] + (((int)BR[nxt] - (int)BR[idx]) * t) / 16;
+    return mix(PAL[idx], PAL[nxt], t);
+}
+
+static void draw_stars_sky(uint16_t sky, int bright)
+{
+    int i, vis;
+    stars_step();
+    if (bright >= 10)
+        return;
+    vis = 16 - (bright * 16) / 10;
+    for (i = 0; i < STAR_N; i++) {
+        if (star_x[i] < 240) {
+            int a = ((int)star_b[i] * vis) / 8;
+            if (a > 16)
+                a = 16;
+            if (a > 1)
+                cv_rect(star_x[i], star_y[i], 1, 1, mix(sky, K_TEXT, a));
+        }
+    }
+}
+
+static void draw_celestial(uint32_t ms, uint16_t sky)
+{
+    const uint32_t half = DAY_CYCLE_MS / 2u;
+    const uint32_t dawn = DAY_CYCLE_MS / 4u;
+    const uint32_t rel = (ms + DAY_CYCLE_MS - dawn) % DAY_CYCLE_MS;
+    const int is_sun = (rel < half);
+    const uint32_t phase = is_sun ? rel : (rel - half);
+    const int p = (int)((phase * 1024u) / half);
+    const float fx = 18.0f + (float)(p * 204) / 1024.0f;
+    const int d = p - 512;
+    const int arc = 262144 - d * d;
+    const float fy = 108.0f - (float)(((int64_t)arc * 86) / 262144);
+
+    if (fy > 116.0f)
+        return;
+
+    if (is_sun) {
+        const uint16_t halo = mix(sky, RGB(255, 184, 68), 6);
+        const uint16_t core = RGB(255, 232, 120);
+        disc(fx, fy, 12.0f, halo);
+        disc(fx, fy, 7.5f, core);
+    } else {
+        const uint16_t halo = mix(sky, RGB(144, 180, 232), 4);
+        const uint16_t moon = RGB(232, 240, 255);
+        disc(fx, fy, 9.5f, halo);
+        disc(fx, fy, 5.5f, moon);
+        disc(fx - 2.0f, fy - 1.0f, 4.5f, halo);
+    }
+}
+
+static void draw_clouds(uint32_t ms, int bright, uint16_t sky)
+{
+    static const int16_t CX0[4] = {34, 108, 176, 228};
+    static const int16_t CY0[4] = {24, 42, 19, 36};
+    static const int16_t CW0[4] = {34, 26, 38, 28};
+    uint16_t c_base, c_hi, c_lo;
+    int alpha, scroll, i;
+
+    if (bright <= 4)
+        return;
+    c_base = (bright < 11) ? RGB(255, 180, 148) : RGB(244, 248, 255);
+    alpha = (bright - 4) * 16 / 12;
+    if (alpha > 16)
+        alpha = 16;
+    c_hi = mix(sky, c_base, alpha);
+    c_lo = mix(sky, mix(c_base, sky, 5), alpha);
+    scroll = (int)((ms / 180u) % 280u);
+
+    for (i = 0; i < 4; i++) {
+        int32_t x = (int32_t)CX0[i] - scroll;
+        int32_t y = CY0[i];
+        int32_t w = CW0[i];
+        while (x < -44)
+            x += 280;
+        cv_round(x, y + 3, w, 7, 3, c_lo);
+        cv_round(x + 3, y + 1, w - 6, 7, 3, c_hi);
+        cv_round(x + 7, y - 2, w / 2, 6, 3, c_hi);
+    }
 }
 
 /* (BERLIN) the orbits: each note a particle round the chord, fading; its trail the last few places it was */
@@ -2144,7 +2274,7 @@ static void draw_meters(void)                    /* (BERLIN) left: the five laye
     }
 }
 
-static void draw_duck(void)                      /* (BERLIN) right: the echo's level, rising from the bottom (eased: up
+static void draw_duck(int day_hi)                /* (BERLIN) right: the echo's level, rising from the bottom (eased: up
                                                   * at once, down over ~half a second) */
 {
     static float lv;
@@ -2156,7 +2286,8 @@ static void draw_duck(void)                      /* (BERLIN) right: the echo's l
     cv_round(220, 32, 8, H, 3, K_PULSE_T);
     if (h > 0)
         cv_round(220, 32 + H - 2 - h, 8, h + 2, 3, K_PULSE);
-    cv_text(216 - text_w(&FONT_XS, "ECHO"), H + 20, &FONT_XS, "ECHO", K_DIM);
+    cv_text(216 - text_w(&FONT_XS, "ECHO"), H + 20, &FONT_XS, "ECHO",
+            day_hi ? RGB(24, 34, 52) : K_DIM);
 }
 
 static void road_rect(int32_t x, int32_t y, int32_t w, int32_t h, uint16_t c)   /* clipped to the screen's width */
@@ -2273,18 +2404,21 @@ static void draw_road(uint32_t now)              /* HOME, below: the motorway ac
     for (i = 0; i < 2; i++)                                          /* the wheels, turning */
         road_wheel(x + 9 + i * 39, y + 17, 14, (int32_t)(road >> 10 & 3u));
 }
-static void draw_progress(void)                  /* HOME: the chord's progress, a line of dots under the sequences */
+static void draw_progress(uint16_t sky, int bright) /* HOME: the chord's progress, a line of dots under the sequences */
 {
     int last, n = ring_dots(&last), k;
+    const uint16_t ink = bright >= 8 ? RGB(14, 20, 32) : K_TEXT;
+    const uint16_t track = bright >= 5 ? mix(sky, ink, 5) : K_PANEL;
     if (n < 0)
         return;
     for (k = 0; k < RING_N; k++)
-        cv_rect(72 + k * 3, 60, 2, 2, k < n ? (en_frozen ? K_FROST : last ? K_TEXT : K_PAD) : K_PANEL);
+        cv_rect(72 + k * 3, 60, 2, 2,
+                k < n ? (en_frozen ? K_FROST : last ? ink : K_PAD) : track);
 }
 
 /* (BERLIN) below: the two sequences, a lane each, as long as it is, each with its own step (white): the steps that
  * play in its colour, the rests a dot; on a layer's page the other lane greyed */
-static void draw_lanes(void)
+static void draw_lanes(uint16_t sky, int bright)
 {
     static const uint16_t C[2] = {K_BELL, K_PULSE}, T[2] = {K_BELL_T, K_PULSE_T};
     const int lay = oct_layer(ui.view);
@@ -2293,6 +2427,9 @@ static void draw_lanes(void)
               longest = proj.par[P_SEQLEN] > proj.par[P_SEQ2LEN] ? proj.par[P_SEQLEN] : proj.par[P_SEQ2LEN],
               n = longest > 16 ? 16 : longest, dx = !home ? 12 : n > 8 ? 6 : 10,
               x0 = home ? 120 - (n - 1) * dx / 2 : 32;
+    const uint16_t ink = bright >= 8 ? RGB(14, 20, 32) : K_TEXT;
+    const uint16_t rest_lit = (home && bright >= 5) ? mix(sky, ink, 6) : K_LINE;
+    const uint16_t rest_dim = (home && bright >= 5) ? mix(sky, ink, 3) : K_PANEL;
     for (l = 0; l < 2; l++) {
         const uint32_t p = lane_steps(l);
         const int len = proj.par[l ? P_SEQ2LEN : P_SEQLEN], pos = en_loop_pos[l],
@@ -2301,11 +2438,11 @@ static void draw_lanes(void)
         for (i = 0; i < len && i < 16; i++) {
             const int32_t x = x0 + i * dx;
             if (en_playing && i == pos)
-                cv_round(x - 3, y - 3, 7, 7, 3, lit ? K_TEXT : K_DIM);
+                cv_round(x - 3, y - 3, 7, 7, 3, lit ? ink : K_DIM);
             else if (p >> i & 1u)
                 cv_round(x - 2, y - 2, 5, 5, 2, lit ? C[l] : T[l]);
             else
-                cv_rect(x, y, 1, 1, lit ? K_LINE : K_PANEL);
+                cv_rect(x, y, 1, 1, lit ? rest_lit : rest_dim);
         }
     }
 }
@@ -2596,15 +2733,26 @@ static void draw_main(void)
         return;
     ui.sig[1] = h;
     cv_begin(240, MAIN_H, K_BG);
-    draw_stars();
     const int home = ui.view == V_DUB;
+    uint16_t sky = K_BG;
+    int bright = 0;
     if (home) {
+        uint32_t day_ms = day_elapsed_ms(now);
+        sky = sky_color_at(day_ms, &bright);
+        cv_rect(0, 0, 240, 104, sky);
+        draw_stars_sky(sky, bright);
+        draw_celestial(day_ms, sky);
+        draw_clouds(day_ms, bright, sky);
         moving = en_playing;
         draw_road(now);
     } else {
+        draw_stars();
         moving = (uint8_t)(draw_orbits() | en_playing);
         draw_ring();                             /* (the chord's progress, round it: over the orbits, under its name) */
     }
+    const uint16_t ink = (home && bright >= 8) ? RGB(14, 20, 32) : K_TEXT;
+    const uint16_t sub_ink = (home && bright >= 5) ? mix(sky, ink, 11) : K_DIM;
+    const uint16_t acc_ink = (home && bright >= 8) ? RGB(14, 20, 32) : K_ACC;
     const int named = parent_of(ui.view) < 0 || scr_layer(ui.view) >= 0;   /* (a sound page: as its layer's) */
     static char ch_last[16];
     static uint32_t ch_t;
@@ -2620,8 +2768,7 @@ static void draw_main(void)
         memcpy(ch_last, nm, sizeof ch_last);
     }
     ch_age = ch_t ? now - ch_t : 1000u;
-    ch_c = en_frozen ? K_FROST : ch_age < 900u ? mix(K_ACC, K_TEXT, (int)(ch_age * 16u / 900u)) : K_TEXT;   /* (white over
-                                                  * the orbits, the user; a new chord: cyan, settling) */
+    ch_c = en_frozen ? K_FROST : ch_age < 900u ? mix(acc_ink, ink, (int)(ch_age * 16u / 900u)) : ink;
     if (ch_age < 900u)
         moving = 1;
     if (home) {                                  /* HOME: the chord small, at the top; Loop's place under the progress */
@@ -2629,7 +2776,7 @@ static void draw_main(void)
         if ((proj.par[P_PMODE] & EN_PLOOP) && en_prog_pos >= 0 && prog_count()) {
             char t[8];
             t[0] = (char)('1' + en_prog_pos), t[1] = '/', t[2] = (char)('0' + prog_count()), t[3] = 0;
-            text_c(120, 62, &FONT_XS, t, K_DIM);
+            text_c(120, 62, &FONT_XS, t, sub_ink);
         }
     } else if (named) {                          /* the chord, in the middle */
         if ((ch_age < 200u || (ch_age >= 400u && ch_age < 600u)) && text_w(&FONT_L, nm) <= 96) {   /* (big, small, big,
@@ -2652,10 +2799,12 @@ static void draw_main(void)
         char t[12];
         int b;
         caps(t, EN_SEC_NAME[en_section], sizeof t);
-        cv_text(8, 2, &FONT_XS, t, en_section == EN_SEC_FLOW ? K_DIM : K_ACC);
+        cv_text(8, 2, &FONT_XS, t, en_section == EN_SEC_FLOW ? sub_ink : acc_ink);
         for (b = 0; b < 8; b++) {                /* (1.3.0: bars 4 and 8, the B bars, whiter) */
             const int bb = (b == 3 || b == 7) && !ui.lock, lit = en_playing && b <= en_phrase_bar;   /* (Lock: all alike) */
-            uint16_t c = lit ? (bb ? K_TEXT : K_DIM) : (bb ? K_DIM : K_LINE);   /* (B bars: ahead, as bright as one played) */
+            uint16_t c = (home && bright >= 5)
+                ? (lit ? (bb ? ink : sub_ink) : (bb ? sub_ink : mix(sky, ink, 5)))
+                : (lit ? (bb ? K_TEXT : K_DIM) : (bb ? K_DIM : K_LINE));
             cv_round(9 + b * 5, 22, 3, 3, 1, c);
         }
     }
@@ -2665,16 +2814,18 @@ static void draw_main(void)
         int k;
         caps(pn, VIEW_NAME[ui.view], sizeof pn);
         x = 232 - text_w(&FONT_B, pn);
-        cv_text(x, 12, &FONT_B, pn, K_ACC);
+        cv_text(x, 12, &FONT_B, pn, acc_ink);
         for (k = 0; k < NROUND; k++)             /* (under it, the round's dots, in the panel's order: FX ENV LFO GLO
                                                   * HOME SAVE ARP SEQ) */
-            cv_round(212 - NROUND * 6 + 2 + k * 6, 31, 4, 4, 2, PAGE_ORDER[k] == page_of(ui.view) ? K_ACC : K_LINE);
+            cv_round(212 - NROUND * 6 + 2 + k * 6, 31, 4, 4, 2,
+                     PAGE_ORDER[k] == page_of(ui.view) ? acc_ink
+                                                       : ((home && bright >= 5) ? mix(sky, ink, 5) : K_LINE));
         if (ui.solo) {                           /* (a solo on, in PERFORM or kept after it) */
             x -= 6 + text_w(&FONT_XS, "SOLO");
             cv_text(x, 14, &FONT_XS, "SOLO", K_CLAP);
         }
     }
-    cv_text(232 - text_w(&FONT_XS, BERLIN_BY), -2, &FONT_XS, BERLIN_BY, K_DIM);   /* (the user's: over the page) */
+    cv_text(232 - text_w(&FONT_XS, BERLIN_BY), -2, &FONT_XS, BERLIN_BY, sub_ink);   /* (the user's: over the page) */
     {   /* hold and Lock, in red, after the section's name (top left) */
         char t[12];
         int32_t x;
@@ -2688,10 +2839,10 @@ static void draw_main(void)
             cv_text(x, 2, &FONT_XS, "lock", K_FROST);
     }
     draw_meters();
-    draw_duck();
-    draw_lanes();
+    draw_duck(bright >= 8);
+    draw_lanes(sky, bright);
     if (home)
-        draw_progress();
+        draw_progress(sky, bright);
     {   /* (BERLIN) a sound page: its brightness knob's filter, moved by the filter motion, said under the lanes */
         int layer;
         float per;
@@ -3443,28 +3594,111 @@ void ui_frame(void)
 
 void ui_input_only(void) { input(); }
 
-/* (BERLIN) the launch screen, the user's: NACHTFAHRT large (BERLIN's new name, the user's), "by CRANKY MAN" under
- * it, on black among a few stars, fading in; the version small at the foot. Frame f of UI_SPLASH_N, drawn whole (two
- * bands of 240 x 120) */
+static void draw_autobahn_sign(int32_t sx, int32_t sy, int32_t oy)
+{
+    int32_t r;
+    /* Palo metallico */
+    cv_rect(sx + 17, sy + 34 - oy, 3, 28, RGB(140, 146, 158));
+    /* Cartello blu con bordo bianco */
+    cv_round(sx, sy - oy, 36, 36, 4, K_TEXT);
+    cv_round(sx + 2, sy + 2 - oy, 32, 32, 3, RGB(16, 68, 142));
+    /* Due carreggiate convergenti (parte bassa sotto il cavalcavia) */
+    for (r = 0; r < 12; r++) {
+        int32_t w = 7 - r / 4;
+        int32_t gap = 2;
+        cv_rect(sx + 17 - gap - w, sy + 20 + r - oy, w, 1, K_TEXT);
+        cv_rect(sx + 19 + gap,     sy + 20 + r - oy, w, 1, K_TEXT);
+    }
+    /* Due carreggiate convergenti (parte alta sopra il cavalcavia) */
+    for (r = 0; r < 9; r++) {
+        int32_t w = 4 - r / 4;
+        int32_t gap = 1;
+        cv_rect(sx + 17 - gap - w, sy + 6 + r - oy, w, 1, K_TEXT);
+        cv_rect(sx + 19 + gap,     sy + 6 + r - oy, w, 1, K_TEXT);
+    }
+    /* Cavalcavia bianco e piloni */
+    cv_rect(sx + 4, sy + 15 - oy, 28, 2, K_TEXT);
+    cv_rect(sx + 7, sy + 17 - oy, 4, 2, K_TEXT);
+    cv_rect(sx + 25, sy + 17 - oy, 4, 2, K_TEXT);
+}
+
 static void splash_band(int f, int32_t oy)
 {
-    static const uint8_t SX[14] = {18, 51, 77, 103, 139, 171, 205, 226, 33, 66, 121, 158, 190, 214},
-                         SY[14] = {22, 61, 15, 190, 31, 205, 48, 120, 150, 218, 230, 92, 168, 9};
-    int k;
-    cv_begin(240, 120, K_BG);
-    for (k = 0; k < 14; k++)
-        cv_rect(SX[k], SY[k] - oy, 1, 1, mix(K_BG, K_DIM, 3 + (k & 3)));
-    if (f >= 1)
-        text_c(120, 92 - oy, &FONT_L, "Wirfahrn", mix(K_BG, K_TEXT, f >= 8 ? 16 : 2 * f));
-    if (f >= 8)
-        text_c(120, 132 - oy, &FONT_S, "by " BERLIN_BY, mix(K_BG, K_BELL, f >= 16 ? 16 : 2 * (f - 7)));
+    const uint16_t sky = RGB(68, 152, 228);
+    const uint16_t grass = RGB(54, 128, 76);
+    const uint16_t road = RGB(36, 38, 48);
+    const uint16_t bridge = RGB(128, 134, 146);
+    const uint16_t bridge_sh = RGB(76, 82, 94);
+    int32_t i, dash_off, sign_x, left_car_x, my_x, my_y, bob;
+    cv_begin(240, 120, sky);
+
+    /* Cielo azzurro e poche nuvole */
+    cv_round(26 - f / 2, 20 - oy, 38, 8, 4, RGB(244, 248, 255));
+    cv_round(32 - f / 2, 16 - oy, 22, 8, 4, RGB(244, 248, 255));
+    cv_round(168 - f / 3, 32 - oy, 32, 7, 3, RGB(236, 244, 255));
+    cv_round(174 - f / 3, 29 - oy, 18, 7, 3, RGB(244, 248, 255));
+
+    /* Orizzonte verde e cavalcavia in lontananza */
+    cv_rect(0, 126 - oy, 240, 22, grass);
+    cv_rect(0, 114 - oy, 240, 6, bridge);
+    cv_rect(0, 120 - oy, 240, 2, bridge_sh);
+    cv_rect(28, 120 - oy, 8, 28, bridge_sh);
+    cv_rect(204, 120 - oy, 8, 28, bridge_sh);
+
+    /* Carreggiata autostradale e corsia di immissione */
+    cv_rect(0, 148 - oy, 240, 56, road);
+    cv_rect(0, 148 - oy, 240, 2, K_TEXT);
+    cv_rect(0, 202 - oy, 240, 2, K_TEXT);
+    cv_rect(0, 204 - oy, 240, 36, grass);
+
+    /* Tratteggio centrale in scorrimento */
+    dash_off = (f * 6) % 36;
+    for (i = 0; i < 8; i++)
+        cv_rect(i * 36 - dash_off, 174 - oy, 18, 2, K_TEXT);
+
+    /* Auto nella corsia di sinistra in movimento verso destra */
+    left_car_x = 14 + f * 5;
+    if (left_car_x < 245) {
+        cv_round(left_car_x + 5, 151 - oy, 16, 5, 2, K_PAD);
+        cv_round(left_car_x, 155 - oy, 28, 6, 2, K_PAD);
+        cv_rect(left_car_x + 4, 160 - oy, 5, 3, K_BG);
+        cv_rect(left_car_x + 19, 160 - oy, 5, 3, K_BG);
+    }
+
+    /* Cartello Autobahn sul bordo destro che scorre verso sinistra */
+    sign_x = 202 - f * 4;
+    if (sign_x > -42)
+        draw_autobahn_sign(sign_x, 108, oy);
+
+    /* La nostra auto grigia che si immette dalla rampa (basso-sinistra -> corsia destra) */
+    my_x = 18 + f * 2;
+    my_y = 194 - (f > 18 ? 18 : f);
+    bob = f & 1;
+    cv_round(my_x + 12, my_y + bob - oy, 28, 8, 3, RGB(206, 209, 218));
+    cv_round(my_x + 2, my_y + 7 + bob - oy, 52, 10, 3, RGB(156, 160, 170));
+    cv_rect(my_x + 15, my_y + 2 + bob - oy, 10, 5, K_PULSE_T);
+    cv_rect(my_x + 28, my_y + 2 + bob - oy, 9, 5, K_PULSE_T);
+    cv_rect(my_x + 2, my_y + 10 + bob - oy, 3, 4, K_FROST);
+    cv_rect(my_x + 50, my_y + 10 + bob - oy, 4, 4, K_CLAP);
+    cv_round(my_x + 8, my_y + 14 - oy, 9, 9, 4, K_BG);
+    cv_round(my_x + 37, my_y + 14 - oy, 9, 9, 4, K_BG);
+    cv_round(my_x + 10, my_y + 16 - oy, 5, 5, 2, RGB(188, 190, 198));
+    cv_round(my_x + 39, my_y + 16 - oy, 5, 5, 2, RGB(188, 190, 198));
+
+    /* Titolo e firma in dissolvenza nel cielo */
+    if (f >= 2)
+        text_c(120, 54 - oy, &FONT_L, "WIRFAHRN", mix(sky, RGB(14, 20, 32), f >= 12 ? 16 : (f - 2) * 16 / 10));
+    if (f >= 7)
+        text_c(120, 82 - oy, &FONT_S, "by " BERLIN_BY, mix(sky, RGB(24, 34, 52), f >= 16 ? 16 : 2 * (f - 7)));
     if (f >= 16)
-        text_c(120, 224 - oy, &FONT_XS, "ver. 0.5", K_DIM);
+        text_c(120, 224 - oy, &FONT_XS, "ver. 0.5", RGB(220, 232, 245));
     cv_blit(0, (uint32_t)oy);
 }
 
 void ui_splash(int f)
 {
+    if (f == 0)
+        en_intro_horn();
     splash_band(f, 0);
     splash_band(f, 120);
 }

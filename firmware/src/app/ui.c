@@ -1516,7 +1516,11 @@ static void input(void)
         if (ch >> i & 1u) {
             int down = (int)(keys >> i & 1u);
             if (!down && black_of(i) >= 0)       /* (BERLIN) a black key let go: its effect ends, whatever took it */
+            {
                 black_set(black_of(i), 0);
+                if (black_of(i) == 0)
+                    en_lead_chord(-1);
+            }
             if (!down) {                         /* (BERLIN) a white key let go: the Lead let go of it first, whatever
                                                   * takes the key now (REC, an effect, PERFORM, a page); the engine
                                                   * ignores a release that isn't its key */
@@ -1549,7 +1553,13 @@ static void input(void)
                     ;
                 if (st < 16 && down)
                     en_lead_key(st, 1);          /* (its release sent above) */
-                else if (down && black_of(i) >= 0) {   /* the black keys: their effects (spec 13) */
+                else if (down && black_of(i) == 0) {   /* Take-off: held, the white keys play chords; each press,
+                                                        * the next */
+                    static int ch_i = -1;
+                    ch_i = (ch_i + 1) % EN_NLCHORDS;
+                    en_lead_chord(ch_i);
+                    say("CHORD", en_lead_chord_name(ch_i));
+                } else if (down && black_of(i) >= 0) {   /* the black keys: their effects (spec 13) */
                     black_set(black_of(i), 1);
                     say(BLACK_NAME[black_of(i)], 0);
                 }

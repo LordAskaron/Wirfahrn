@@ -604,7 +604,7 @@ const char *en_chord_name(const int *pcs, int n, char *buf)
 }
 
 /* ------------------------------------------------------------ commands --- */
-enum { C_SET, C_POOL, C_PLAY, C_NEXT, C_FREEZE, C_SEED, C_PANIC, C_CLOCK, C_REGROW, C_MUTE, C_PERF, C_FX, C_SEQ, C_MACRO, C_PROT, C_REWALK, C_LOCK, C_SEQSET, C_LKEY, C_MOVE, C_LFORGET, C_THEME, C_LMIDI };
+enum { C_SET, C_POOL, C_PLAY, C_NEXT, C_FREEZE, C_SEED, C_PANIC, C_CLOCK, C_REGROW, C_MUTE, C_PERF, C_FX, C_SEQ, C_MACRO, C_PROT, C_REWALK, C_LOCK, C_SEQSET, C_LKEY, C_MOVE, C_LFORGET, C_THEME, C_LMIDI, C_LCHORD };
 #define QN 512u                                 /* (a piece is every parameter at once: room for twice over and more) */
 _Static_assert(QN >= 2u * (P_NPARAMS + 8), "the command queue can't hold a piece's parameters twice over");
 static uint32_t q[QN];
@@ -1973,6 +1973,9 @@ static struct {
     uint8_t on, note;                            /* sounding (its gate); the note it glides to */
     float cur, ph, ph2, ph3, vph, env, fenv, vt, s1[2], s2[2], c1[4], c2[4];
     fm_v fm;                                     /* (an FM voice's note: fm.c) */
+    uint8_t nx;                                  /* a chord's notes above this one (0: a single note) */
+    int8_t xo[3];                                /* (their semitones up) */
+    float xph[3], xph2[3];
 } lead;
 /* (the voices batch, item 5) the Lead's FM voices, from BV_FM0: fm.c's recipes; each one's level matched to the mean
  * of the Lead's other five (-0.7 dB under Odyssey), by RMS on the Lead alone (a key held), as the Sequences' are */
@@ -2150,6 +2153,21 @@ int en_lead_idea(int8_t *off, uint8_t *dur)
 #endif
 
 static int ld_audible(void) { return lead_vol > 0.0f && !(mutes & EN_M_BASS); }
+
+/* the keys' chords (Take-off held): each its name and the semitones above the root (0: none; the ninths without the
+ * fifth: four notes at most) */
+static const struct {
+    const char *name;
+    int8_t o[3];
+} LCH[EN_NLCHORDS] = {
+    {"maj", {4, 7}},       {"min", {3, 7}},       {"5", {7, 12}},        {"sus2", {2, 7}},      {"sus4", {5, 7}},
+    {"dim", {3, 6}},       {"aug", {4, 8}},       {"6", {4, 7, 9}},      {"min6", {3, 7, 9}},   {"7", {4, 7, 10}},
+    {"maj7", {4, 7, 11}},  {"min7", {3, 7, 10}},  {"m7b5", {3, 6, 10}},  {"dim7", {3, 6, 9}},   {"7sus4", {5, 7, 10}},
+    {"add9", {4, 7, 14}},  {"madd9", {3, 7, 14}}, {"9", {4, 10, 14}},    {"maj9", {4, 11, 14}}, {"min9", {3, 10, 14}},
+};
+static int ld_chord;                             /* the keys' chord + 1 (0: single notes) */
+const char *en_lead_chord_name(int i) { return LCH[(unsigned)i < EN_NLCHORDS ? i : 0].name; }
+void en_lead_chord(int i) { post(C_LCHORD, i + 1, 0); }
 
 static void lead_off(void)                       /* the note let go */
 {
@@ -3232,6 +3250,7 @@ static void lead_note(int n)                     /* the next note: legato (it gl
     if (par[P_LVOICE] == BV_PIANO)
         pn_note(n, 1.0f);                        /* (a piano's note: its own voice, ringing on; not legato) */
     lead.note = (uint8_t)n;
+    lead.nx = 0;
     lead.on = 1;
     lead.vt = 0.0f;
     lead.fenv = 1.0f;
@@ -3250,6 +3269,12 @@ static void lead_press(int id, int d)
     ld_cap &= (uint8_t)~(CP_ANS | CP_NEXT);
     ld_key = (int8_t)id;
     lead_note(ld_deg_note(d));
+    if (ld_chord && lead.on) {
+        int k;
+        for (k = 0; k < 3 && LCH[ld_chord - 1].o[k]; k++)
+            lead.xo[k] = LCH[ld_chord - 1].o[k];
+        lead.nx = (uint8_t)k;
+    }
     en_lead_deg = lead.on && d >= 0 && d < 16 ? (int8_t)d : -1;   /* (the key's light: the white keys' steps) */
     cp_key(d, held);                             /* (written down once it sounds: the keys play as they did) */
 }
@@ -4350,6 +4375,7 @@ static void drain(void)
             }
             break;
         case C_PANIC: quiet(); break;
+        case C_LCHORD: ld_chord = (unsigned)a <= EN_NLCHORDS ? a : 0; break;
         case C_LKEY:                             /* (the white keys: the Lead, in the scale) */
             if (b)
                 lead_press(a, a);
@@ -6162,8 +6188,10 @@ static inline float lc_tick(float x)
 }
 static void render_lead(uint32_t n)
 {
-    const int lv = (unsigned)par[P_LVOICE] < EN_NBV ? par[P_LVOICE] : 0;
-    const float g = lead_vol * 0.45f, vib = (float)par[P_VIB] * 0.004f + (lv == 3 ? 0.25f : 0.0f), gl = 0.84f, gr = 1.08f,
+    const int pv = (unsigned)par[P_LVOICE] < EN_NBV ? par[P_LVOICE] : 0;
+    const int lv = lead.nx && pv >= BV_FM0 ? 1 : pv;      /* (a chord on an FM voice, Choir or Piano: the saws) */
+    float xdt[3] = {0.0f, 0.0f, 0.0f};
+    const float g = lead_vol * (lead.nx ? 0.27f : 0.45f), vib = (float)par[P_VIB] * 0.004f + (lv == 3 ? 0.25f : 0.0f), gl = 0.84f, gr = 1.08f,
                 tone = ld_tone * fo_mul(FO_LEAD);   /* (Tone, moved by the filter motion) */
     uint32_t j;
     float dt = 0.0f;
@@ -6207,6 +6235,11 @@ static void render_lead(uint32_t n)
         if (!(j & 15u)) {                        /* the glide, the vibrato, the filter: every 16 */
             const float vd = vib * fm_clampf((lead.vt - 0.4f) * 2.5f, 0.0f, 1.0f), f = mtof(lead.cur + vd * sine(lead.vph));
             dt = f * (1.0f / EN_SR);
+            {
+                int k;
+                for (k = 0; k < lead.nx; k++)
+                    xdt[k] = mtof(lead.cur + (float)lead.xo[k] + vd * sine(lead.vph)) * (1.0f / EN_SR);
+            }
             svf_coefs(lead.c1, f * (3.0f + 6.0f * lead.fenv) * tone, 0.9f);
             svf_coefs(lead.c2, f * (3.0f + 6.0f * lead.fenv) * tone, 0.7f);
             lead.vt += 16.0f / EN_SR;
@@ -6226,6 +6259,20 @@ static void render_lead(uint32_t n)
         case 4: x = blep_saw(lead.ph, dt) - blep_saw(frac1(lead.ph + 0.5f), dt); break;
         case BV_CHOIR: x = LC_G * lc_g * lc_tick(0.5f * (blep_saw(lead.ph, dt) + blep_saw(lead.ph2, dt * 1.004f))); break;
         default: x = BV_FM_G[lv - BV_FM0] * fm_tick(&lead.fm, dt); break;   /* (the FM voices) */
+        }
+        {
+            int k;
+            for (k = 0; k < lead.nx; k++) {      /* (the chord's other notes: into the same filter and envelope) */
+                const float p = lead.xph[k], q = lead.xph2[k], d = xdt[k];
+                if (lv == 2 || lv == 3)
+                    x += sine(p);
+                else if (lv == 4)
+                    x += blep_saw(p, d) - blep_saw(frac1(p + 0.5f), d);
+                else
+                    x += 0.6f * (blep_saw(p, d) + blep_saw(q, d * 1.005f));
+                lead.xph[k] = frac1(p + d);
+                lead.xph2[k] = frac1(q + d * 1.005f);
+            }
         }
         lead.ph += dt;
         if (lead.ph >= 1.0f)

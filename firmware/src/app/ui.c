@@ -2363,8 +2363,8 @@ static void road_tree(int32_t x, int32_t base, int32_t h, int32_t w, uint16_t le
     road_rect(x + 2, top + 2 + h / 4 + h / 3, w - 4, 3, leaf);
 }
 static void draw_road(uint32_t now)              /* HOME, below: the motorway across the screen: a little grey car of the
-                                                  * 1970s, two rows of trees, traffic passing and passed; all at the
-                                                  * tempo's speed, still when paused; its lamp beats with the drums */
+                                                  * 1970s, two rows of trees, traffic passing and passed; all at
+                                                  * Motion's speed, still at 0 and when paused; its lamp beats with the drums */
 {
     static uint32_t last, road, beat;            /* road: 1/256 px; beat: 1/60000 of a beat */
     const uint16_t body = RGB(156, 160, 170), lit = RGB(206, 209, 218), shade = RGB(96, 99, 110);
@@ -2375,11 +2375,11 @@ static void draw_road(uint32_t now)              /* HOME, below: the motorway ac
     if (dt > 200u)
         dt = 0;
     if (en_playing) {
-        road += dt * (uint32_t)proj.par[P_TEMPO] * 256u / 1800u;     /* tempo * 0.55 px a second */
+        road += dt * (uint32_t)proj.par[P_MOTION] * 512u / 1000u;    /* Motion's speed: 2 px a second a step */
         beat = (beat + dt * (uint32_t)proj.par[P_TEMPO]) % 60000u;
     }
     px = road >> 8;
-    bob = en_playing ? (int32_t)(road >> 12 & 1u) : 0;
+    bob = en_playing && proj.par[P_MOTION] ? (int32_t)(road >> 12 & 1u) : 0;
     for (i = 0; i < 7; i++) {                                        /* the far trees, small and slow */
         static const uint8_t AT[7] = {5, 38, 66, 121, 150, 197, 236}, TALL[7] = {16, 12, 19, 14, 18, 11, 15};
         road_tree((int32_t)((AT[i] + 280u - (px / 4u) % 280u) % 280u) - 20, 104, TALL[i], 9,

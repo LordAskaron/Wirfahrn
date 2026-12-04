@@ -2154,7 +2154,7 @@ int en_lead_idea(int8_t *off, uint8_t *dur)
 
 static int ld_audible(void) { return lead_vol > 0.0f && !(mutes & EN_M_BASS); }
 
-/* the keys' chords (Take-off held): each its name and the semitones above the root (0: none; the ninths without the
+/* the keys' chords (Take-off and Supernova choose): each its name and the semitones above the root (0: none; the ninths without the
  * fifth: four notes at most) */
 static const struct {
     const char *name;

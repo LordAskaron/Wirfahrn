@@ -1194,12 +1194,35 @@ static int kit_held(void)
     return (ui.btn >> B_OCTDN & 1u) && !(ui.btn >> B_OCTUP & 1u) && plat_ms() - ui.down_t[B_OCTDN] >= KIT_HOLD;
 }
 static int kit_up(void) { return kit_page() && !grid_up() && (plat_ms() < kit_until || kit_held()); }
+static const char *const BASS_NAME[EN_NBASS] = {"ITALO", "ELECTRO", "KRAFTO", "JARRO", "TANGERINO"};
+static void bass_knob(int32_t e)                 /* K4: left mutes; right on, and on again the next line */
+{
+    static uint32_t stepped;
+    const uint32_t now = plat_ms();
+    if (e < 0) {
+        en_bass_on = 0;
+        say("BASS", "MUTED");
+    } else {
+        if (!en_bass_on) {
+            en_bass_on = 1;
+            stepped = now;
+        } else if (now - stepped >= 250u) {      /* (one line a turn, not one a detent) */
+            en_bass_pat = (uint8_t)((en_bass_pat + 1u) % EN_NBASS);
+            stepped = now;
+        }
+        say("BASS", BASS_NAME[en_bass_pat % EN_NBASS]);
+    }
+}
 static void kit_knob(int k, int32_t e)
 {
-    static const char *const WHAT[3] = {"KICK", "SNARE", "HI-HAT"};
+    static const char *const WHAT[3] = {"KICK", "SNARE", "HI-HAT"};     /* (K4: the bass) */
     const uint8_t bit = (uint8_t)(1u << k);
-    en_kit_mute = (uint8_t)(e < 0 ? en_kit_mute | bit : en_kit_mute & ~bit);
-    say(WHAT[k], e < 0 ? "MUTED" : "ON");
+    if (k == 3)
+        bass_knob(e);
+    else {
+        en_kit_mute = (uint8_t)(e < 0 ? en_kit_mute | bit : en_kit_mute & ~bit);
+        say(WHAT[k], e < 0 ? "MUTED" : "ON");
+    }
     kit_until = plat_ms() + KIT_SHOW;
     if (ui.btn >> B_OCTDN & 1u)
         ui.btn_used |= 1u << B_OCTDN;            /* (held and turned: its release no tap) */
@@ -1585,7 +1608,7 @@ static void input(void)
         if ((e = plat_enc(EN_K1 + (int)i)) != 0) {
             if (grid_up())
                 continue;                        /* (the grid on the screen: the knobs rest) */
-            if (i < 3 && kit_up()) {
+            if (kit_up()) {
                 kit_knob((int)i, e);
                 continue;
             }
@@ -2631,7 +2654,7 @@ static void draw_kit(void)                       /* the drum machine's bar: a ro
     cv_text(8, 4, &FONT_B, PAT[en_kit_pat % EN_NKIT], K_TEXT);
     cv_text(232 - text_w(&FONT_B, en_kit ? "ON" : "OFF"), 4, &FONT_B, en_kit ? "ON" : "OFF", en_kit ? K_ACC : K_DIM);
     for (k = 0; k < 3; k++) {
-        const int32_t y = 34 + k * 28;
+        const int32_t y = 30 + k * 23;
         const int mute = en_kit_mute >> k & 1;
         cv_text(6, y, &FONT_XS, ROW[k], mute ? K_FROST : K_DIM);
         if (mute)
@@ -2639,14 +2662,26 @@ static void draw_kit(void)                       /* the drum machine's bar: a ro
         for (i = 0; i < 16; i++) {
             const int32_t x = 60 + i * 10 + i / 4 * 5;
             const int on = r[k] >> i & 1, open = k == 2 && (r[3] >> i & 1);
-            cv_rect(x, y, 8, 18, on ? (mute ? K_LINE : C[k]) : K_PANEL);
+            cv_rect(x, y, 8, 16, on ? (mute ? K_LINE : C[k]) : K_PANEL);
             if (on && open)
-                cv_rect(x + 2, y + 2, 4, 14, K_BG);
+                cv_rect(x + 2, y + 2, 4, 12, K_BG);
             if (i == at)
-                cv_rect(x, y + 20, 8, 3, K_TEXT);
+                cv_rect(x, y + 17, 8, 3, K_TEXT);
         }
     }
-    text_c(120, 124, &FONT_XS, "K1 K2 K3: LEFT MUTE, RIGHT ON", K_DIM);
+    {
+        const int32_t y = 99;
+        const uint16_t row = en_bass_row(en_bass_pat);
+        cv_text(6, y, &FONT_XS, "BASS", en_bass_on ? K_DIM : K_FROST);
+        for (i = 0; i < 16; i++) {
+            const int32_t x = 60 + i * 10 + i / 4 * 5;
+            cv_rect(x, y, 8, 16, row >> i & 1 ? (en_bass_on ? K_ACC : K_LINE) : K_PANEL);
+            if (i == at)
+                cv_rect(x, y + 17, 8, 3, K_TEXT);
+        }
+    }
+    text_c(120, 119, &FONT_XS, BASS_NAME[en_bass_pat % EN_NBASS], en_bass_on ? K_TEXT : K_FROST);
+    text_c(120, 131, &FONT_XS, "K1-K4: LEFT MUTE, RIGHT ON", K_DIM);
 }
 static void draw_main(void)
 {

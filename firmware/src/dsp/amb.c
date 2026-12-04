@@ -6504,6 +6504,72 @@ static void kit_render(int32_t *out, uint32_t n, float gain)
     }
 }
 
+/* The drum machine's bass: one voice, five lines on the root of the chord sounding. A note a sixteenth, in
+ * semitones above the root (R: a rest). */
+#define R (-1)
+volatile uint8_t en_bass_on, en_bass_pat;
+static const int8_t BASS_LINE[EN_NBASS][16] = {
+    {0, R, 12, R, 0, R, 12, R, 0, R, 12, R, 0, R, 12, R},          /* Italo: the bouncing octaves */
+    {0, R, R, 0, R, R, 12, R, R, R, 0, 0, R, R, 10, R},            /* Electro: syncopated */
+    {0, R, 0, R, R, R, 7, R, 0, R, 0, R, 10, R, 7, R},             /* Krafto: spare, mechanical */
+    {0, 0, 12, 0, 7, 0, 12, 0, 0, 0, 12, 0, 7, 10, 12, 7},         /* Jarro: running sixteenths */
+    {0, 0, 12, 0, 0, 10, 0, 7, 0, 0, 12, 0, 5, 0, 7, 10}};         /* Tangerino: a turning sequence */
+uint16_t en_bass_row(int pat)
+{
+    uint16_t r = 0;
+    int i;
+    for (i = 0; i < 16; i++)
+        if (BASS_LINE[(unsigned)pat % EN_NBASS][i] != R)
+            r = (uint16_t)(r | 1u << i);
+    return r;
+}
+static void bass_render(int32_t *out, uint32_t n, float gain)
+{
+    /* per line: the pulse's width (0: a saw), the filter's floor and sweep, the note's decay, the filter's */
+    static const struct { float pw, lo, sweep, dec, fdec; } V[EN_NBASS] = {
+        {0.0f, 0.030f, 0.22f, 0.99982f, 0.9993f}, {0.5f, 0.025f, 0.30f, 0.99975f, 0.9991f},
+        {0.5f, 0.060f, 0.08f, 0.99970f, 0.9990f}, {0.3f, 0.030f, 0.20f, 0.99965f, 0.9989f},
+        {0.0f, 0.020f, 0.16f, 0.99978f, 0.9994f}};
+    static const float HZ[12] = {65.41f, 69.30f, 73.42f, 77.78f, 82.41f, 87.31f,     /* C2 .. B2 */
+                                 92.50f, 98.00f, 103.83f, 110.00f, 116.54f, 123.47f};
+    static float ph, inc, env, fenv, amp, z1, z2;
+    static uint32_t seen = ~0u;
+    const int p = en_bass_pat % EN_NBASS;
+    uint32_t i;
+    if (!en_playing || !en_kit || !en_bass_on) {
+        seen = en_playing ? sixteenth : ~0u;
+        env = fenv = amp = z1 = z2 = 0.0f;
+        return;
+    }
+    if (sixteenth != seen && sixteenth) {
+        const int note = BASS_LINE[p][(sixteenth - 1u) & 15u];
+        seen = sixteenth;
+        if (note != R) {
+            const int s = (int)en_chord_root % 12 + note;
+            inc = HZ[s % 12] * (float)(1 << (s / 12)) / (float)EN_SR;
+            env = fenv = 1.0f;
+        }
+    }
+    for (i = 0; i < n; i++) {
+        float w, f;
+        int32_t a, k;
+        ph += inc; if (ph >= 1.0f) ph -= 1.0f;
+        w = V[p].pw > 0.0f ? (ph < V[p].pw ? 0.8f : -0.8f) : 2.0f * ph - 1.0f;
+        f = V[p].lo + V[p].sweep * fenv;
+        z1 += f * (w - z1);
+        z2 += f * (z1 - z2);
+        amp += (env - amp) * 0.02f;                       /* (no click at a note's start) */
+        env *= V[p].dec;
+        fenv *= V[p].fdec;
+        a = (int32_t)(z2 * amp * 0.16f * gain * 8388608.0f);
+        for (k = 0; k < 2; k++) {
+            int32_t v = out[2 * i + k] + a;
+            out[2 * i + k] = v > 8388607 ? 8388607 : v < -8388608 ? -8388608 : v;
+        }
+    }
+}
+#undef R
+
 static uint32_t intro_horn_pos = 0xFFFFFFFFu;
 void en_intro_horn(void) { intro_horn_pos = 0u; }
 
@@ -6577,6 +6643,7 @@ void en_render(int32_t *out, uint32_t n, uint32_t gain_q12)
         control(k);
         render_chunk(out, k, gain);
         kit_render(out, k, gain);
+        bass_render(out, k, gain);
         intro_horn_render(out, k, gain);
         if (tick_wait > 0 && (tick_wait -= (int32_t)k) <= 0) {
             tick_wait = 0;

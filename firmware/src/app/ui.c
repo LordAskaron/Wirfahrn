@@ -11,7 +11,7 @@
  *                  the update mode)
  *   SEL            PERFORM: the keys mute (white 1-5) and solo (black 1-5) the layers and, held, make the dub moves
  *                  (white 7-11); the knobs the master actions (Filter, Dub, Energy, Space), with white 6 held the mix
- *   SELECT         a layer's pages: its level (elsewhere nothing)   ALGORITHM the voice, the walk
+ *   SELECT         HOME: the Lead presets; a layer's pages: its level   ALGORITHM the voice, the walk
  *                  (Chords), the noise's character                    PRESETS the piece
  *   FX ENV LFO GLO / HOME SAVE ARP SEQ   the pages: SPACE, CHORD, BASS, SETUP / DUB, NOISE, PINGS, DRUMS
  *   KNOB 1-4       the page's four values
@@ -103,7 +103,7 @@ static const uint16_t VIEW_KNOB[NVIEWS][4] = {
     {P_MW2, P_MT2, P_MR2, P_MI2},                /* the Lead's Move (LFO, a third time) */
     {K_SLOT, K_CQ, K_CX, K_PLAY},
     {K_LANE, P_SACCENT, K_LCH, P_SMODE},
-    {K_FILTER, K_DUB, K_ENERGY, P_SWEEP},         /* (Wet, Energy: offsets for playing; Sweep the piece's own) */
+    {K_FILTER, K_DUB, K_NONE, P_SWEEP},         /* (Wet, Energy: offsets for playing; Sweep the piece's own) */
     {P_TEMPO, P_ROOT, K_MODE, P_TRANS},
     {P_NGRAIN, P_NWIDTH, P_NDRIFT, P_NROOM},       /* the Atmosphere */
     {P_EBLUR, P_ETONE, P_EWIDTH, P_SIZE},
@@ -132,7 +132,7 @@ static const char *const KNOB_LABEL[NVIEWS][4] = {
     {"Width", "Time", "Rate", "Intro"},
     {"Slot", "Chord", "Type", "Play"},
     {"Lane", "Accent", "Chance", "Play"},
-    {"Filter", "Wet", "Energy", "Sweep"},
+    {"Filter", "Wet", "", "Sweep"},
     {"Tempo", "Root", "Mode", "Transpose"},
     {"Density", "Width", "Drift", "Air"},
     {"Blur", "Tone", "Width", "Size"},
@@ -222,7 +222,6 @@ static struct {
     uint8_t lock;                      /* Lock (SEL held): each phrase keeps what it has */
     char card_head[16], card_text[24];
     uint32_t oct_until, oct_pulse;     /* the ring: up until, then fading; its last step (a pulse) */
-    uint32_t sel_until;                /* (HOME) SELECT's Energy on the knobs' rule, up until */
     float oct_v;                       /* the ring's arc, gliding to the level */
     uint32_t prog_gen;                 /* the engine's slots, as last taken (en_prog_gen) */
     uint8_t lane;                      /* the Pattern page: the lane edited */
@@ -1170,14 +1169,19 @@ static void level_turn(int l, int32_t e)         /* SELECT on a layer's page: it
     say(LAYER_NAME[l], t);
     oct_show(l);
 }
-static void energy_turn(int32_t e)               /* (the user, 2026-10-28) SELECT on HOME: Energy, PERFORM's, 1 a
-                                                  * detent (the keys still the Lead's); held as a turn of its knob */
+static void lead_turn(int32_t e)                 /* SELECT on HOME: the Lead presets, round */
 {
-    char t[8];
-    knob_set(K_ENERGY, knob_get(K_ENERGY) + (int)e);
-    knob_text(K_ENERGY, t);
-    say("ENERGY", t);
-    ui.sel_until = plat_ms() + 1200u;
+    static int cur, piece = -1;
+    int k;
+    if (piece != proj.piece) {                   /* (another piece: from its own) */
+        piece = proj.piece;
+        cur = en_lead_of(piece);
+    }
+    cur = ((cur + (int)(e % EN_NLEADS)) % EN_NLEADS + EN_NLEADS) % EN_NLEADS;
+    for (k = 0; k < EN_NLPAR; k++)
+        knob_set(en_lead_par(k), en_lead_val(cur, k));
+    knob_set(P_LDIN, 0);                         /* (heard at once) */
+    say("LEAD", en_lead_name(cur));
 }
 /* the drum machine's grid: on the screen a while after an OCT tap, and while OCT- is held; K1 K2 K3 then mute the
  * kick, the snare, the hats */
@@ -1558,8 +1562,8 @@ static void input(void)
                                                   * elsewhere nothing (no pages, no tempo: one knob, one job) */
         if (oct_layer(ui.view) >= 0)
             level_turn(oct_layer(ui.view), e);
-        else if (ui.view == V_DUB)               /* (HOME: Energy, the user's: to play the keys and push it at once) */
-            energy_turn(e);
+        else if (ui.view == V_DUB)               /* (HOME: the Lead presets) */
+            lead_turn(e);
         ui.turn_t = plat_ms();
     }
     if ((e = plat_enc(EN_ALGO)) != 0) {         /* a layer's page: its voice; the Chords page: the walk */
@@ -2936,11 +2940,9 @@ static void draw_knobs(void)
         h = hash(h, (uint32_t)proj.par[P_NCHAR]);
     if (ui.view == V_MIX)
         h = hash(h, ui.mutes);
-    int now_touch = plat_ms() < ui.touch_until, sel_on = ui.view == V_DUB && plat_ms() < ui.sel_until;
+    int now_touch = plat_ms() < ui.touch_until;
     for (i = 0; i < 4; i++)
         h = hash(h, (uint32_t)knob_get(VIEW_KNOB[ui.view][i]));
-    if (sel_on)
-        h = hash(h, 0x53454Cu ^ (uint32_t)(knob_get(K_ENERGY) + 64) << 24);
     h = hash(h, (uint32_t)now_touch | (uint32_t)(knob_dot(ui.view) + 1000) << 1);   /* (the filter's dot moving) */
     if (dens_knob(ui.view) >= 0)
         h = hash(h, (uint32_t)(dens_dot() + 1000));   /* (Density's dot moving) */
@@ -2969,22 +2971,7 @@ static void draw_knobs(void)
             caps(t, vn, sizeof t);
             x0 = cv_text(6, -1, &FONT_XS, t, K_DIM) + 5;
         }
-        if (sel_on) {                            /* (HOME) SELECT turning: Energy, its value and a bar from the
-                                                  * middle (as PERFORM's knob, -50..50), the rule's whole width */
-            char v[8];
-            const int en = knob_get(K_ENERGY);
-            knob_text(K_ENERGY, v);
-            cv_rect(0, 0, 240, 12, K_BG);
-            xt = cv_text(6, -1, &FONT_XS, "ENERGY", K_TEXT) + 5;
-            xt = cv_text(xt, -1, &FONT_XS, v + (v[0] == '+'), K_ACC) + 6;
-            cv_round(xt, 3, 50, 5, 2, K_LINE);
-            if (en)
-                cv_round(en > 0 ? xt + 25 : xt + 25 + en / 2, 3, (en > 0 ? en : -en) / 2 + 1, 5, 2, K_ACC);
-            cv_rect(xt + 25, 2, 1, 7, K_TEXT);
-            xt += 56;
-            if (xt < 234)
-                cv_rect(xt, 5, 234 - xt, 1, K_LINE);
-        } else if (now_touch && ui.touched >= 0 && ui.touched < 4) {   /* a knob turning: what it does, the rule's
+        if (now_touch && ui.touched >= 0 && ui.touched < 4) {   /* a knob turning: what it does, the rule's
                                                                           * whole width */
             char hp[48];
             caps(hp, KNOB_HELP[ui.view][ui.touched], sizeof hp);

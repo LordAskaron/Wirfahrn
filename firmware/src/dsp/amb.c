@@ -103,7 +103,7 @@ static const int16_t PC_CASELLO[] = {      /* Italy, late-1970s disco of the mac
     P_SEQ, 70, P_SVOICE, 1, P_SEQOCT, -2, P_SEQLEN, 8, P_SEQGRID, 1, P_DENSITY, 100, P_CUTOFF, 48, P_SWEEP, 60,
     P_SEQ2, 35, P_S2VOICE, 3, P_SEQ2OCT, 0, P_SEQ2LEN, 16, P_MI3, 8,
     P_CHORD, 55, P_CVOICE, 1, P_PEDAL, 60, P_DRIFT, 2, P_PMODE, EN_WALK_HOME,
-    P_LEAD, 45, P_LVOICE, 1, P_LDENS, 35, P_LDIN, 16, P_GLIDE, 25,
+    P_LDIN, 16, 
     P_ECHO, 40, P_ETIME, 1, P_REVERB, 30,
     P_ARC, 20, P_MOTION, 45,
     P_LMEM, 85, -1};
@@ -122,7 +122,7 @@ static const int16_t PC_LIGHTS[] = {       /* America, the early-1980s film synt
     P_SEQ, 70, P_SVOICE, 1, P_SEQOCT, -2, P_SEQLEN, 10, P_SEQGRID, 1, P_DENSITY, 90, P_CUTOFF, 38, P_SWEEP, 30,
     P_SEQ2, 35, P_S2VOICE, 0, P_SEQ2OCT, 0, P_SEQ2LEN, 16, P_MI3, 16,
     P_CHORD, 55, P_CVOICE, 3, P_CCOL, -35, P_PEDAL, 85, P_DRIFT, 3, P_PMODE, EN_WALK_HOME,
-    P_LEAD, 40, P_LVOICE, 4, P_GLIDE, 15, P_LDENS, 25, P_LDIN, 24,
+    P_LDIN, 24,
     P_REVERB, 40, P_SIZE, 70, P_ECHO, 25,
     P_ARC, 20, P_MOTION, 35,
     P_LMEM, 90, -1};
@@ -141,7 +141,7 @@ static const int16_t PC_RIVIERA[] = {   /* Italy, a melancholy early-1980s dance
     P_SEQ, 65, P_SVOICE, 1, P_SEQOCT, -2, P_SEQLEN, 8, P_SEQGRID, 1, P_DENSITY, 90, P_CUTOFF, 50, P_SWEEP, 25,
     P_SEQ2, 40, P_S2VOICE, 3, P_SEQ2OCT, 0, P_SEQ2LEN, 12, P_MI3, 8,
     P_CHORD, 50, P_CVOICE, 1, P_DRIFT, 1, P_PMODE, EN_WALK_HOME,
-    P_LEAD, 60, P_LVOICE, 1, P_GLIDE, 20, P_VIB, 35, P_LDENS, 55, P_LDIN, 8,
+    P_LDIN, 8,
     P_REVERB, 35, P_ECHO, 35, P_ETIME, 1,
     P_ARC, 15, P_MOTION, 30, P_LMEM, 90,
     -1};
@@ -150,7 +150,7 @@ static const int16_t PC_TANKSTELLE[] = {   /* Germany, the mid-1970s toy machine
     P_SEQ, 65, P_SVOICE, 3, P_SEQOCT, -1, P_SEQLEN, 7, P_SEQGRID, 1, P_DENSITY, 70, P_CUTOFF, 55, P_SWEEP, 35,
     P_SEQ2, 50, P_S2VOICE, 2, P_SEQ2OCT, 0, P_SEQ2LEN, 12, P_MI3, 4,
     P_CHORD, 35, P_CVOICE, 0, P_PEDAL, 85, P_DRIFT, 4, P_PMODE, EN_WALK_HOME,
-    P_LEAD, 40, P_LVOICE, 0, P_GLIDE, 30, P_LDENS, 25, P_LDIN, 16,
+    P_LDIN, 16,
     P_REVERB, 20, P_ECHO, 25,
     P_ARC, 20, P_MOTION, 40, P_LMEM, 80,
     -1};
@@ -159,7 +159,7 @@ static const int16_t PC_BRENNER[] = {   /* Germany, the open mid-1970s road: a s
     P_SEQ, 80, P_SVOICE, 0, P_SEQOCT, -1, P_SEQLEN, 8, P_SEQGRID, 1, P_DENSITY, 85, P_CUTOFF, 45, P_SWEEP, 60,
     P_SEQ2, 50, P_S2VOICE, 4, P_SEQ2OCT, 0, P_SEQ2LEN, 6, P_MI3, 16,
     P_CHORD, 90, P_CVOICE, 1, P_PHASER, 35, P_DRIFT, 3, P_PMODE, EN_WALK_HOME,
-    P_LEAD, 75, P_LVOICE, 1, P_GLIDE, 60, P_VIB, 30, P_LDENS, 35, P_LDIN, 16,
+    P_LDIN, 16,
     P_REVERB, 45, P_ECHO, 35,
     P_ARC, 30, P_MOTION, 55, P_LMEM, 75,
     -1};
@@ -168,7 +168,7 @@ static const int16_t PC_VROCHI[] = {   /* Greece (rain), the early-1980s film sy
     P_SEQ, 30, P_SVOICE, 4, P_SEQOCT, 0, P_SEQLEN, 7, P_DENSITY, 30, P_CUTOFF, 55, P_MI1, 8,
     P_SEQ2, 0,
     P_CHORD, 85, P_CVOICE, 2, P_CATT, 70, P_PEDAL, 60, P_DRIFT, 1, P_PMODE, EN_WALK_WANDER,
-    P_LEAD, 65, P_LVOICE, 1, P_GLIDE, 45, P_VIB, 45, P_LDENS, 45, P_LDIN, 4,
+    P_LDIN, 4,
     P_NCHAR, 9, P_CRACKLE, 10, P_REVERB, 70, P_SIZE, 85, P_ECHO, 30,
     P_ARC, 20, P_MOTION, 30, P_LMEM, 65,
     -1};
@@ -198,7 +198,7 @@ static const int16_t PC_OSSIGENO[] = {        /* the eleventh: after the pulsing
     P_SEQ2, 40, P_S2VOICE, 4, P_SEQ2OCT, 0, P_SEQ2LEN, 12, P_MI3, 8,
     P_TAPB, 45, P_TAPBT, 3, P_ECHO, 60, P_FEEDBACK, 65,
     P_CHORD, 70, P_CVOICE, 1, P_PHASER, 85, P_DRIFT, 2, P_PMODE, EN_WALK_HOME,
-    P_LEAD, 60, P_LVOICE, 4, P_GLIDE, 35, P_VIB, 45, P_LDENS, 55, P_LDIN, 8,
+    P_LDIN, 8,
     P_REVERB, 55, P_SIZE, 80,
     P_NCHAR, 1, P_CRACKLE, 7,
     P_MW0, 30, P_MR0, 25, P_MW3, 25, P_BRIDGE, 35,
@@ -226,7 +226,7 @@ static const int16_t PC_AUTOSTRADA[] = {        /* a motorway pulse: a bright ba
     P_SEQ, 70, P_SVOICE, 1, P_SEQOCT, -2, P_SEQLEN, 8, P_DENSITY, 90, P_CUTOFF, 50, P_SWEEP, 25,
     P_SEQ2, 40, P_S2VOICE, 3, P_SEQ2OCT, 0, P_SEQ2LEN, 16, P_MI3, 0,
     P_CHORD, 45, P_CVOICE, 3, P_DRIFT, 4, P_PMODE, EN_WALK_HOME,
-    P_LEAD, 60, P_LVOICE, 1, P_LDENS, 45, P_LDIN, 8,
+    P_LDIN, 8,
     P_REVERB, 25, P_ECHO, 35,
     P_NCHAR, 5, P_CRACKLE, 10,
     P_ARC, 15, P_MOTION, 35,
@@ -236,7 +236,7 @@ static const int16_t PC_FROST[] = {        /* cold early-1980s Swiss new wave, t
     P_SEQ, 70, P_SVOICE, 14, P_SACCENT, 90, P_SEQOCT, -2, P_SEQLEN, 8, P_DENSITY, 95, P_CUTOFF, 45, P_SWEEP, 20,
     P_SEQ2, 35, P_S2VOICE, 14, P_SEQ2OCT, 0, P_SEQ2LEN, 6, P_MI3, 32,
     P_CHORD, 50, P_CVOICE, 3, P_CCOL, -40, P_PEDAL, 85, P_DRIFT, 4, P_PMODE, EN_WALK_HOME,
-    P_LEAD, 55, P_LVOICE, 4, P_LDENS, 30, P_LDIN, 12, P_GLIDE, 20,
+    P_LDIN, 12, 
     P_REVERB, 45, P_SIZE, 70, P_ECHO, 40,
     P_NCHAR, 1, P_CRACKLE, 7,
     P_ARC, 30, P_MOTION, 40,
@@ -247,7 +247,7 @@ static const int16_t PC_EISEN[] = {        /* early-1980s Duesseldorf body music
     P_SEQ, 70, P_SVOICE, 1, P_SACCENT, 80, P_SEQOCT, -2, P_SEQLEN, 16, P_SEQGRID, 1, P_DENSITY, 90, P_CUTOFF, 42, P_SWEEP, 40,
     P_SEQ2, 30, P_S2VOICE, 1, P_SEQ2OCT, -1, P_SEQ2LEN, 8, P_MI3, 16,
     P_CHORD, 45, P_CVOICE, 3, P_CCOL, -45, P_PEDAL, 85, P_DRIFT, 4, P_PMODE, EN_WALK_HOME,
-    P_LEAD, 30, P_LVOICE, 4, P_LDENS, 20, P_LDIN, 16,
+    P_LDIN, 16,
     P_REVERB, 15, P_ECHO, 10,
     P_ARC, 15, P_MOTION, 30,
     P_LMEM, 85, -1};
@@ -264,7 +264,7 @@ static const int16_t PC_RABARBARO[] = {        /* beatless warm pads: three slow
     P_TEMPO, 70, P_ROOT, 0, P_MODE, MODE_IONIAN,
     P_SEQ, 0, P_SEQ2, 0,
     P_CHORD, 90, P_CVOICE, 3, P_CCOL, -45, P_DRIFT, 2, P_PMODE, EN_WALK_HOME,
-    P_LEAD, 25, P_LVOICE, 2, P_LDENS, 15, P_LDIN, 16, P_LOCT, -1,
+    P_LEAD, 50, P_LVOICE, 2, P_LDENS, 15, P_LDIN, 16, P_LOCT, -1,
     P_REVERB, 70, P_SIZE, 90, P_ECHO, 30,
     P_NCHAR, 5, P_CRACKLE, 10,
     P_ARC, 10, P_MOTION, 20,
@@ -274,7 +274,7 @@ static const int16_t PC_SCHWEBUNG[] = {        /* early-1970s Berlin psychedelia
     P_SEQ, 15, P_SVOICE, 2, P_SEQLEN, 16, P_DENSITY, 25,
     P_SEQ2, 0,
     P_CHORD, 90, P_CVOICE, 0, P_PEDAL, 55, P_PHASER, 90, P_CRES, 20, P_DRIFT, 1, P_PMODE, EN_WALK_WANDER,
-    P_LEAD, 65, P_LVOICE, 0, P_GLIDE, 85, P_VIB, 60, P_LDENS, 45, P_LDIN, 16,
+    P_LDIN, 16,
     P_REVERB, 65, P_SIZE, 85, P_ECHO, 70, P_FEEDBACK, 75,
     P_NCHAR, 3, P_CRACKLE, 10,
     P_ARC, 65, P_MOTION, 65,
@@ -307,6 +307,33 @@ static const struct {
     {"Scheinen", PC_SOLE},
 };
 
+/* the Lead presets, SELECT's on HOME: nine pieces' own, then three pads. Each: level, voice, density, glide,
+ * vibrato, octave, reverb, echo, attack, tone */
+static const uint8_t LP_PAR[10] = {P_LEAD, P_LVOICE, P_LDENS, P_GLIDE, P_VIB, P_LOCT, P_LDREV, P_LDECHO, P_LATT, P_LTONE};
+static const struct {
+    const char *name;
+    int16_t v[10];
+} LEADS[EN_NLEADS] = {
+    {"Nebbia",    {60, 4, 35, 70, 30,  0,  90,  90,  10, 50}},
+    {"Rosso",     {45, 3, 30, 55, 50,  0,  90,  90,  10, 50}},
+    {"Sosta",     {75, 2, 40, 25, 30,  0,  90,  90,  10, 50}},
+    {"Alba",      {95, 2, 30, 50, 30,  0,  90,  90,  10, 50}},
+    {"Terminal",  {45, 2, 20, 25, 40,  0,  90,  90,  10, 50}},
+    {"Colori",    {55, 2, 50, 25, 45,  0,  90,  90,  10, 50}},
+    {"Arancia",   {60, 8, 55, 25, 35, -1,  90,  90,  10, 50}},
+    {"Rabarbaro", {50, 2, 15, 25, 40, -1,  90,  90,  10, 50}},
+    {"Scheinen",  {30, 5, 20, 25, 40,  0,  90,  90,  10, 50}},
+    {"Vangelis",  {65, 7, 30, 50, 45,  0, 100,  70,  65, 48}},
+    {"Crockett",  {60, 5, 30, 35, 30,  0,  90, 100,  35, 40}},
+    {"Jungle",    {70, 8, 15, 60, 20,  0, 100,  80, 100, 38}},
+};
+/* each piece's Lead (the pieces without their own: picked at random, for now) */
+static const uint8_t LEAD_OF[EN_NPIECES] = {2, 0, 1, 7, 9, 5, 0, 2, 3, 3, 1, 4, 5, 4, 8, 11, 6, 7, 10, 8};
+const char *en_lead_name(int i) { return LEADS[(unsigned)i < EN_NLEADS ? i : 0].name; }
+int en_lead_par(int k) { return LP_PAR[k]; }
+int en_lead_val(int i, int k) { return LEADS[(unsigned)i < EN_NLEADS ? i : 0].v[k]; }
+int en_lead_of(int piece) { return LEAD_OF[(unsigned)piece < EN_NPIECES ? piece : 0]; }
+
 const char *en_piece_name(int i) { return PIECES[(unsigned)i < EN_NPIECES ? i : 0].name; }
 void en_piece(int i, int16_t *par, uint16_t *pool)
 {
@@ -317,6 +344,8 @@ void en_piece(int i, int16_t *par, uint16_t *pool)
         par[p] = PARAMS[p].def;
     for (s = PIECES[i].set; s[0] >= 0; s += 2)
         par[s[0]] = s[1];
+    for (p = 0; p < 10; p++)
+        par[LP_PAR[p]] = LEADS[LEAD_OF[i]].v[p];
     *pool = EN_MODE_POOL[par[P_MODE]];
 }
 

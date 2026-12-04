@@ -393,6 +393,12 @@ const char *en_chord_label(int root, int kind, int type, char *buf);   /* "Fm7",
  * 2026-10-31: Umeda, the tenth, the last slot the sector holds) */
 const char *en_piece_name(int i);
 void en_piece(int i, int16_t *par, uint16_t *pool);
+#define EN_NLEADS 12                     /* the Lead presets (SELECT on HOME) */
+#define EN_NLPAR 10                      /* what each sets */
+const char *en_lead_name(int i);
+int en_lead_par(int k);
+int en_lead_val(int i, int k);
+int en_lead_of(int piece);
 void en_piece_theme(int i);                    /* the piece playing, for en_regrow: a piece with a written theme (Umeda)
                                                 * starts its Lead from it (the keys' kind of theme: its offspring follow) */
 void en_intro_horn(void);

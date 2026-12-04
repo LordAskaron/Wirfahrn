@@ -1,0 +1,74 @@
+# the pieces: PRESETS through all twenty and round (Wirfahrn's twenty); each keeps what's changed on it; GLO held saves; a reboot brings
+# them back as they were left; GLO held on, a piece back to its recipe
+wait 500
+expect piece 0
+expect playing 1
+turn PRESET 1
+wait 300
+expect piece 1
+turn PRESET 6
+wait 300
+expect piece 7
+turn PRESET 1
+wait 300
+expect piece 8
+turn PRESET 1
+wait 300
+expect piece 9
+turn PRESET 1
+wait 300
+expect piece 10
+# the eleventh (saved apart): its Length (Ossigeno's 16) to 12, saved, read back after a reboot
+tap ARP
+wait 300
+spin K3 -4
+wait 300
+expect par28 12
+press GLO
+wait 700
+release GLO
+wait 300
+expect dirty 0
+reboot
+wait 1000
+expect piece 10
+expect par28 12
+tap HOME
+wait 300
+turn PRESET 9
+wait 300
+expect piece 19
+# the twentieth is there; on and round to the first
+turn PRESET 1
+wait 300
+expect piece 0
+# piece 0's Sequence Length (Casello's 8) to 4, then to piece 3 (Riviera's 8) and back: kept
+tap ARP
+wait 300
+spin K3 -4
+wait 300
+expect par28 4
+turn PRESET 3
+wait 300
+expect piece 3
+expect par28 8
+turn PRESET -3
+wait 300
+expect par28 4
+# saved (GLO held half a second), the flash read back at boot
+press GLO
+wait 700
+release GLO
+wait 300
+expect dirty 0
+reboot
+wait 1000
+expect format 10
+expect piece 0
+expect par28 4
+# GLO held on (1.5 s): back to its recipe
+press GLO
+wait 1700
+release GLO
+wait 300
+expect par28 8

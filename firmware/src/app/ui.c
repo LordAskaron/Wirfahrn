@@ -2003,7 +2003,7 @@ static void draw_stars(void)
             cv_rect(star_x[i], star_y[i], 1, 1, mix(K_BG, K_DIM, star_b[i]));
 }
 
-/* ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ 24-minute Day/Night Cycle on HOME (1 min = 1 virtual hour, starts at 06:00) ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ */
+/* -- 24-minute Day/Night Cycle on HOME (1 min = 1 virtual hour, starts at 06:00) -- */
 #define DAY_CYCLE_MS (24u * 60u * 1000u)
 #define DAY_START_MS (6u  * 60u * 1000u)
 

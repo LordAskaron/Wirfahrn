@@ -3480,7 +3480,7 @@ static void plate_init(void)
 /* (the voices batch, item 0) Shimmer, the grid's fourth and the fifth black key (where Swell was): while held, the
  * plate's tail pitched an octave up and fed back into the plate, so each time round it climbs another octave: a
  * shimmer reverb. The shifter is the classic rotating delay, after Felucca's OCT UP and its SHIMMER (perform.c, Leo
- * Kuroshita, HÃ¼gelton Instruments, GPL-3.0-only; Skiff's too), written again in float: two taps of a short line,
+ * Kuroshita, Hügelton Instruments, GPL-3.0-only; Skiff's too), written again in float: two taps of a short line,
  * half a sweep apart, each coming a sample nearer every sample (the pitch doubled) from ~49 ms back to ~3 ms, then
  * jumping back; a raised-cosine crossfade hides each one's jump (its weight 0 there; the curve a smoothstep, near a
  * raised cosine, the two always summing to one); read between samples, linear. It runs inside the plate's loop,
@@ -4637,7 +4637,7 @@ static void noise_step(int s)
  * machine (render_crackle); Rain: soft drops, each a short ring, over a quiet hush. Colour: darker .. brighter;
  * Density: calmer .. busier; Drift: slower .. quicker. While playing, as the dub's was.
  * (The voices batch, item 4: Wind's pink, Surf's brown, Wind's level following its band and Rain's drops after Skiff's
- * NOISE, eng_noise.c, Leo Kuroshita, HÃ¼gelton Instruments, GPL-3.0-only: its COLR tilt, white -> pink (three leaky
+ * NOISE, eng_noise.c, Leo Kuroshita, Hügelton Instruments, GPL-3.0-only: its COLR tilt, white -> pink (three leaky
  * poles, Paul Kellet's "economy" filter) -> brown (a leaky integrator), its DRFT (the cutoff wandering, the level
  * following it) and its DUST (sparse impulses through a resonance); written again in float. The user: the FM-1's
  * speaker is bright, the noise was hissy; each level is matched by its A-weighted loudness to the one he tuned.) */
@@ -5797,7 +5797,7 @@ static float ens_tap(float d)                    /* d samples back, between two 
  *   Colour left it up to 7 dB louder): once a chunk, the power the formants and the tilt add to a saw's (its power
  *   falling as 1/f^2, summed over 1/6-octave steps from 80 Hz to 6.4 kHz), both under Colour's low-pass (exact, the
  *   TPT's own magnitude), from the coefficients as set; the gain the square root of the ratio, ramped over the chunk.
- * After Felucca's VOICE (eng_formant.c, Leo Kuroshita, HÃ¼gelton Instruments, GPL-3.0), written again in floating
+ * After Felucca's VOICE (eng_formant.c, Leo Kuroshita, Hügelton Instruments, GPL-3.0), written again in floating
  * point; its vowel table (F1..F3) is Felucca's VOWEL_F as it stands, itself Hillenbrand's means */
 #define CV_CHOIR 5
 #define CH_TILT 0.0950f                          /* (the tilt's one-pole: 1 - exp(-2 pi 700 / fs), its corner 700 Hz) */

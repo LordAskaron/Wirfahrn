@@ -6378,7 +6378,8 @@ static void render_lead(uint32_t n)
             x = svf_lp(lead.c1, lead.s1, x, &bp);
             x = svf_lp(lead.c2, lead.s2, x, &bp);
         }
-        lead.env += ((lead.on ? 1.0f : 0.0f) - lead.env) * (lead.on ? ld_att : 0.00008f);   /* (Attack in, ~300 ms out) */
+        lead.env += ((lead.on ? 1.0f : 0.0f) - lead.env) * (lead.on ? ld_att :        /* (Attack in; out in ~60 ms with the */
+                     0.0004f - 0.00032f * fm_minf(1.5f * ld_rev, 1.0f));            /* Lead reverb at 0, ~300 ms from 33 */
         a = x * lead.env * g;
         mixl[j] += a * gl;
         mixr[j] += a * gr;

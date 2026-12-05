@@ -3703,102 +3703,140 @@ void ui_frame(void)
 
 void ui_input_only(void) { input(); }
 
-static void draw_autobahn_sign(int32_t sx, int32_t sy, int32_t oy)
+
+/* the launch screen: the motorway from behind, in a simple perspective. The vanishing point at (SP_VX, SP_HZ); a
+ * place X across the road, at the depth t (0: the horizon, 1: 128 lines below it), is on the screen at SP_VX + X t */
+#define SP_VX 104
+#define SP_HZ 112
+static void sp_span(float x0, float x1, int32_t y, int32_t oy, uint16_t c)
 {
-    int32_t r;
-    /* Palo metallico */
-    cv_rect(sx + 17, sy + 34 - oy, 3, 28, RGB(140, 146, 158));
-    /* Cartello blu con bordo bianco */
-    cv_round(sx, sy - oy, 36, 36, 4, K_TEXT);
-    cv_round(sx + 2, sy + 2 - oy, 32, 32, 3, RGB(16, 68, 142));
-    /* Due carreggiate convergenti (parte bassa sotto il cavalcavia) */
-    for (r = 0; r < 12; r++) {
-        int32_t w = 7 - r / 4;
-        int32_t gap = 2;
-        cv_rect(sx + 17 - gap - w, sy + 20 + r - oy, w, 1, K_TEXT);
-        cv_rect(sx + 19 + gap,     sy + 20 + r - oy, w, 1, K_TEXT);
+    cv_rect((int32_t)x0, y - oy, (int32_t)x1 - (int32_t)x0 > 0 ? (int32_t)x1 - (int32_t)x0 : 1, 1, c);
+}
+static void sp_oncoming(float t, int32_t oy)     /* a car coming the other way, seen from its front */
+{
+    const int32_t cx = SP_VX + (int32_t)(-124.0f * t), by = SP_HZ - oy + (int32_t)(128.0f * t);
+    const int32_t w = (int32_t)(62.0f * t) + 3, h = (int32_t)(42.0f * t) + 3;
+    cv_rect(cx - w * 2 / 5, by - h / 5, w / 5 + 1, h / 5 + 1, K_BG);
+    cv_rect(cx + w / 5, by - h / 5, w / 5 + 1, h / 5 + 1, K_BG);
+    cv_round(cx - w * 3 / 10, by - h, w * 3 / 5, h / 2, h / 5, RGB(172, 52, 48));
+    cv_round(cx - w / 2, by - h * 3 / 5, w, h * 9 / 20, h / 6, RGB(190, 60, 54));
+    cv_rect(cx - w / 5, by - h * 9 / 10, w * 2 / 5, h / 4, RGB(150, 196, 226));
+    cv_round(cx - w * 2 / 5, by - h / 2, w / 6 + 1, h / 6 + 1, h / 12, RGB(255, 240, 176));
+    cv_round(cx + w / 4, by - h / 2, w / 6 + 1, h / 6 + 1, h / 12, RGB(255, 240, 176));
+}
+static void sp_dome(int32_t cx, int32_t top, int32_t half, int32_t h, uint16_t c)   /* a rounded roof: a quarter
+                                                              * ellipse a side, from top down h lines */
+{
+    int32_t i;
+    for (i = 0; i < h; i++) {
+        const float v = 1.0f - ((float)i + 0.5f) / (float)h;
+        const int32_t w = (int32_t)((float)half * fm_sqrtf(1.0f - v * v));
+        cv_rect(cx - w, top + i, 2 * w, 1, c);
     }
-    /* Due carreggiate convergenti (parte alta sopra il cavalcavia) */
-    for (r = 0; r < 9; r++) {
-        int32_t w = 4 - r / 4;
-        int32_t gap = 1;
-        cv_rect(sx + 17 - gap - w, sy + 6 + r - oy, w, 1, K_TEXT);
-        cv_rect(sx + 19 + gap,     sy + 6 + r - oy, w, 1, K_TEXT);
+}
+static void sp_our_car(int32_t cx, int32_t y, int32_t oy)   /* ours, from behind: a round little car of the 1960s,
+                                                              * the engine at the back; y: where its tyres touch */
+{
+    const uint16_t body = RGB(166, 172, 184), light = RGB(206, 210, 220), dark = RGB(104, 110, 124),
+                   chrome = RGB(224, 228, 236);
+    int32_t i;
+    y -= oy;
+    cv_round(cx - 38, y - 2, 76, 6, 3, RGB(22, 24, 30));                 /* its shadow */
+    cv_round(cx - 34, y - 18, 13, 19, 4, K_BG);                          /* tyres */
+    cv_round(cx + 21, y - 18, 13, 19, 4, K_BG);
+    sp_dome(cx, y - 64, 31, 36, light);                                  /* the dome of the roof */
+    sp_dome(cx, y - 62, 29, 34, body);
+    cv_rect(cx - 29, y - 28, 58, 12, body);
+    sp_dome(cx, y - 56, 20, 18, chrome);                                 /* the small rear window */
+    sp_dome(cx, y - 54, 18, 15, RGB(52, 82, 112));
+    cv_rect(cx - 10, y - 48, 7, 2, RGB(150, 196, 226));
+    cv_round(cx - 39, y - 34, 23, 24, 11, body);                         /* the round rear wings */
+    cv_round(cx + 16, y - 34, 23, 24, 11, body);
+    cv_round(cx - 21, y - 35, 42, 27, 12, light);                        /* the engine lid */
+    cv_round(cx - 20, y - 34, 40, 26, 11, body);
+    for (i = 0; i < 4; i++) {                                            /* its louvres */
+        cv_rect(cx - 13, y - 31 + i * 3, 11, 1, dark);
+        cv_rect(cx + 2, y - 31 + i * 3, 11, 1, dark);
     }
-    /* Cavalcavia bianco e piloni */
-    cv_rect(sx + 4, sy + 15 - oy, 28, 2, K_TEXT);
-    cv_rect(sx + 7, sy + 17 - oy, 4, 2, K_TEXT);
-    cv_rect(sx + 25, sy + 17 - oy, 4, 2, K_TEXT);
+    cv_round(cx - 34, y - 27, 9, 12, 4, RGB(210, 44, 40));               /* tail lights */
+    cv_round(cx + 25, y - 27, 9, 12, 4, RGB(210, 44, 40));
+    cv_rect(cx - 32, y - 25, 4, 3, RGB(255, 170, 60));
+    cv_rect(cx + 28, y - 25, 4, 3, RGB(255, 170, 60));
+    cv_rect(cx - 11, y - 18, 22, 7, K_TEXT);                             /* the plate, blank */
+    cv_round(cx - 40, y - 10, 80, 5, 2, chrome);                         /* bumper */
+    cv_rect(cx - 40, y - 6, 80, 1, dark);
+    cv_rect(cx - 15, y - 5, 5, 4, dark);                                 /* two exhausts */
+    cv_rect(cx + 10, y - 5, 5, 4, dark);
 }
 
 static void splash_band(int f, int32_t oy)
 {
-    const uint16_t sky = RGB(68, 152, 228);
-    const uint16_t grass = RGB(54, 128, 76);
-    const uint16_t road = RGB(36, 38, 48);
-    const uint16_t bridge = RGB(128, 134, 146);
-    const uint16_t bridge_sh = RGB(76, 82, 94);
-    int32_t i, dash_off, sign_x, left_car_x, my_x, my_y, bob;
+    const uint16_t sky = RGB(68, 152, 228), grass = RGB(54, 128, 76), grass2 = RGB(62, 142, 84),
+                   road = RGB(52, 55, 66), rail = RGB(206, 212, 222), post = RGB(112, 118, 132),
+                   bridge = RGB(168, 172, 182), shade = RGB(92, 98, 112);
+    const float run = (float)f * 0.55f;
+    int32_t y;
     cv_begin(240, 120, sky);
 
-    /* Cielo azzurro e poche nuvole */
-    cv_round(26 - f / 2, 20 - oy, 38, 8, 4, RGB(244, 248, 255));
-    cv_round(32 - f / 2, 16 - oy, 22, 8, 4, RGB(244, 248, 255));
-    cv_round(168 - f / 3, 32 - oy, 32, 7, 3, RGB(236, 244, 255));
-    cv_round(174 - f / 3, 29 - oy, 18, 7, 3, RGB(244, 248, 255));
+    /* the blue sky, a few clouds */
+    cv_round(16 - f / 4, 20 - oy, 38, 8, 4, RGB(244, 248, 255));
+    cv_round(22 - f / 4, 15 - oy, 22, 9, 4, RGB(244, 248, 255));
+    cv_round(178 - f / 6, 36 - oy, 36, 7, 3, RGB(236, 244, 255));
+    cv_round(186 - f / 6, 31 - oy, 18, 9, 4, RGB(244, 248, 255));
+    cv_round(112 - f / 8, 8 - oy, 24, 5, 2, RGB(228, 240, 255));
 
-    /* Orizzonte verde e cavalcavia in lontananza */
-    cv_rect(0, 126 - oy, 240, 22, grass);
-    cv_rect(0, 114 - oy, 240, 6, bridge);
-    cv_rect(0, 120 - oy, 240, 2, bridge_sh);
-    cv_rect(28, 120 - oy, 8, 28, bridge_sh);
-    cv_rect(204, 120 - oy, 8, 28, bridge_sh);
-
-    /* Carreggiata autostradale e corsia di immissione */
-    cv_rect(0, 148 - oy, 240, 56, road);
-    cv_rect(0, 148 - oy, 240, 2, K_TEXT);
-    cv_rect(0, 202 - oy, 240, 2, K_TEXT);
-    cv_rect(0, 204 - oy, 240, 36, grass);
-
-    /* Tratteggio centrale in scorrimento */
-    dash_off = (f * 6) % 36;
-    for (i = 0; i < 8; i++)
-        cv_rect(i * 36 - dash_off, 174 - oy, 18, 2, K_TEXT);
-
-    /* Auto nella corsia di sinistra in movimento verso destra */
-    left_car_x = 14 + f * 5;
-    if (left_car_x < 245) {
-        cv_round(left_car_x + 5, 151 - oy, 16, 5, 2, K_PAD);
-        cv_round(left_car_x, 155 - oy, 28, 6, 2, K_PAD);
-        cv_rect(left_car_x + 4, 160 - oy, 5, 3, K_BG);
-        cv_rect(left_car_x + 19, 160 - oy, 5, 3, K_BG);
+    /* the ground, the two carriageways, line by line */
+    for (y = SP_HZ; y < 240; y++) {
+        const float t = (float)(y - SP_HZ + 1) / 128.0f, z = 1.0f / t, ph = z * 1.1f + run;
+        const int near = (ph - (float)(int)ph) < 0.5f;
+        const float vx = (float)SP_VX, lw = 1.0f + 3.0f * t;
+        sp_span(0.0f, 240.0f, y, oy, ((int)(ph * 0.5f) & 1) ? grass : grass2);
+        sp_span(vx - 204.0f * t, vx + 156.0f * t, y, oy, road);
+        sp_span(vx - 196.0f * t, vx - 196.0f * t + lw, y, oy, K_TEXT);
+        sp_span(vx + 146.0f * t, vx + 146.0f * t + lw, y, oy, K_TEXT);
+        sp_span(vx - 66.0f * t, vx - 38.0f * t, y, oy, RGB(88, 116, 80));    /* the reservation */
+        if (near) {
+            sp_span(vx - 130.0f * t, vx - 130.0f * t + lw, y, oy, K_TEXT);
+            sp_span(vx + 40.0f * t, vx + 40.0f * t + lw, y, oy, K_TEXT);
+        }
     }
 
-    /* Cartello Autobahn sul bordo destro che scorre verso sinistra */
-    sign_x = 202 - f * 4;
-    if (sign_x > -42)
-        draw_autobahn_sign(sign_x, 108, oy);
+    /* the flyover on the horizon */
+    cv_rect(0, 96 - oy, 240, 7, bridge);
+    cv_rect(0, 103 - oy, 240, 3, shade);
+    for (y = 0; y < 240; y += 8)
+        cv_rect(y, 91 - oy, 1, 5, shade);
+    cv_rect(0, 91 - oy, 240, 1, shade);
+    cv_rect(38, 106 - oy, 5, 12, shade);
+    cv_rect(SP_VX - 6, 106 - oy, 4, 7, shade);
+    cv_rect(181, 106 - oy, 5, 12, shade);
 
-    /* La nostra auto grigia che si immette dalla rampa (basso-sinistra -> corsia destra) */
-    my_x = 18 + f * 2;
-    my_y = 194 - (f > 18 ? 18 : f);
-    bob = f & 1;
-    cv_round(my_x + 12, my_y + bob - oy, 28, 8, 3, RGB(206, 209, 218));
-    cv_round(my_x + 2, my_y + 7 + bob - oy, 52, 10, 3, RGB(156, 160, 170));
-    cv_rect(my_x + 15, my_y + 2 + bob - oy, 10, 5, K_PULSE_T);
-    cv_rect(my_x + 28, my_y + 2 + bob - oy, 9, 5, K_PULSE_T);
-    cv_rect(my_x + 2, my_y + 10 + bob - oy, 3, 4, K_FROST);
-    cv_rect(my_x + 50, my_y + 10 + bob - oy, 4, 4, K_CLAP);
-    cv_round(my_x + 8, my_y + 14 - oy, 9, 9, 4, K_BG);
-    cv_round(my_x + 37, my_y + 14 - oy, 9, 9, 4, K_BG);
-    cv_round(my_x + 10, my_y + 16 - oy, 5, 5, 2, RGB(188, 190, 198));
-    cv_round(my_x + 39, my_y + 16 - oy, 5, 5, 2, RGB(188, 190, 198));
+    /* the guard rail between the two ways: the beam, then its posts coming on */
+    for (y = SP_HZ + 1; y < 240; y++) {
+        const float t = (float)(y - SP_HZ) / 128.0f, x = (float)SP_VX - 52.0f * t, ph = 2.2f / t + 2.0f * run;
+        const int32_t h = (int32_t)(20.0f * t), w = (int32_t)(5.0f * t) + 1;
+        if ((ph - (float)(int)ph) < 0.18f)
+            cv_rect((int32_t)x, y - h - oy, w, h, post);
+        cv_rect((int32_t)x - 1, y - h - oy, w + 1, (int32_t)(5.0f * t) + 1, rail);
+    }
 
-    /* Titolo e firma in dissolvenza nel cielo */
+    /* the other way: a car coming, growing, gone past on the left */
+    {
+        float t = 0.07f;
+        int i;
+        for (i = 4; i < f && t < 2.0f; i++)
+            t *= 1.13f;
+        if (t < 2.0f)
+            sp_oncoming(t, oy);
+    }
+
+    sp_our_car(178 - (f > 30 ? 2 : 0), 218 + (f & 1), oy);
+
+    /* the title and the name, fading in on the sky */
     if (f >= 2)
-        text_c(120, 54 - oy, &FONT_L, "WIRFAHRN", mix(sky, RGB(14, 20, 32), f >= 12 ? 16 : (f - 2) * 16 / 10));
+        text_c(120, 42 - oy, &FONT_L, "WIRFAHRN", mix(sky, RGB(14, 20, 32), f >= 12 ? 16 : (f - 2) * 16 / 10));
     if (f >= 7)
-        text_c(120, 82 - oy, &FONT_S, "by " BERLIN_BY, mix(sky, RGB(24, 34, 52), f >= 16 ? 16 : 2 * (f - 7)));
+        text_c(120, 70 - oy, &FONT_S, "by " BERLIN_BY, mix(sky, RGB(24, 34, 52), f >= 16 ? 16 : 2 * (f - 7)));
     if (f >= 16)
         text_c(120, 224 - oy, &FONT_XS, "ver. 1.0", RGB(220, 232, 245));
     cv_blit(0, (uint32_t)oy);

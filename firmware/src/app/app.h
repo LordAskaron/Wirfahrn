@@ -61,5 +61,5 @@ void ui_frame(void);
 void ui_input_only(void);
 int ui_dirty(void);
 void ui_say(const char *a, const char *b);
-#define UI_SPLASH_N 26                   /* the launch screen's frames (~1.4 s at 55 ms) */
+#define UI_SPLASH_N 40                   /* the launch screen's frames (~2.2 s at 55 ms) */
 void ui_splash(int f);                   /* frame f of the launch screen (the last: as it stays) */

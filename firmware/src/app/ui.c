@@ -2595,8 +2595,20 @@ static void draw_slots(void)
             cv_text(x + 3, y + 1, &FONT_XS, d, now ? K_BG : K_DIM);
         }
         if (filled) {                            /* (yours in white; the walk's in the scale's teal) */
+            char both[24], dg[8];
             const char *t = slot_label(i, nm);
-            text_c(x + 25, y + 11, text_w(&FONT_B, t) <= 46 ? &FONT_B : &FONT_XS, t,
+            en_degree(t, proj.par[P_ROOT], proj.pool, dg);
+            if (dg[0]) {                         /* the chord and its degree: "Am/V" */
+                int j = 0, k;
+                for (k = 0; t[k] && j < 14; k++)
+                    both[j++] = t[k];
+                both[j++] = '/';
+                for (k = 0; dg[k]; k++)
+                    both[j++] = dg[k];
+                both[j] = 0;
+                t = both;
+            }
+            text_c(x + 25, y + 14, text_w(&FONT_B, t) <= 46 ? &FONT_B : &FONT_XS, t,
                    now ? K_BG : slot_is_walk(i) ? K_PAD : K_TEXT);
         } else if (i < n) {
             text_c(x + 25, y + 13, &FONT_XS, "(HOLDS)", now ? K_BG : K_DIM);

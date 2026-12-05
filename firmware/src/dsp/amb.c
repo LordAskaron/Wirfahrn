@@ -2220,17 +2220,57 @@ static void ld_prog_notes(int p, int d, int *v)
     }
 }
 
-const char *en_prog_text(int p, char *buf)       /* progression p's four chords, by name */
+/* a chord's degree in the key, from its name ("Am7" in D: "Vm"): the numeral of its root (a step of the key's
+ * seven-note scale, a shorter scale's parent; off it, flatted), "m" a minor chord */
+const char *en_degree(const char *name, int root, uint32_t scale, char *buf)
+{
+    static const char *const NUM[7] = {"I", "II", "III", "IV", "V", "VI", "VII"};
+    static const uint8_t MAJ[7] = {0, 2, 4, 5, 7, 9, 11}, MIN[7] = {0, 2, 3, 5, 7, 8, 10};
+    int st[12], m = en_scale(scale, st), pc, len = 0, rel, i, k = 0, flat = 0;
+    const char *c;
+    for (i = 0; i < 12; i++) {                   /* the root's name: the longest that begins it */
+        int j;
+        for (j = 0; EN_NOTE_NAME[i][j] && EN_NOTE_NAME[i][j] == name[j]; j++)
+            ;
+        if (!EN_NOTE_NAME[i][j] && j > len)
+            pc = i, len = j;
+    }
+    if (!len) {
+        buf[0] = 0;
+        return buf;
+    }
+    rel = (pc - root % 12 + 12) % 12;
+    for (;;) {
+        for (i = 0; i < 7; i++)
+            if ((m == 7 ? st[i] : (scale >> 3 & 1u) ? MIN[i] : MAJ[i]) == rel)
+                break;
+        if (i < 7 || flat)
+            break;
+        flat = 1;
+        rel = (rel + 1) % 12;
+    }
+    if (flat)
+        buf[k++] = 'b';
+    for (c = NUM[i < 7 ? i : 0]; *c; c++)
+        buf[k++] = *c;
+    if (name[len] == 'm')
+        buf[k++] = 'm';
+    buf[k] = 0;
+    return buf;
+}
+const char *en_prog_text(int p, char *buf)       /* progression p's four chords, as degrees */
 {
     int k, i, n = 0;
     for (k = 0; k < 4; k++) {
         int v[4];
-        char nm[12];
+        char nm[12], dg[8];
         const char *c;
         ld_prog_notes(p, k, v);
+        en_chord_name(v, 4, nm);
+        en_degree(nm, par[P_ROOT], pool, dg);
         if (k)
-            buf[n++] = ' ';
-        for (c = en_chord_name(v, 4, nm), i = 0; c[i]; i++)
+            buf[n++] = ' ', buf[n++] = ' ';
+        for (c = dg, i = 0; c[i]; i++)
             buf[n++] = c[i];
     }
     buf[n] = 0;

@@ -38,7 +38,7 @@ run ota-identity sh -c "$CC -std=c11 -O1 -w -o $OUT/ota_hs_long tests/ota_hs_tes
     $CC -std=c11 -O1 -w '-DTEST_ID=\"FM-1_197\"' -o $OUT/ota_hs_short tests/ota_hs_test.c && $OUT/ota_hs_short && \
     $CC -std=c11 -O1 -w -DFELUCCA_LOADER=1 -o $OUT/ota_hs_loader tests/ota_hs_test.c && $OUT/ota_hs_loader"
 # the update path, against the firmware package (Felucca's tests; needs ./build.sh)
-if [ -f build/amb.fwsc ]; then
+if [ -f build/wirfahrn.fwsc ]; then
     # FM1_STOCK_DIR: a folder with M-VAVE's official packages (FM-1.fwsc V15 / V16), to check the pins
     STOCK=""
     V16=""
@@ -48,17 +48,17 @@ if [ -f build/amb.fwsc ]; then
             if [ "$(sha256sum "$f" | cut -c1-16)" = d017fb65e70aca97 ]; then V16="$f"; fi
         done
     fi
-    run ota-entry sh -c "$CC -o $OUT/ota_test tests/ota_test.c && $OUT/ota_test build/amb.fwsc $STOCK"
+    run ota-entry sh -c "$CC -o $OUT/ota_test tests/ota_test.c && $OUT/ota_test build/wirfahrn.fwsc $STOCK"
     if [ -z "${AC79_SDK:-}" ]; then
         echo "  skip update-loader (needs AC79_SDK, as the build)"
     else
     run update-loader sh -c "head -c 100000 build/amb.bin > $OUT/old_app.bin && \
         python3 tools/fm1pkg_make.py $OUT/old_app.bin build/loader/ota.bin $OUT/old.fwsc >/dev/null && \
-        $CC -o $OUT/ldr_test tests/ldr_test.c && $OUT/ldr_test $OUT/old.fwsc build/amb.fwsc $V16"
+        $CC -o $OUT/ldr_test tests/ldr_test.c && $OUT/ldr_test $OUT/old.fwsc build/wirfahrn.fwsc $V16"
     fi
     run installer python3 tests/install_test.py
 else
-    echo "  skip update-path tests (no build/amb.fwsc: run ./build.sh)"
+    echo "  skip update-path tests (no build/wirfahrn.fwsc: run ./build.sh)"
 fi
 # tools/fm1_rescue.py's write policy against a simulated UBOOT (both flash parts; V15 / V16 with FM1_STOCK_DIR)
 run rescue python3 tests/rescue_test.py

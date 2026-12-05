@@ -1360,8 +1360,10 @@ static void fo_step(uint32_t n)                  /* once a chunk: the clock on, 
     be = fo_ease(fo_be) * 3.0f * (float)pe(P_BRIDGE) * 0.01f;
     {   /* the black keys' Rise and Close: in over about a second, out over about three */
         const float up = (float)n / EN_SR, dn = (float)n / (3.0f * EN_SR);
-        mv_rise = mvm & EN_MV_RISE ? fm_minf(mv_rise + up, 1.0f) : fm_maxf(mv_rise - dn, 0.0f);
-        mv_close = mvm & EN_MV_CLOSE ? fm_minf(mv_close + up, 1.0f) : fm_maxf(mv_close - dn, 0.0f);
+        const float k = (float)en_openclose * 0.02f,   /* (and PERFORM's Close knob: held where it is set) */
+            tr = mvm & EN_MV_RISE ? 1.0f : fm_maxf(k, 0.0f), tc = mvm & EN_MV_CLOSE ? 1.0f : fm_maxf(-k, 0.0f);
+        mv_rise = mv_rise < tr ? fm_minf(mv_rise + up, tr) : fm_maxf(mv_rise - dn, tr);
+        mv_close = mv_close < tc ? fm_minf(mv_close + up, tc) : fm_maxf(mv_close - dn, tc);
     }
     for (l = 0; l < NFO; l++) {
         const int lead = l == FO_LEAD, r = pe(FO_R[l]), in = pe(FO_I[l]) < fo_in[l] ? pe(FO_I[l]) : fo_in[l];
@@ -2012,7 +2014,10 @@ static float lead_vol, ld_gk = 0.004f, ld_tone = 1.0f, ld_att = 0.0009f, ld_rev 
 #define LD_MOTN (((CP_MAX > 8 ? CP_MAX : 8) + 1) & ~1)   /* (a motif's room: the keys' theme's, or the generator's
                                                   * 8; even, for its first half twice: ld_frag) */
 static uint8_t ld_note[LD_MOTN], ld_dur[LD_MOTN], ld_n, ld_i, ld_left, ld_rest;
-static int8_t ld_dg[LD_MOTN], ld_key = -1;       /* (the phrase's degrees; the degree held on the keys, -1: none) */
+volatile uint8_t en_auto;
+volatile int8_t en_openclose;
+static int16_t ld_key = -1;
+static int8_t ld_dg[LD_MOTN];       /* (the phrase's degrees; the degree held on the keys, -1: none) */
 volatile int8_t en_lead_deg = -1;                /* (the degree the Lead sounds, for the keys' light; -1: none) */
 static uint32_t ld_rng = 0x3C6EF372u;
 /* (BERLIN, the Lead's memory: the report's "remembered-motif Lead") four motifs, each up to LD_MOTN entries (a drawn
@@ -3355,14 +3360,17 @@ static void lead_note(int n)                     /* the next note: legato (it gl
 /* a key down on the Lead (id: the key, a white key's step or a MIDI note; d: its scale degree) and let go: the Lead's own
  * phrase let go, the key's note played (legato over one held), written on the figure; the key let go, its quiet's two
  * bars before its own phrases are back */
-static void lead_press(int id, int d)
+/* a key's own note, as a keyboard's: the first key an F, each next a semitone up */
+static int ld_key_note(int key) { return 53 + 12 * par[P_LOCT] + key; }
+static void lead_press(int id, int d, int raw)   /* raw: the note itself (-1: degree d's) */
 {
+    const int want = raw >= 0 ? raw : ld_deg_note(d);
     const int held = ld_key >= 0;
     ld_n = 0;                                    /* (its own phrase let go, its pair too; the keys' answer too) */
     ld_due = 0;
     ld_cap &= (uint8_t)~(CP_ANS | CP_NEXT);
-    ld_key = (int8_t)id;
-    if (ld_chord) {
+    ld_key = (int16_t)id;
+    if (ld_chord && !(id >= EN_KEY_RAW && raw >= 0 && d < 0)) {
         int v[4], k;
         ld_prog_notes(ld_chord - 1, d, v);
         lead_note(v[0]);
@@ -3379,12 +3387,12 @@ static void lead_press(int id, int d)
         if (k == HK_N)
             k = HK_N - 1;                        /* (a seventh: in the last one's place) */
         hk_id[k] = (uint8_t)id;
-        hk_note[k] = (uint8_t)ld_deg_note(d);
+        hk_note[k] = (uint8_t)want;
         if (k == hk_n)
             hk_n++;
         hk_voice(1);
     } else {
-        lead_note(ld_deg_note(d));
+        lead_note(want);
         if (lead.on) {
             hk_id[0] = (uint8_t)id;
             hk_note[0] = lead.note;
@@ -3402,12 +3410,12 @@ static void lead_release(int id)
     if (i < hk_n && hk_n > 1) {                  /* (others still held: they sound on) */
         for (hk_n--; i < hk_n; i++)
             hk_id[i] = hk_id[i + 1], hk_note[i] = hk_note[i + 1];
-        ld_key = (int8_t)hk_id[hk_n - 1];
+        ld_key = hk_id[hk_n - 1];
         hk_voice(0);
         return;
     }
     if (hk_n)
-        ld_key = (int8_t)(i < hk_n ? id : ld_key);
+        ld_key = (int16_t)(i < hk_n ? id : ld_key);
     if (id == ld_key) {
         ld_key = -1;
         lead_off();
@@ -3418,7 +3426,15 @@ static void lead_release(int id)
 static void lead_tick(void)                      /* a sixteenth: the phrase goes on, or the breath */
 {
     int planned = 0;
-    const int off = par[P_LDIN] >= EN_LDIN_OFF;  /* (Lead in Off: no phrase of its own begins, no answer, no theme
+    const int off = par[P_LDIN] >= EN_LDIN_OFF;
+    if (!en_auto) {                              /* (generation off: the Lead sounds only as played) */
+        if (ld_key < 0 && lead.on)
+            lead_off();
+        ar_cue = 0;
+        ld_n = ld_due = 0;
+        cp_n = cp_q = ld_cap = 0;
+        return;
+    }  /* (Lead in Off: no phrase of its own begins, no answer, no theme
                                                   * taken from the keys; a phrase already playing ends as it would) */
     if (ar_cue) {                                /* the arc's moment for the theme (dropped, not kept, before Lead in; under
                                                   * Memory 20, the wandering end: a fresh motif every pair, but for a
@@ -4505,9 +4521,13 @@ static void drain(void)
         case C_PANIC: quiet(); break;
         case C_LCHORD: ld_chord = (unsigned)a <= EN_NLCHORDS ? a : 0; break;
         case C_LKEY:                             /* (the white keys: the Lead, in the scale) */
-            if (b)
-                lead_press(a, a);
-            else
+            if (b) {
+                static const uint8_t WK[16] = {0, 2, 4, 6, 7, 9, 11, 12, 14, 16, 18, 19, 21, 23, 24, 26};
+                if (a >= EN_KEY_RAW)
+                    lead_press(a, -1, ld_key_note(a - EN_KEY_RAW));
+                else
+                    lead_press(a, a, ld_key_note(WK[a & 15]));
+            } else
                 lead_release(a);
             break;
         case C_LMIDI:                            /* (MIDI in: the Lead, in the scale: a note on any channel to the nearest
@@ -4525,7 +4545,7 @@ static void drain(void)
                         if (dist < bd || (dist == bd && t < bt))
                             bd = dist, bt = t, bk = k, bs = s;
                     }
-                lead_press(a, (oc + bs) * ns + bk);
+                lead_press(a, (oc + bs) * ns + bk, -1);
             } else
                 lead_release(a);
             break;

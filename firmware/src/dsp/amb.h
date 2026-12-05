@@ -398,7 +398,10 @@ void en_piece(int i, int16_t *par, uint16_t *pool);
 const char *en_lead_chord_name(int i);
 extern volatile uint8_t en_lead_notes[6], en_lead_nn;   /* the notes the keys sound together */
 const char *en_prog_text(int p, char *buf);
-void en_lead_chord(int i);               /* the white keys play chord i; -1: single notes */
+void en_lead_chord(int i);
+#define EN_KEY_RAW 100                   /* en_lead_key(EN_KEY_RAW + k): key k itself, chromatic (the black keys) */
+extern volatile uint8_t en_auto;         /* the Lead's own phrases and answers (off at power on) */
+extern volatile int8_t en_openclose;     /* PERFORM's Close knob: -50 shut .. 0 .. 50 open */               /* the white keys play chord i; -1: single notes */
 #define EN_NLPAR 10                      /* what each sets */
 const char *en_lead_name(int i);
 int en_lead_par(int k);

@@ -80,7 +80,7 @@ enum { K_LEDS = 200, K_CPU, K_NONE, K_SLOT, K_CQ, K_CX,    /* (the Chords page: 
        K_FILTER, K_DUB, K_ENERGY, K_SPACE,                   /* the master actions (EN_MAC_*), in that order */
        K_MODE,                                               /* (the Key page: the mode, as ALGORITHM sets it) */
        K_PLAY,                                               /* (the Chords page: Endless or Loop, P_PMODE's bit 2) */
-       K_SAVE };                                             /* (Setup: a turn saves; it shows whether it's saved) */
+       K_SAVE, K_CLOSE };                                             /* (Setup: a turn saves; it shows whether it's saved) */
 static const char *const LANE_NAME[EN_NDRUM] = {"Steps", "Steps 2", "Octaves", "Octaves 2", "Skips"};   /* (BERLIN:
                                                   * the Sequence's and Sequence 2's) */
 static int lane_seq(int d) { return d == 1 || d == 3; }   /* (a lane's sequence: its accents, its chance) */
@@ -103,7 +103,7 @@ static const uint16_t VIEW_KNOB[NVIEWS][4] = {
     {P_MW2, P_MT2, P_MR2, P_MI2},                /* the Lead's Move (LFO, a third time) */
     {K_SLOT, K_CQ, K_CX, K_PLAY},
     {K_LANE, P_SACCENT, K_LCH, P_SMODE},
-    {K_FILTER, K_DUB, K_NONE, P_SWEEP},         /* (Wet, Energy: offsets for playing; Sweep the piece's own) */
+    {K_FILTER, K_DUB, K_CLOSE, P_SWEEP},         /* (Wet, Energy: offsets for playing; Sweep the piece's own) */
     {P_TEMPO, P_ROOT, K_MODE, P_TRANS},
     {P_NGRAIN, P_NWIDTH, P_NDRIFT, P_NROOM},       /* the Atmosphere */
     {P_EBLUR, P_ETONE, P_EWIDTH, P_SIZE},
@@ -132,7 +132,7 @@ static const char *const KNOB_LABEL[NVIEWS][4] = {
     {"Width", "Time", "Rate", "Intro"},
     {"Slot", "Chord", "Type", "Play"},
     {"Lane", "Accent", "Chance", "Play"},
-    {"Filter", "Wet", "", "Sweep"},
+    {"Filter", "Wet", "Close", "Sweep"},
     {"Tempo", "Root", "Mode", "Transpose"},
     {"Density", "Width", "Drift", "Air"},
     {"Blur", "Tone", "Width", "Size"},
@@ -163,7 +163,7 @@ static const char *const KNOB_HELP[NVIEWS][4] = {   /* (BERLIN's, a row a view, 
     {"How far its tone wanders: gently", "How long one move takes", "How often a new move starts", "Bars its tone takes to open"},
     {"The slot you're writing", "Its kind (Empty: a gap)", "Triad, 6, 7, Maj7, 9, 11, Add9", "Endless, or the slots in a loop"},
     {"The lane you're writing", "How much quieter off the root", "How likely the lane's steps play", "Auto patterns, or your own"},
-    {"Down shuts, up opens; Off mid", "The whole music dry, or drowned", "Sparser, or busier", "How far the filter wanders"},
+    {"Down shuts, up opens; Off mid", "The whole music dry, or drowned", "Left shuts, right opens", "How far the filter wanders"},
     {"Beats a minute", "The key's root note", "The scale: Minor, Major, ...", "How the steps follow the chord"},
     {"How busy it is", "Mono, to wide", "How quickly it changes", "The air under it"},
     {"Clean repeats, to a dissolving wash", "The repeats darker, or brighter", "The echo mono, to wide", "How long the plate rings"},
@@ -388,6 +388,8 @@ static void slot_write(int i)                    /* a walk slot about to be edit
 static int s2_shift(void) { return ui.s2_hand ? 0 : en_s2oct_shift; }   /* (Motion's move of Sequence 2's octave) */
 static int knob_get(int k)
 {
+    if (k == K_CLOSE)
+        return en_openclose;
     if (k < P_NPARAMS)                           /* (Sequence 2's Octave: its home and Motion's shift, as it plays;
                                                   * the project keeps home) */
         return proj.par[k] + (k == P_SEQ2OCT ? s2_shift() : 0);
@@ -421,7 +423,10 @@ static int knob_get(int k)
 }
 static void knob_range(int k, int *lo, int *hi)
 {
-    if (k < P_NPARAMS) {
+    if (k == K_CLOSE) {
+        *lo = -50;
+        *hi = 50;
+    } else if (k < P_NPARAMS) {
         *lo = en_param_info(k)->lo;
         *hi = en_param_info(k)->hi;
     } else if (k >= K_FILTER && k <= K_SPACE) {
@@ -444,7 +449,15 @@ static const char *knob_name(int k)
 static void knob_text(int k, char *b)
 {
     int v = knob_get(k);
-    if (k < P_NPARAMS) {
+    if (k == K_CLOSE) {
+        if (!v) {
+            b[0] = 'O', b[1] = 'f', b[2] = 'f', b[3] = 0;
+        } else if (v < 0) {
+            b[0] = '-';
+            itoa_u((uint32_t)-v, b + 1);
+        } else
+            itoa_u((uint32_t)v, b);
+    } else if (k < P_NPARAMS) {
         en_param_text(k, v, b);
     } else if (k == K_LEDS) {                    /* On: the keys, and the unlit buttons glow; Keys: no glow */
         const char *n = v == 2 ? "Keys" : v ? "On" : "Off";
@@ -522,6 +535,10 @@ static void knob_set(int k, int v)
     if (v == knob_get(k) && !(k == P_SEQ2OCT && s2_shift()))   /* (Sequence 2's Octave, shifted: the hand makes what
                                                                * it shows home, even unchanged) */
         return;
+    if (k == K_CLOSE) {
+        en_openclose = (int8_t)v;
+        return;
+    }
     if (k < P_NPARAMS) {
         int was = proj.par[k];
         if (k == P_SEQ2OCT && en_s2oct_shift)
@@ -972,30 +989,6 @@ static void edit_released(uint32_t held)
 static const uint8_t STEP_KEY[16] = {0, 2, 4, 6, 7, 9, 11, 12, 14, 16, 18, 19, 21, 23, 24, 26};   /* the white keys */
 /* (BERLIN, spec 13) the black keys in normal playing: an effect each while held, eight of the grid's and three moves
  * (EN_MV_*, coded 100 + the move) */
-#define NBLACK 11
-static const uint8_t BLACK_KEY[NBLACK] = {1, 3, 5, 8, 10, 13, 15, 17, 20, 22, 25};
-static const uint8_t BLACK_DO[NBLACK] = {EN_FX_TAKEOFF, EN_FX_SUPERNOVA, EN_FX_TWITTER, EN_FX_REPEAT, EN_FX_SHIMMER,
-                                         EN_FX_FREEZE, EN_FX_OCTAVE, EN_FX_RETURN, 100 + EN_MV_RISE, 100 + EN_MV_CLOSE,
-                                         100 + EN_MV_TRANSPOSE};
-static const char *const BLACK_NAME[NBLACK] = {"Take-off", "Supernova", "Twitter", "Repeat", "Shimmer", "Freeze",
-                                               "Octave", "Return", "Rise", "Close", "Transpose"};
-static int black_of(uint32_t key)                /* the black key's index (0..10), or -1 */
-{
-    int b;
-    for (b = 0; b < NBLACK && BLACK_KEY[b] != key; b++)
-        ;
-    return b < NBLACK ? b : -1;
-}
-static void black_set(int b, int on)             /* a black key's effect on or off, to the engine */
-{
-    const int d = BLACK_DO[b];
-    if (d >= 100)
-        ui.mv = (uint8_t)(on ? ui.mv | (d - 100) : ui.mv & ~(d - 100));
-    else
-        ui.bfx = on ? ui.bfx | 1u << d : ui.bfx & ~(1u << d);
-    en_fx(ui.fx | ui.bfx);
-    en_move(ui.mv);
-}
 static uint32_t lane_steps(int d) { return proj.par[P_SMODE] ? (uint32_t)(uint16_t)proj.par[P_SGATE0 + d] : en_seq_lane[d]; }
 static void pattern_key(uint32_t key, uint32_t keys)
 {
@@ -1468,6 +1461,9 @@ static void input(void)
                 card_show("SAVED", "all eight pieces", K_ACC, 0);
         } else if (i == B_SEL && !(ui.btn_used & m) && plat_ms() - ui.down_t[B_SEL] >= NUDGE_HOLD) {
             lock_toggle();                       /* (SEL held: Lock; a tap, PERFORM) */
+        } else if (i == B_HOME && !(ui.btn_used & m) && plat_ms() - ui.down_t[B_HOME] >= NUDGE_HOLD) {
+            en_auto = !en_auto;                  /* (HOME held: the Lead's generation) */
+            say("AUTO", en_auto ? "ON" : "OFF");
         } else if (!(ui.btn_used & m) && i != B_PLAY) {
             button((int)i);
         }
@@ -1520,8 +1516,6 @@ static void input(void)
     for (i = 0; i < NKEYS; i++)
         if (ch >> i & 1u) {
             int down = (int)(keys >> i & 1u);
-            if (!down && black_of(i) >= 0)       /* (BERLIN) a black key let go: its effect ends, whatever took it */
-                black_set(black_of(i), 0);
             if (!down) {                         /* (BERLIN) a white key let go: the Lead let go of it first, whatever
                                                   * takes the key now (REC, an effect, PERFORM, a page); the engine
                                                   * ignores a release that isn't its key */
@@ -1530,6 +1524,8 @@ static void input(void)
                     ;
                 if (st < 16)
                     en_lead_key(st, 0);
+                else
+                    en_lead_key(EN_KEY_RAW + (int)i, 0);
             }
             if (((btn >> B_REC & 1u) && down) || (!down && ui.fx))
                 if (fx_key(i, down))
@@ -1548,18 +1544,12 @@ static void input(void)
             }
             if (ui.perf)
                 perf_key(i, (int)(keys >> i & 1u));
-            else {                               /* (BERLIN) the white keys: the Lead, in the scale; the black: nothing */
+            else {                               /* the keys: the Lead, the black ones their own notes */
                 int st;
                 for (st = 0; st < 16 && STEP_KEY[st] != i; st++)
                     ;
-                if (st < 16 && down)
-                    en_lead_key(st, 1);          /* (its release sent above) */
-                else if (down && (black_of(i) == 0 || black_of(i) == 1)) {
-                    /* (the first two black keys: free; the progressions are ALGORITHM's, on HOME) */
-                } else if (down && black_of(i) >= 0) {   /* the black keys: their effects (spec 13) */
-                    black_set(black_of(i), 1);
-                    say(BLACK_NAME[black_of(i)], 0);
-                }
+                if (down)                        /* (its release sent above) */
+                    en_lead_key(st < 16 ? st : EN_KEY_RAW + (int)i, 1);
             }
         }
     if (btn || keys || ch)
@@ -3161,13 +3151,8 @@ static void leds(void)
     } else if (proj.leds) {                      /* (BERLIN) the white key of the note the Lead sounds */
         const int d = en_lead_deg;
         (void)ap;
-        int bk;
         if (d >= 0 && d < 16)
             k |= 1u << STEP_KEY[d];
-        for (bk = 0; bk < NBLACK; bk++)          /* (the user: the black keys lit, the effects apart from the Lead's
-                                                  * white keys; one dark while its effect is held, as PERFORM's moves) */
-            if (!(BLACK_DO[bk] >= 100 ? ui.mv & (BLACK_DO[bk] - 100) : ui.bfx >> BLACK_DO[bk] & 1u))
-                k |= 1u << BLACK_KEY[bk];
     }
     {   /* (the user, 2026-10-28) a layer's page: OCT+ lit while its octave is above its home (oct_home), OCT- below */
         const int l = oct_layer(ui.view);

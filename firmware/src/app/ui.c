@@ -1549,12 +1549,12 @@ static void input(void)
                     ;
                 if (st < 16 && down)
                     en_lead_key(st, 1);          /* (its release sent above) */
-                else if (down && (black_of(i) == 0 || black_of(i) == 1)) {   /* Take-off and Supernova: the keys'
-                                                        * chord, back and on, round through single notes; it stays */
+                else if (down && (black_of(i) == 0 || black_of(i) == 1)) {   /* the first two black keys: the
+                                                        * keys' progression, back and on, round through single notes; it stays */
                     static int ch_i;                   /* (0: single notes; else the chord + 1) */
                     ch_i = (ch_i + (black_of(i) ? 1 : EN_NLCHORDS)) % (EN_NLCHORDS + 1);
                     en_lead_chord(ch_i - 1);
-                    say("CHORD", ch_i ? en_lead_chord_name(ch_i - 1) : "single");
+                    say("PROG", ch_i ? en_lead_chord_name(ch_i - 1) : "single");
                 } else if (down && black_of(i) >= 0) {   /* the black keys: their effects (spec 13) */
                     black_set(black_of(i), 1);
                     say(BLACK_NAME[black_of(i)], 0);

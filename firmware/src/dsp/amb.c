@@ -2154,20 +2154,49 @@ int en_lead_idea(int8_t *off, uint8_t *dur)
 
 static int ld_audible(void) { return lead_vol > 0.0f && !(mutes & EN_M_BASS); }
 
-/* the keys' chords (Take-off and Supernova choose): each its name and the semitones above the root (0: none; the ninths without the
- * fifth: four notes at most) */
+/* the keys' progressions (the first two black keys choose): four chords each, as degrees of the key's own seven-note
+ * scale (so they sit with the piece), each with its colour: a 7th, a 9th (add9) or a suspended 4th and 9th */
+enum { PC_7, PC_9, PC_SUS };
 static const struct {
     const char *name;
-    int8_t o[3];
-} LCH[EN_NLCHORDS] = {
-    {"maj", {4, 7}},       {"min", {3, 7}},       {"5", {7, 12}},        {"sus2", {2, 7}},      {"sus4", {5, 7}},
-    {"dim", {3, 6}},       {"aug", {4, 8}},       {"6", {4, 7, 9}},      {"min6", {3, 7, 9}},   {"7", {4, 7, 10}},
-    {"maj7", {4, 7, 11}},  {"min7", {3, 7, 10}},  {"m7b5", {3, 6, 10}},  {"dim7", {3, 6, 9}},   {"7sus4", {5, 7, 10}},
-    {"add9", {4, 7, 14}},  {"madd9", {3, 7, 14}}, {"9", {4, 10, 14}},    {"maj9", {4, 11, 14}}, {"min9", {3, 10, 14}},
+    uint8_t d[4], c[4];
+} PROG[EN_NLCHORDS] = {
+    {"Notte",     {0, 5, 2, 6}, {PC_9, PC_7, PC_9, PC_SUS}},
+    {"Strada",    {0, 6, 5, 6}, {PC_9, PC_9, PC_7, PC_SUS}},
+    {"Luce",      {0, 3, 5, 4}, {PC_9, PC_9, PC_7, PC_SUS}},
+    {"Orizzonte", {5, 6, 0, 2}, {PC_7, PC_9, PC_9, PC_7}},
+    {"Giro",      {0, 3, 6, 2}, {PC_7, PC_7, PC_9, PC_7}},
+    {"Nebulosa",  {0, 2, 3, 5}, {PC_9, PC_7, PC_SUS, PC_7}},
+    {"Marea",     {0, 1, 0, 6}, {PC_SUS, PC_7, PC_9, PC_9}},
+    {"Discesa",   {0, 6, 5, 4}, {PC_7, PC_9, PC_7, PC_SUS}},
 };
-static int ld_chord;                             /* the keys' chord + 1 (0: single notes) */
-const char *en_lead_chord_name(int i) { return LCH[(unsigned)i < EN_NLCHORDS ? i : 0].name; }
+static int ld_chord;                             /* the keys' progression + 1 (0: single notes) */
+const char *en_lead_chord_name(int i) { return PROG[(unsigned)i < EN_NLCHORDS ? i : 0].name; }
 void en_lead_chord(int i) { post(C_LCHORD, i + 1, 0); }
+
+/* key d in progression p: keys 0..3 its four chords, each next four the same ones voiced higher; the notes, ascending,
+ * packed within an octave over a floor, so the chords move little from one to the next */
+static void ld_prog_notes(int p, int d, int *v)
+{
+    static const uint8_t MAJ[7] = {0, 2, 4, 5, 7, 9, 11}, MIN[7] = {0, 2, 3, 5, 7, 8, 10};
+    static const uint8_t OFF[3][4] = {{0, 2, 4, 6}, {0, 2, 4, 8}, {0, 3, 4, 8}};
+    const int k = (d % 4 + 4) % 4, g = d < 0 ? 0 : d > 15 ? 3 : d / 4, root = par[P_ROOT] % 12;
+    const int lo = 55 + root + 12 * par[P_LOCT] + 4 * g, deg = PROG[p].d[k];
+    int sc[7], i, j;
+    for (i = 0; i < 7; i++)                      /* (a shorter scale: its parent major or minor) */
+        sc[i] = nsteps == 7 ? steps[i] : (pool >> 3 & 1u) ? MIN[i] : MAJ[i];
+    for (i = 0; i < 4; i++) {
+        int pc = sc[(deg + OFF[PROG[p].c[k]][i]) % 7];
+        if (i == 3 && (pc - sc[deg] + 12) % 12 == 1)
+            pc = sc[(deg + 6) % 7];              /* (no flat ninth: the 7th) */
+        v[i] = lo + (root + pc - lo % 12 + 24) % 12;
+        for (j = i; j > 0 && v[j] < v[j - 1]; j--) {
+            const int x = v[j];
+            v[j] = v[j - 1];
+            v[j - 1] = x;
+        }
+    }
+}
 
 static void lead_off(void)                       /* the note let go */
 {
@@ -3268,13 +3297,17 @@ static void lead_press(int id, int d)
     ld_due = 0;
     ld_cap &= (uint8_t)~(CP_ANS | CP_NEXT);
     ld_key = (int8_t)id;
-    lead_note(ld_deg_note(d));
-    if (ld_chord && lead.on) {
-        int k;
-        for (k = 0; k < 3 && LCH[ld_chord - 1].o[k]; k++)
-            lead.xo[k] = LCH[ld_chord - 1].o[k];
-        lead.nx = (uint8_t)k;
-    }
+    if (ld_chord) {
+        int v[4], k;
+        ld_prog_notes(ld_chord - 1, d, v);
+        lead_note(v[0]);
+        if (lead.on) {
+            for (k = 0; k < 3; k++)
+                lead.xo[k] = (int8_t)(v[k + 1] - v[0]);
+            lead.nx = 3;
+        }
+    } else
+        lead_note(ld_deg_note(d));
     en_lead_deg = lead.on && d >= 0 && d < 16 ? (int8_t)d : -1;   /* (the key's light: the white keys' steps) */
     cp_key(d, held);                             /* (written down once it sounds: the keys play as they did) */
 }

@@ -394,7 +394,7 @@ const char *en_chord_label(int root, int kind, int type, char *buf);   /* "Fm7",
 const char *en_piece_name(int i);
 void en_piece(int i, int16_t *par, uint16_t *pool);
 #define EN_NLEADS 12                     /* the Lead presets (SELECT on HOME) */
-#define EN_NLCHORDS 20                   /* the keys' chords (Take-off, Supernova) */
+#define EN_NLCHORDS 8                    /* the keys' chord progressions (the first two black keys) */
 const char *en_lead_chord_name(int i);
 void en_lead_chord(int i);               /* the white keys play chord i; -1: single notes */
 #define EN_NLPAR 10                      /* what each sets */

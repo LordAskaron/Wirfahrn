@@ -315,16 +315,16 @@ static const struct {
     int16_t v[10];
 } LEADS[EN_NLEADS] = {
     {"Nebbia",    {60, 4, 35, 70, 30,  0,  90,  90,  10, 50}},
-    {"Rosso",     {45, 3, 30, 55, 50,  0,  90,  90,  10, 50}},
-    {"Sosta",     {75, 2, 40, 25, 30,  0,  90,  90,  10, 50}},
-    {"Alba",      {95, 2, 30, 50, 30,  0,  90,  90,  10, 50}},
-    {"Terminal",  {45, 2, 20, 25, 40,  0,  90,  90,  10, 50}},
-    {"Colori",    {55, 2, 50, 25, 45,  0,  90,  90,  10, 50}},
-    {"Arancia",   {60, 8, 55, 25, 35, -1,  90,  90,  10, 50}},
-    {"Rabarbaro", {50, 2, 15, 25, 40, -1,  90,  90,  10, 50}},
-    {"Scheinen",  {30, 5, 20, 25, 40,  0,  90,  90,  10, 50}},
+    {"Rosso", {58, 3, 30, 55, 50, 0, 90, 90, 10, 50}},
+    {"Ausfahrt", {75, 2, 40, 25, 30, 0, 90, 90, 10, 50}},
+    {"Einfahrt", {90, 10, 30, 0, 10, 0, 80, 55, 0, 36}},
+    {"Benzin", {68, 11, 20, 20, 15, 0, 100, 75, 75, 46}},
+    {"Farbe", {60, 12, 50, 8, 15, 0, 55, 55, 0, 64}},
+    {"Die Sonne", {60, 8, 55, 25, 35, -1, 90, 90, 10, 50}},
+    {"Rabarbaro", {88, 13, 15, 25, 20, 0, 95, 85, 55, 55}},
+    {"Wagen", {85, 14, 20, 30, 20, 0, 100, 70, 62, 60}},
     {"Vangelis",  {65, 7, 30, 50, 45,  0, 100,  70,  65, 48}},
-    {"Crockett",  {60, 5, 30, 35, 30,  0,  90, 100,  35, 40}},
+    {"Crockett", {66, 4, 25, 45, 35, -1, 100, 100, 70, 36}},
     {"Jungle",    {70, 8, 15, 60, 20,  0, 100,  80, 100, 38}},
 };
 /* each piece's Lead (the pieces without their own: picked at random, for now) */
@@ -353,7 +353,8 @@ const char *const EN_CV_NAME[EN_NCV] = {"Organ", "Strings", "Horn", "Saws", "Gla
                                                  * the voices batch: Horn was Choir, its place kept; the formant Choir
                                                  * appended: pieces and saves sound the same) */
 const char *const EN_BV_NAME[EN_NBV] = {"Odyssey", "Mini", "Flute", "Theremin", "Synthi", "FM Lead", "FM Reed",
-                                        "FM Brass", "Choir", "Piano"};   /* (BERLIN: the Lead's) */
+                                        "FM Brass", "Choir", "Piano",
+                                        "Soft Keys", "Jungle Pad", "Poly", "Oxygene", "Glow"};   /* (BERLIN: the Lead's) */
 const char *const EN_CQ_NAME[EN_NCQ] = {"Empty", "Major", "Minor", "Sus2", "Sus4", "Dim", "Aug"};
 const char *const EN_CX_NAME[EN_NCX] = {"Triad", "6", "7", "Maj7", "9", "11", "Add9"};
 static const char *const ETIME_NAME[6] = {"1/8", "1/8.", "1/4", "1/4.", "1/2", "1 bar"};
@@ -1982,6 +1983,12 @@ static struct {
 #define BV_FM0 EN_BV_FM
 #define BV_CHOIR 8                               /* (the voice after the three FM voices: the Drone's Choir, a Lead's) */
 #define BV_PIANO 9                               /* (and the Piano after it: a Lead's own, pn_note) */
+#define BV_KEYS 10                               /* (the Lead presets' own voices, after the Piano: pad_osc) */
+#define BV_JUNGLE 11
+#define BV_POLY 12
+#define BV_OXY 13
+#define BV_GLOW 14
+static float ld_dec, ld_mod;                     /* (a struck note's decay; a slow sweep, 0..1 round) */
 static void pn_note(int note, float vel);
 static void pn_reset(void);
 static const uint8_t BV_FM_REC[BV_CHOIR - BV_FM0] = {FM_SOFT_LEAD, FM_WOOD_REED, FM_SOFT_BRASS};
@@ -3283,6 +3290,7 @@ static void lead_note(int n)                     /* the next note: legato (it gl
     lead.on = 1;
     lead.vt = 0.0f;
     lead.fenv = 1.0f;
+    ld_dec = 1.0f;
     hit(2, 0.8f);
     midi(0x92, (uint32_t)n, 90);
 }
@@ -6219,10 +6227,31 @@ static inline float lc_tick(float x)
     lc_s[6] = lc_s[5], lc_s[5] = y;
     return y;
 }
+/* one note of those voices: phases p and q (q a hair sharp), d the step */
+static inline float pad_osc(int v, float p, float q, float d)
+{
+    const float lfo = sine(ld_mod);
+    switch (v) {
+    case BV_KEYS:                                /* a muffled piano: soft partials, dying while held */
+        return (sine(p) + 0.35f * sine(frac1(2.0f * p)) * ld_dec + 0.12f * sine(frac1(3.0f * p)) * ld_dec) *
+               (0.12f + 1.5f * ld_dec);
+    case BV_JUNGLE:                              /* a 90s sampler pad: wide detuned saws over a sine, breathing */
+        return 0.42f * (blep_saw(p, d) + blep_saw(q, d * 1.005f)) * (0.85f + 0.15f * lfo) + 0.7f * sine(q);
+    case BV_POLY:                                /* a punchy 80s synth: a narrow pulse and a saw */
+        return (0.75f * (blep_saw(p, d) - blep_saw(frac1(p + 0.22f), d)) + 0.35f * blep_saw(q, d * 1.005f)) *
+               (0.7f + 0.6f * ld_dec);
+    case BV_OXY:                                 /* a string machine, its pulse widths sweeping */
+        return 0.5f * (blep_saw(p, d) - blep_saw(frac1(p + 0.5f + 0.38f * lfo), d) +
+                       blep_saw(q, d * 1.005f) - blep_saw(frac1(q + 0.5f - 0.38f * lfo), d));
+    default:                                     /* Glow: sines, the octave and the twelfth swelling in turn */
+        return 0.9f * sine(p) + 0.5f * sine(frac1(2.0f * q)) * (0.6f + 0.4f * lfo) +
+               0.3f * sine(frac1(3.0f * p)) * (0.6f - 0.4f * lfo);
+    }
+}
 static void render_lead(uint32_t n)
 {
     const int pv = (unsigned)par[P_LVOICE] < EN_NBV ? par[P_LVOICE] : 0;
-    const int lv = lead.nx && pv >= BV_FM0 ? 1 : pv;      /* (a chord on an FM voice, Choir or Piano: the saws) */
+    const int lv = lead.nx && pv >= BV_FM0 && pv < BV_KEYS ? 1 : pv;      /* (a chord on an FM voice, Choir or Piano: the saws) */
     float xdt[3] = {0.0f, 0.0f, 0.0f};
     const float g = lead_vol * (lead.nx ? 0.27f : 0.45f), vib = (float)par[P_VIB] * 0.004f + (lv == 3 ? 0.25f : 0.0f), gl = 0.84f, gr = 1.08f,
                 tone = ld_tone * fo_mul(FO_LEAD);   /* (Tone, moved by the filter motion) */
@@ -6284,6 +6313,8 @@ static void render_lead(uint32_t n)
                 fm_ctrl(&lead.fm, lead.on, 16);
         }
         lead.cur += ((float)lead.note - lead.cur) * ld_gk;
+        ld_dec *= 0.99996f;                      /* (~0.6 s) */
+        ld_mod = frac1(ld_mod + 0.23f / EN_SR);
         switch (lv) {
         case 0: x = 0.6f * blep_saw(lead.ph, dt) + 0.4f * (blep_saw(lead.ph, dt) - blep_saw(frac1(lead.ph + 0.35f), dt)); break;
         case 1: x = 0.45f * (blep_saw(lead.ph, dt) + blep_saw(lead.ph2, dt * 1.004f) + blep_saw(lead.ph3, dt * 0.996f)); break;
@@ -6291,13 +6322,16 @@ static void render_lead(uint32_t n)
         case 3: x = sine(lead.ph); break;
         case 4: x = blep_saw(lead.ph, dt) - blep_saw(frac1(lead.ph + 0.5f), dt); break;
         case BV_CHOIR: x = LC_G * lc_g * lc_tick(0.5f * (blep_saw(lead.ph, dt) + blep_saw(lead.ph2, dt * 1.004f))); break;
+        case BV_KEYS: case BV_JUNGLE: case BV_POLY: case BV_OXY: case BV_GLOW: x = pad_osc(lv, lead.ph, lead.ph2, dt); break;
         default: x = BV_FM_G[lv - BV_FM0] * fm_tick(&lead.fm, dt); break;   /* (the FM voices) */
         }
         {
             int k;
             for (k = 0; k < lead.nx; k++) {      /* (the chord's other notes: into the same filter and envelope) */
                 const float p = lead.xph[k], q = lead.xph2[k], d = xdt[k];
-                if (lv == 2 || lv == 3)
+                if (lv >= BV_KEYS)
+                    x += pad_osc(lv, p, q, d);
+                else if (lv == 2 || lv == 3)
                     x += sine(p);
                 else if (lv == 4)
                     x += blep_saw(p, d) - blep_saw(frac1(p + 0.5f), d);

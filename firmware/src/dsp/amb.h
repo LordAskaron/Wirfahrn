@@ -180,7 +180,7 @@ void en_midi_out(uint32_t st, uint32_t d1, uint32_t d2);
 /* the voices: each layer's sounds (ALGORITHM on the layer's page) */
 #define EN_NCV 6                         /* (BERLIN) the Drone's voices: Organ, Strings, Horn, Saws, Glass, Choir (no FM
                                           * voices: the user's ear, 2026-10-30) */
-#define EN_NBV 10                        /* (BERLIN) the Lead's voices: Odyssey, Mini, Flute, Theremin, Synthi, then the
+#define EN_NBV 15                        /* (BERLIN) the Lead's voices: Odyssey, Mini, Flute, Theremin, Synthi, then the
                                           * three FM voices (the voices batch, item 5): FM Lead, FM Reed, FM Brass, then Choir
                                           * (2026-10-31: the Drone's formant choir as a voice: Tone is its vowel), then
                                           * Piano (sampled: Umeda's) */

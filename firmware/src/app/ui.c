@@ -1307,7 +1307,7 @@ static const uint8_t NUDGE_PAR[NNUDGE][6] = {   /* (BERLIN) each layer its own s
     {P_CUTOFF, P_DECAY, P_SACCENT, P_CUTOFF, P_DECAY, P_SACCENT},   /* the Sequence */
     {P_LTONE, P_LATT, P_VIB, P_GLIDE, P_LTONE, P_VIB},   /* the Lead */
     {P_S2CUT, P_S2DEC, P_S2CUT, P_S2DEC, P_S2CUT, P_S2DEC},   /* Sequence 2 */
-    {P_ECHO, P_FEEDBACK, P_REVERB, P_SIZE, P_CLOUD, P_ECHO},   /* (the space: FX; its shake, a new echo time) */
+    {P_ECHO, P_FEEDBACK, P_REVERB, P_SIZE, P_SIZE, P_ECHO},   /* (the space: FX; its shake, a new echo time) */
     {P_NCOL, P_NGRAIN, P_NTUNE, P_NROOM, P_NCOL, P_NGRAIN},   /* (the noise: SAVE; its shake, a new character) */
 };
 static uint32_t nudge_seed = 0x9E3779B9u;
@@ -2499,7 +2499,7 @@ static void draw_lanes(uint16_t sky, int bright)
 
 /* the grid's cells, in its order (the host's gridfit checks each fits its 55 px) */
 static const char *const GRID_CELL[EN_NFX] = {"Repeat", "Time", "Stop", "Shimmer", "Low", "High", "Sweep", "Phaser",
-                                              "Reverb", "Takeoff", "Freeze", "Wash", "Octave", "Return", "Twitter",
+                                              "Reverb", "Takeoff", "-", "Wash", "Octave", "Return", "-",
                                               "Nova"};
 static void grid_band(int32_t oy)                 /* the whole screen, in two bands of 240 x 120 */
 {

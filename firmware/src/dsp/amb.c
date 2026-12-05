@@ -650,7 +650,7 @@ void en_lock(int on) { post(C_LOCK, on != 0, 0); }
 void en_prog_rotate(void) { post(C_PROT, 0, 0); }
 void en_prog_rewalk(void) { post(C_REWALK, 0, 0); }
 const char *const EN_FX_NAME[EN_NFX] = {"Repeat", "Time", "Tape stop", "Shimmer", "Low-pass", "High-pass", "Sweep",
-                                        "Phaser", "Reverb", "Take-off", "Freeze", "Wash", "Octave", "Return", "Twitter",
+                                        "Phaser", "Reverb", "Take-off", "-", "Wash", "Octave", "Return", "-",
                                         "Supernova"};
 
 /* -------------------------------------------------------------- state --- */
@@ -777,7 +777,9 @@ static inline float sat(float x)
 
 /* a sine table: 1024 points a turn, plus one */
 #define SN 1024
-static float sint[SN + 1];
+#define LDL_N 8192u
+static int16_t ldl_line[LDL_N] EN_POOL;          /* (at 1/8000: +-4) */
+static float sint[SN + 1] EN_POOL;
 static inline float sine(float ph)              /* ph in turns, any value >= 0 */
 {
     float x = (ph - (float)(int)ph) * (float)SN;
@@ -785,7 +787,7 @@ static inline float sine(float ph)              /* ph in turns, any value >= 0 *
     float f = x - (float)i;
     return sint[i] + (sint[i + 1] - sint[i]) * f;
 }
-static float orgt[SN + 1];                      /* (BERLIN) the Drone's Organ: four drawbars, 1, 1/2, 1/3, 1/4, in one */
+static float orgt[SN + 1] EN_POOL;                      /* (BERLIN) the Drone's Organ: four drawbars, 1, 1/2, 1/3, 1/4, in one */
 static inline float organ(float ph)
 {
     float x = ph * (float)SN;
@@ -867,7 +869,7 @@ static float fx_em = 1.0f, fx_ek = 0.001f, fx_ts = 1.0f;   /* the grid on the ec
 static float fx_nova;                            /* (BERLIN) the grid's Supernova: the echo's feedback past full, eased */
 static float rev_in_gain = 1.0f;                /* falls to 0 while frozen */
 static float tape_lpc = 0.55f, tape_hpc = 0.08f; /* the echo's feedback band-pass */
-static float crackle_vol, cloud_amt;
+static float crackle_vol;
 
 /* ------------------------------------------------------- the arrangement --- */
 static uint32_t sixteenth, bar, chord_bars;    /* bars since the start, since the chord moved */
@@ -4006,110 +4008,6 @@ static inline void echoes(float in, float *el, float *er)
     }
 }
 
-/* ------------------------------------------------- cloud: a granular reverb --- */
-/* After JIANT's CLOUD (github.com/juanjiant-bit/JIANT, GPL-3.0): what goes to the reverb, written at a
- * quarter rate (11 kHz, 16-bit) into a 0.74 s line, read by up to six grains born at random (denser as Cloud
- * turns up and as the filter opens), each 80..250 ms through a triangle window, from anywhere behind the
- * write, panned at random, a few cents off; now and then an octave down (rarely up). The grains go into the
- * plate, so they bloom into its tail, and a little of them back into the line: the wash builds on itself.
- * Dub hold stops the line too: the grains keep scattering over what it holds. */
-#define CL_LEN 8192
-#define CL_NG 6
-static int16_t cl_buf[CL_LEN];                  /* (RAM, not the pool: the pool is nearly full) */
-static int cl_w, cl_ph, cl_live;
-static int32_t cl_next;
-static float cl_acc, cl_fb, cl_pl, cl_pr, cl_cl, cl_cr, cl_dens, pl_back;
-static struct {
-    float pos, inc, gl, gr;
-    int32_t age, len;
-} cl_g[CL_NG];
-
-static uint32_t cl_rng = 0x2545F491u;          /* its own: the Cloud knob leaves the music's choices be */
-static float cl_frand(void)
-{
-    cl_rng = cl_rng * 1664525u + 1013904223u;
-    return (float)(cl_rng >> 8) * (1.0f / 16777216.0f);
-}
-static int cl_irand(int n) { return (int)(cl_frand() * (float)n); }
-
-static void cloud_birth(void)                   /* a grain, in the first voice free */
-{
-    int k, back;
-    float r = cl_frand(), pk, p;
-    for (k = 0; k < CL_NG && cl_g[k].len; k++)
-        ;
-    if (k >= CL_NG)
-        return;
-    pk = r < 0.2f ? 0.5f : r < 0.24f ? 2.0f : 1.0f;
-    cl_g[k].len = 880 + cl_irand(1900);
-    cl_g[k].inc = pk * (0.997f + 0.006f * cl_frand());
-    back = 300 + (pk > 1.0f ? cl_g[k].len : 0) + cl_irand(CL_LEN - 3200 - (pk > 1.0f ? cl_g[k].len : 0));
-    cl_g[k].pos = (float)((cl_w - back + CL_LEN) % CL_LEN);
-    cl_g[k].age = 0;
-    p = (cl_frand() * 1.6f - 0.8f + 1.0f) * (FM_PI / 4.0f);
-    cl_g[k].gl = fm_cosf(p);
-    cl_g[k].gr = fm_sinf(p);
-    cl_live++;
-}
-
-/* one sample: the input (mono) in, the grains out (l, r) */
-static inline void cloud(float in, float *ol, float *or_)
-{
-    cl_acc += in;
-    if (++cl_ph >= 4) {                         /* the line and the grains, a quarter of the time */
-        float l = 0.0f, r = 0.0f;
-        int k;
-        cl_ph = 0;
-        if (!en_frozen && !(fxm >> EN_FX_FREEZE & 1u)) {   /* (the grid's Freeze: the cloud alone holds) */
-            if (++cl_w >= CL_LEN)
-                cl_w = 0;
-            cl_buf[cl_w] = s16(cl_acc * 0.25f + (0.25f + 0.3f * cloud_amt) * cl_fb);
-        }
-        cl_acc = 0.0f;
-        if (--cl_next <= 0) {
-            int gap = 1500 - (int)(1100.0f * cl_dens);   /* 136 .. 36 ms apart, on average */
-            cl_next = gap / 2 + cl_irand(gap);
-            if (cl_dens > 0.0f && !SHED)
-                cloud_birth();
-        }
-        if (cl_live) {
-            for (k = 0; k < CL_NG; k++) {
-                int32_t a = cl_g[k].age, L = cl_g[k].len;
-                int i0;
-                float f, x, w;
-                if (!L)
-                    continue;
-                i0 = (int)cl_g[k].pos;
-                f = cl_g[k].pos - (float)i0;
-                x = (float)cl_buf[i0] + ((float)cl_buf[i0 + 1 < CL_LEN ? i0 + 1 : 0] - (float)cl_buf[i0]) * f;
-                w = (float)(a < L - a ? a : L - a) * (2.0f / (float)L);
-                x *= w * (1.0f / 12000.0f);
-                l += x * cl_g[k].gl;
-                r += x * cl_g[k].gr;
-                cl_g[k].pos += cl_g[k].inc;
-                if (cl_g[k].pos >= (float)CL_LEN)
-                    cl_g[k].pos -= (float)CL_LEN;
-                if (++cl_g[k].age >= L) {
-                    cl_g[k].len = 0;
-                    cl_live--;
-                }
-            }
-        }
-        l *= 0.55f;
-        r *= 0.55f;
-        cl_fb = 0.5f * (l + r);
-        cl_pl = cl_cl;
-        cl_pr = cl_cr;
-        cl_cl = l;
-        cl_cr = r;
-    }
-    {   /* between the quarter-rate samples: a line from the last to the next */
-        float f = (float)cl_ph * 0.25f;
-        *ol = cl_pl + (cl_cl - cl_pl) * f;
-        *or_ = cl_pr + (cl_cr - cl_pr) * f;
-    }
-}
-
 /* ------------------------------------------------------------ parameters --- */
 /* (1.3.0) an LFO synced to the bar, a sine from the grid's place, eased: the noise's (lfo_n), its rings' tone over a
  * bar, +-1 octave at 100. (BERLIN: the stabs' filter LFO, lfo_c, is gone; its name was the plate's modulation
@@ -4173,7 +4071,7 @@ static void apply(int p, int v)
                                                   * 100 -9 dB; the palette widening as it turns up) */
         crackle_vol = (float)v * 0.0035f;
         break;
-    case P_CLOUD: cloud_amt = (float)v * 0.01f; break;
+    case P_CLOUD: break;                         /* (the Cloud is gone; its slot stays, for the saves) */
     case P_CR0: case P_CR1: case P_CR2: case P_CR3: case P_CR4: case P_CR5: case P_CR6: case P_CR7:
     case P_CQ0: case P_CQ1: case P_CQ2: case P_CQ3: case P_CQ4: case P_CQ5: case P_CQ6: case P_CQ7:
     case P_CX0: case P_CX1: case P_CX2: case P_CX3: case P_CX4: case P_CX5: case P_CX6: case P_CX7:
@@ -4352,7 +4250,7 @@ void en_init(void)
     ch_gt_init();                                /* (the Choir's level steps here, not on the audio thread's first
                                                   * Choir chunk: ~230 trig calls in one block) */
     rng = 0x9E3779B9u;                           /* (BERLIN) the dice from the top: a reset plays the same again */
-    cl_rng = sq_rng = 0x2545F491u;
+    sq_rng = 0x2545F491u;
     dr_rng = 0x6A09E667u;
     ld_rng = 0x3C6EF372u;
     ks_rng = 0x6C078965u;                        /* (Pluck's bursts) */
@@ -4388,15 +4286,11 @@ void en_init(void)
     memset(pl_buf, 0, sizeof pl_buf);            /* (BERLIN) the plate and the diffusers quiet too: a reset rings with
                                                   * nothing that came before (the short lines clear themselves) */
     memset(eap, 0, sizeof eap);
-    pl_bw = pl_damp_l = pl_damp_r = pl_acc = pl_ol = pl_or = pl_back = 0.0f;
+    memset(ldl_line, 0, sizeof ldl_line);
+    pl_bw = pl_damp_l = pl_damp_r = pl_acc = pl_ol = pl_or = 0.0f;
     memset(phz, 0, sizeof phz);                  /* (and the Drone's phaser from the top) */
     ph_last[0] = ph_last[1] = ph_lfo = 0.0f;
     ar_cr_env = 0.0f;                            /* (no Crash ringing on) */
-    for (i = 0; i < CL_LEN; i++)
-        cl_buf[i] = 0;
-    for (i = 0; i < CL_NG; i++)
-        cl_g[i].len = 0;
-    cl_live = 0;
     tape_w = tape_ph = 0;
     echo_len = 0.0f;
     q_r = q_w = 0;
@@ -5773,10 +5667,7 @@ static void render_crackle(uint32_t n)
  * burst of bleeps (Space's) into the echo */
 static float mf_lp = 14.2f, mf_hp = 4.3f;        /* the master filter: log2 of its cutoffs */
 static float mf_c[2][4], mf_s[8];
-static float fx_vt, fx_wash, fx_cf, fx_rep, fx_sw, fx_swl, fx_swm = 1.0f, fx_ph, fx_phl, fx_phz[2][6], fx_phlast[2];
-static float tw_amp, tw_env, tw_f, tw_glide, tw_ph, tw_pan;
-static int32_t tw_wait;
-static uint32_t tw_rng = 0x1F83D9ABu;
+static float fx_vt, fx_wash, fx_rep, fx_sw, fx_swl, fx_swm = 1.0f, fx_ph, fx_phl, fx_phz[2][6], fx_phlast[2];
 
 static void fx_ctl(uint32_t n)                   /* once a chunk: the effects' easing, the filters' coefficients */
 {
@@ -5812,12 +5703,10 @@ static void fx_ctl(uint32_t n)                   /* once a chunk: the effects' e
     fx_swm = fm_exp2f(2.0f * fx_sw * sine(fx_swl));
     fx_ph += ((on >> EN_FX_PHASER & 1u ? 1.0f : 0.0f) - fx_ph) * fm_minf(t / 0.1f, 1.0f);
     fx_vt += ((on >> EN_FX_REVERB & 1u ? 1.0f : 0.0f) - fx_vt) * fm_minf(t / 0.03f, 1.0f);
-    fx_cf += ((on >> EN_FX_FREEZE & 1u ? 1.0f : 0.0f) - fx_cf) * fm_minf(t / 0.1f, 1.0f);
     fx_wash += ((on >> EN_FX_WASH & 1u ? 1.0f : 0.0f) - fx_wash) * fm_minf(t / (on >> EN_FX_WASH & 1u ? 0.4f : 0.8f), 1.0f);
     if (rise >> EN_FX_TAKEOFF & 1u)              /* Take-off: the arc's Crash, now (-9 dB: over any music, not only
                                                   * the ending's full) */
         ar_cr_env = 1.0f, ar_cr_f = 5000.0f, ar_cr_g = 0.35f;
-    tw_amp += ((on >> EN_FX_TWITTER & 1u ? 1.0f : 0.0f) - tw_amp) * fm_minf(t / (on >> EN_FX_TWITTER & 1u ? 0.02f : 0.3f), 1.0f);
     /* Shimmer: its feedback in over ~50 ms, out over ~0.15 s; once out (~1 s after it is let go), the shifter stops */
     if (on >> EN_FX_SHIMMER & 1u || fx_shm > 0.0f) {
         fx_shm += ((on >> EN_FX_SHIMMER & 1u ? 1.0f : 0.0f) - fx_shm) * fm_minf(t / (on >> EN_FX_SHIMMER & 1u ? 0.05f : 0.15f), 1.0f);
@@ -5845,36 +5734,8 @@ static void phase6(float *bus, uint32_t n, float *z, float *lastp, float ca, flo
     }
     *lastp = last;
 }
-static void render_fx(uint32_t n)                /* Twitter (bleeps into the echo) and the Phaser (on the dry music) */
+static void render_fx(uint32_t n)                /* the Phaser (on the dry music) */
 {
-    uint32_t j;
-    if (fxm >> EN_FX_TWITTER & 1u || tw_env > 1e-4f)
-        for (j = 0; j < n; j++) {               /* a bleep every 30 .. 110 ms while held: a sine from 1.2 .. 4.8 kHz,
-                                                  * gliding up to three octaves either way, gone in ~30 ms */
-            float x;
-            if (--tw_wait <= 0 && fxm >> EN_FX_TWITTER & 1u) {
-                tw_rng = tw_rng * 1664525u + 1013904223u;
-                tw_f = 1200.0f * fm_exp2f(2.0f * (float)(tw_rng >> 8) * (1.0f / 16777216.0f));
-                tw_rng = tw_rng * 1664525u + 1013904223u;
-                tw_glide = fm_exp2f((6.0f * (float)(tw_rng >> 8) * (1.0f / 16777216.0f) - 3.0f) / (0.05f * EN_SR));
-                tw_rng = tw_rng * 1664525u + 1013904223u;
-                tw_wait = (int32_t)(EN_SR * (0.03f + 0.08f * (float)(tw_rng >> 8) * (1.0f / 16777216.0f)));
-                tw_pan = (tw_rng & 1u) ? 0.3f : 0.7f;
-                tw_env = 1.0f;
-            }
-            if (tw_env > 1e-4f) {
-                tw_ph += fm_clampf(tw_f, 100.0f, 15000.0f) * (1.0f / EN_SR);
-                if (tw_ph >= 1.0f)
-                    tw_ph -= 1.0f;
-                tw_f *= tw_glide;
-                x = sine(tw_ph) * tw_env * 0.07f * tw_amp;
-                tw_env *= 0.99925f;
-                mixl[j] += x * (1.0f - tw_pan);
-                mixr[j] += x * tw_pan;
-                esend[j] += x * 1.5f;
-                rsend[j] += x * 0.5f;
-            }
-        }
     if (fx_ph > 0.005f) {                        /* the Phaser, deep: six all-passes a side swept ~150 Hz .. 3 kHz, a
                                                   * turn in ~5 s, the right a quarter on */
         int ch;
@@ -6570,21 +6431,16 @@ static void layer_act(void)
 }
 
 /* the Lead's own delay: a dotted eighth, bouncing (right at half the time, left at the whole), darkened and slowly
- * wobbling. The RAM is nearly full: a quarter of the rate, a byte a sample (square-root companded), ~0.5 s */
-#define LDL_N 5600u
-static float ldl_read(const int8_t *line, uint32_t w, float back)
+ * wobbling; a quarter of the rate, 16-bit, ~0.74 s, in the pool */
+static float ldl_read(float back, uint32_t w)
 {
     const uint32_t i = (uint32_t)back;
     const float f = back - (float)i;
-    const uint32_t k = (w + LDL_N - i) % LDL_N;
-    float x = (float)line[k] * (1.0f / 127.0f), y = (float)line[(k + LDL_N - 1u) % LDL_N] * (1.0f / 127.0f);
-    x *= x < 0.0f ? -x : x;
-    y *= y < 0.0f ? -y : y;
-    return 4.0f * (x + (y - x) * f);
+    const float x = (float)ldl_line[(w - i) & (LDL_N - 1u)], y = (float)ldl_line[(w - i - 1u) & (LDL_N - 1u)];
+    return (x + (y - x) * f) * (1.0f / 8000.0f);
 }
 static void lead_delay(float in, float amt, float *l, float *r)
 {
-    static int8_t line[LDL_N];
     static uint32_t w, ph;
     static float d = 3000.0f, lp, acc, wob, dir = 1.0f, ol, or_, pl, pr;
     acc += 0.25f * in;
@@ -6597,14 +6453,13 @@ static void lead_delay(float in, float amt, float *l, float *r)
         wob += dir * 0.00012f;                   /* a triangle, ~0.3 Hz */
         if (wob > 1.0f || wob < -1.0f)
             dir = -dir;
-        x = ldl_read(line, w, d + 12.0f * amt * wob);
-        y = ldl_read(line, w, 0.5f * d - 12.0f * amt * wob);
+        x = ldl_read(d + 12.0f * amt * wob, w);
+        y = ldl_read(0.5f * d - 12.0f * amt * wob, w);
         lp += 0.6f * (x - lp);
         lp = fm_flush(lp);
-        v = fm_clampf((acc + lp * (0.25f + 0.4f * amt)) * 0.25f, -1.0f, 1.0f);
-        v = v < 0.0f ? -fm_sqrtf(-v) : fm_sqrtf(v);
-        line[w] = (int8_t)(v * 127.0f);
-        w = (w + 1u) % LDL_N;
+        v = fm_clampf(acc + lp * (0.25f + 0.4f * amt), -4.0f, 4.0f);
+        ldl_line[w] = (int16_t)(v * 8000.0f);
+        w = (w + 1u) & (LDL_N - 1u);
         acc = 0.0f;
         pl = ol, pr = or_;
         ol = x, or_ = y;
@@ -6620,10 +6475,8 @@ static void render_chunk(int32_t *out, uint32_t n, float gain)
     uint32_t j;
     float epk;
     const float rg = rev_send * rev_in_gain;
-    /* (the cloud listens as if Reverb were at 63 at least, so Cloud works with little reverb too) */
-    const float cl_in = rev_send > 0.0001f ? fm_maxf(rev_send, 0.4f) / rev_send : 0.0f;
     const float push = fm_maxf(perf_echo, ar_push);   /* (and the arc's swell) */
-    float eg = (echo_send + (1.0f - echo_send) * push) * ein_gain, ca = cloud_amt;
+    float eg = (echo_send + (1.0f - echo_send) * push) * ein_gain;
     const int shm_on = fx_shm > 0.0f;            /* (Shimmer: held, or its feedback easing out) */
     const float shm_g = shm_k * fx_shm * rev_in_gain;   /* (bounded by the music; closed with the plate's input in
                                                   * dub hold) */
@@ -6650,12 +6503,12 @@ static void render_chunk(int32_t *out, uint32_t n, float gain)
     else
         render_atmos(n);
     layer_act();
-    if (fxm || tw_env > 1e-4f || fx_ph > 0.005f)
+    if (fxm || fx_ph > 0.005f)
         render_fx(n);
     eg += (1.0f - eg) * fx_wash;                 /* Wash: everything into the echo */
     epk = en_echo_pk;
     for (j = 0; j < n; j++) {
-        float dl, dr, wl, wr, l, r, el, er, rin, cl, cr, sd, dry = 1.0f - 0.75f * fx_wash;
+        float dl, dr, wl, wr, l, r, el, er, rin, sd, dry = 1.0f - 0.75f * fx_wash;
         echoes(esend[j] * eg, &el, &er);
         epk = fm_maxf(epk, fm_fabsf(el + er));   /* (the screen's ripples: the echo as it comes out) */
         rin = (rsend[j] * rg + (el + er) * 0.12f * rev_send) * 0.8f;   /* (the classics pass: less of the echo into
@@ -6668,10 +6521,8 @@ static void render_chunk(int32_t *out, uint32_t n, float gain)
         }
         if (dry_pl > 0.0f)                       /* Reverb, Wash, Shimmer: the dry into the plate */
             rin += (mixl[j] + mixr[j]) * dry_pl;
-        cloud(rin * ca * 2.5f * cl_in + pl_back * cloud_amt * 0.22f, &cl, &cr);   /* the grains, into the plate: they bloom;
-                                                 * the plate's tail back into the line: the wash grows on itself */
         {   /* the plate, every other sample (its input the pair's mean, its output a line between) */
-            const float pin = rin * (1.0f - 0.5f * cloud_amt) + (cl + cr) * 0.8f;
+            const float pin = rin;
             if ((pl_ph ^= 1u) != 0u) {
                 pl_acc = pin;
                 if (shm_on) {                    /* (Shimmer: the music's level into the plate, every other sample;
@@ -6689,11 +6540,8 @@ static void render_chunk(int32_t *out, uint32_t n, float gain)
                 pl_ol = nl, pl_or = nr;
             }
         }
-        pl_back = 0.5f * (wl + wr);
-        cl *= 1.0f + 9.0f * fx_cf;               /* (Freeze: the held cloud brought forward) */
-        cr *= 1.0f + 9.0f * fx_cf;
-        l = mixl[j] * dry + dl + 1.2f * el + 1.1f * wl + 1.4f * cl;   /* (1.3.0: the Echoplex's taps out) */
-        r = mixr[j] * dry + dr + 1.2f * er + 1.1f * wr + 1.4f * cr;
+        l = mixl[j] * dry + dl + 1.2f * el + 1.1f * wl;   /* (1.3.0: the Echoplex's taps out) */
+        r = mixr[j] * dry + dr + 1.2f * er + 1.1f * wr;
         sd = 0.5f * (l - r);                     /* mono below ~80 Hz (the classics pass; was ~150): the side's lows
                                                   * taken out (two poles), so the
                                                   * stabs' and pings' low partials, the echo's and the plate's, sit in
@@ -6766,9 +6614,6 @@ static void control(uint32_t n)                 /* once a chunk: the slow things
         en_echo_ms = echo_len * (1000.0f / TAPE_SR);
     en_echo_g = en_frozen ? 1.0f : fm_minf(echo_fb + 0.12f * perf_echo, fb_cap) * 0.82f;
     en_echo_in = echo_send + (1.0f - echo_send) * perf_echo;
-    cl_dens = cloud_amt > 0.0f ? fm_clampf(0.25f + 0.5f * cloud_amt, 0.05f, 1.0f) : 0.0f;
-    if (fx_cf > 0.01f)                          /* (Freeze: the grains thick, even at Cloud 0) */
-        cl_dens = fm_maxf(cl_dens, fx_cf);
     for (i = 0; i < EN_NLOOP; i++)
         en_loop_glow[i] *= 0.985f;
 }

@@ -40,8 +40,8 @@ static const en_param_t PARAMS[P_NPARAMS] = {
     {"Cloud", 0, 100, 30},
     {"Seq voice", 0, EN_NSV - 1, 0}, {"Lead voice", 0, EN_NBV - 1, 0}, {"Seq2 voice", 0, EN_NS2V - 1, 1},
     {"Attack", 0, 100, 40},   {"Colour", -50, 50, 0},   {"Resonance", -50, 50, 0}, {"Release", 0, 100, 50},
-    {"Pedal", 0, 100, 70},    {"Seq reverb", 0, 100, 50}, {"Seq echo", 0, 100, 50}, {"Lead reverb", 0, 100, 90},
-    {"Lead oct", -2, 1, 0},   {"Vibrato", 0, 100, 40},  {"Lead echo", 0, 100, 90}, {"Glide", 0, 100, 25},
+    {"Pedal", 0, 100, 70},    {"Seq reverb", 0, 100, 50}, {"Seq echo", 0, 100, 50}, {"Lead reverb", 0, 100, 18},
+    {"Lead oct", -2, 1, 0},   {"Vibrato", 0, 100, 40},  {"Lead echo", 0, 100, 18}, {"Glide", 0, 100, 25},
     {"Atmos time", 0, 100, 50}, {"Drone reverb", 0, 100, 50}, {"Drone echo", 0, 100, 50}, {"Seq2 echo", 0, 100, 50},
     {"Drone width", 0, 100, 20}, {"Drone time", 0, 100, 50}, {"Drone rate", 0, 100, 30}, {"Drone intro", 0, 64, 0},
     {"Decay 2", 0, 100, 35},    {"Seq time", 0, 100, 50}, {"Seq rate", 0, 100, 30}, {"Seq intro", 0, 64, 0},
@@ -314,18 +314,18 @@ static const struct {
     const char *name;
     int16_t v[10];
 } LEADS[EN_NLEADS] = {
-    {"Nebbia",    {60, 4, 35, 70, 30,  0,  90,  90,  10, 50}},
-    {"Rosso", {58, 3, 30, 55, 50, 0, 90, 90, 10, 50}},
-    {"Ausfahrt", {75, 2, 40, 25, 30, 0, 90, 90, 10, 50}},
-    {"Einfahrt", {78, 10, 30, 0, 10, 0, 80, 55, 0, 36}},
-    {"Benzin", {68, 11, 20, 20, 15, 0, 100, 75, 75, 46}},
-    {"Farbe", {60, 12, 50, 8, 15, 0, 55, 55, 0, 64}},
-    {"Die Sonne", {60, 16, 55, 25, 35, -1, 90, 90, 10, 50}},
-    {"Rabarbaro", {75, 13, 15, 25, 20, 0, 95, 85, 55, 55}},
-    {"Wagen", {72, 14, 20, 30, 20, 0, 100, 70, 62, 60}},
-    {"Vangelis", {65, 15, 30, 50, 45, 0, 100, 70, 65, 48}},
-    {"Crockett", {66, 18, 25, 45, 35, -1, 100, 100, 12, 45}},
-    {"Jungle", {70, 17, 15, 60, 20, 0, 100, 80, 100, 38}},
+    {"Nebbia",    {60, 4, 35, 70, 30,  0,  18,  18,  10, 50}},
+    {"Rosso", {58, 3, 30, 55, 50, 0,  18,  18, 10, 50}},
+    {"Ausfahrt", {75, 2, 40, 25, 30, 0,  18,  18, 10, 50}},
+    {"Einfahrt", {78, 10, 30, 0, 10, 0,  18,  18, 0, 36}},
+    {"Benzin", {68, 11, 20, 20, 15, 0,  18,  18, 75, 46}},
+    {"Farbe", {60, 12, 50, 8, 15, 0,  18,  18, 0, 64}},
+    {"Die Sonne", {60, 16, 55, 25, 35, -1,  18,  18, 10, 50}},
+    {"Rabarbaro", {75, 13, 15, 25, 20, 0,  18,  18, 55, 55}},
+    {"Wagen", {72, 14, 20, 30, 20, 0,  18,  18, 62, 60}},
+    {"Vangelis", {65, 15, 30, 50, 45, 0,  18,  18, 65, 48}},
+    {"Crockett", {66, 18, 25, 45, 35, -1,  18,  18, 12, 45}},
+    {"Jungle", {70, 17, 15, 60, 20, 0,  18,  18, 100, 38}},
 };
 /* each piece's Lead (the pieces without their own: picked at random, for now) */
 static const uint8_t LEAD_OF[EN_NPIECES] = {2, 0, 1, 7, 9, 5, 0, 2, 3, 3, 1, 4, 5, 4, 8, 11, 6, 7, 10, 8};
@@ -344,6 +344,10 @@ void en_piece(int i, int16_t *par, uint16_t *pool)
         par[p] = PARAMS[p].def;
     for (s = PIECES[i].set; s[0] >= 0; s += 2)
         par[s[0]] = s[1];
+    if (par[P_SEQOCT] <= -2)                     /* (a piece's bass doesn't start by itself: the bass is the drum */
+        par[P_SEQ] = 0;                          /* machine's; the layer's level brings it back) */
+    if (par[P_SEQ2OCT] <= -2)
+        par[P_SEQ2] = 0;
     for (p = 0; p < 10; p++)
         par[LP_PAR[p]] = LEADS[LEAD_OF[i]].v[p];
     *pool = EN_MODE_POOL[par[P_MODE]];
@@ -4689,6 +4693,7 @@ static void drain(void)
 /* --------------------------------------------------------------- render --- */
 #define BLK 256
 static float mixl[BLK], mixr[BLK], rsend[BLK], esend[BLK], crl[BLK], crr[BLK];
+static float lsend[BLK];                         /* the Lead, dry: to its own reverb and delay */
 
 /* (the classics pass) the chord's and the pings' dry, wider: each side a little of the other's, 5 and 8 ms later and
  * drifting slowly (a chorus crossed), so the two sides differ without the voices panned further; Width (0 none,
@@ -6424,8 +6429,7 @@ static void render_lead(uint32_t n)
             a = pn_lp * g * PN_G;
             mixl[j] += a * gl;
             mixr[j] += a * gr;
-            rsend[j] += 0.45f * ld_rev * a;
-            esend[j] += 0.6f * ld_echo * a;
+            lsend[j] += a;
             pk = fm_maxf(pk, a < 0.0f ? -a : a);
         }
         pn_lp = fm_flush(pn_lp);
@@ -6517,8 +6521,7 @@ static void render_lead(uint32_t n)
         a = x * lead.env * g;
         mixl[j] += a * gl;
         mixr[j] += a * gr;
-        rsend[j] += 0.45f * ld_rev * a;
-        esend[j] += 0.6f * ld_echo * a;
+        lsend[j] += a;
     }
     en_bass_level = lead.env;
     for (j = 0; j < 7; j++)                      /* (the choir's states: never into denormals) */
@@ -6566,6 +6569,44 @@ static void layer_act(void)
         en_layer_act[i] = fm_maxf(fm_clampf(a[i], 0.0f, 1.0f), en_layer_act[i] * 0.97f);
 }
 
+/* the Lead's own delay: a dotted eighth, ping-pong (left, then right twice as late), darkened and slowly wobbling;
+ * half the rate, to spare the RAM */
+#define LDL_N 16384u
+static void lead_delay(float in, float amt, float *l, float *r)
+{
+    static int16_t line[LDL_N];
+    static uint32_t w, ph;
+    static float d = 8000.0f, lp, acc, wob, dir = 1.0f, ol, or_, pl, pr;
+    acc += 0.5f * in;
+    if ((ph ^= 1u) == 0u) {
+        float t = 1.5f * step_len, x, y, f;
+        uint32_t i, k;
+        while (t > (float)(LDL_N / 2u - 64u))
+            t *= 0.5f;
+        d += (t - d) * 0.0005f;
+        wob += dir * 0.00006f;                   /* a triangle, ~0.2 Hz */
+        if (wob > 1.0f || wob < -1.0f)
+            dir = -dir;
+        f = d + 24.0f * amt * wob;
+        i = (uint32_t)f;
+        f -= (float)i;
+        x = (float)line[(w - i) & (LDL_N - 1u)] * (1.0f - f) + (float)line[(w - i - 1u) & (LDL_N - 1u)] * f;
+        k = (w - 2u * i) & (LDL_N - 1u);
+        y = (float)line[k];
+        x *= 1.0f / 8000.0f;
+        y *= 1.0f / 8000.0f;
+        lp += 0.5f * (x - lp);
+        lp = fm_flush(lp);
+        line[w & (LDL_N - 1u)] = (int16_t)(fm_clampf(acc + lp * (0.25f + 0.4f * amt), -4.0f, 4.0f) * 8000.0f);
+        w++;
+        acc = 0.0f;
+        pl = ol, pr = or_;
+        ol = x, or_ = y;
+        *l = 0.5f * (pl + ol), *r = 0.5f * (pr + or_);
+    } else
+        *l = ol, *r = or_;
+}
+
 static void render_chunk(int32_t *out, uint32_t n, float gain)
 {
     uint32_t j;
@@ -6589,7 +6630,7 @@ static void render_chunk(int32_t *out, uint32_t n, float gain)
     else
         mb_s[0] = mb_s[1] = mb_s[2] = mb_s[3] = 0.0f;
     for (j = 0; j < n; j++)
-        mixl[j] = mixr[j] = rsend[j] = esend[j] = 0.0f;
+        mixl[j] = mixr[j] = rsend[j] = esend[j] = lsend[j] = 0.0f;
     lfo_step();
     render_plucks(n);
     render_drone(n);
@@ -6606,11 +6647,17 @@ static void render_chunk(int32_t *out, uint32_t n, float gain)
     eg += (1.0f - eg) * fx_wash;                 /* Wash: everything into the echo */
     epk = en_echo_pk;
     for (j = 0; j < n; j++) {
-        float wl, wr, l, r, el, er, rin, cl, cr, sd, dry = 1.0f - 0.75f * fx_wash;
+        float dl, dr, wl, wr, l, r, el, er, rin, cl, cr, sd, dry = 1.0f - 0.75f * fx_wash;
         echoes(esend[j] * eg, &el, &er);
         epk = fm_maxf(epk, fm_fabsf(el + er));   /* (the screen's ripples: the echo as it comes out) */
         rin = (rsend[j] * rg + (el + er) * 0.12f * rev_send) * 0.8f;   /* (the classics pass: less of the echo into
                                                   * the plate, 0.25 before: the repeats stay distinct) */
+        {                                        /* the Lead's own delay and reverb (whatever Echo and Reverb are) */
+            const float dm = 0.5f * ld_echo, rv = 0.5f * ld_rev;
+            lead_delay(lsend[j], dm, &dl, &dr);
+            dl *= dm, dr *= dm;
+            rin += (lsend[j] * 1.3f + (dl + dr) * 0.5f) * rv * rev_in_gain;
+        }
         if (dry_pl > 0.0f)                       /* Reverb, Wash, Shimmer: the dry into the plate */
             rin += (mixl[j] + mixr[j]) * dry_pl;
         cloud(rin * ca * 2.5f * cl_in + pl_back * cloud_amt * 0.22f, &cl, &cr);   /* the grains, into the plate: they bloom;
@@ -6637,8 +6684,8 @@ static void render_chunk(int32_t *out, uint32_t n, float gain)
         pl_back = 0.5f * (wl + wr);
         cl *= 1.0f + 9.0f * fx_cf;               /* (Freeze: the held cloud brought forward) */
         cr *= 1.0f + 9.0f * fx_cf;
-        l = mixl[j] * dry + 1.2f * el + 1.1f * wl + 1.4f * cl;   /* (1.3.0: the Echoplex's taps out) */
-        r = mixr[j] * dry + 1.2f * er + 1.1f * wr + 1.4f * cr;
+        l = mixl[j] * dry + dl + 1.2f * el + 1.1f * wl + 1.4f * cl;   /* (1.3.0: the Echoplex's taps out) */
+        r = mixr[j] * dry + dr + 1.2f * er + 1.1f * wr + 1.4f * cr;
         sd = 0.5f * (l - r);                     /* mono below ~80 Hz (the classics pass; was ~150): the side's lows
                                                   * taken out (two poles), so the
                                                   * stabs' and pings' low partials, the echo's and the plate's, sit in
@@ -6726,7 +6773,9 @@ void en_kit_rows(int pat, uint16_t r[4])
     /* new wave, dritto, motorik, cassa, Italo (open hats off the beat), boom bap */
     static const uint16_t R[EN_NKIT][4] = {{0x0501u, 0x1010u, 0xD555u, 0}, {0x1111u, 0x1010u, 0xD555u, 0},
         {0x0505u, 0x1010u, 0xD555u, 0}, {0x1111u, 0x1010u, 0x5555u, 0}, {0x1111u, 0x1010u, 0xFFFFu, 0x4444u},
-        {0x0481u, 0x1010u, 0xDD55u, 0}};
+        {0x0481u, 0x1010u, 0xDD55u, 0},
+        {0x0C05u, 0x9290u, 0x5555u, 0}, {0x1111u, 0x1010u, 0xFFFFu, 0xCCCCu}, {0x0409u, 0x1010u, 0xFFFFu, 0},
+        {0x1111u, 0x1010u, 0x4444u, 0x4444u}, {0x1111u, 0x4848u, 0x5555u, 0}};
     int k;
     for (k = 0; k < 4; k++)
         r[k] = R[(unsigned)pat % EN_NKIT][k];
@@ -6815,7 +6864,8 @@ static const int8_t BASS_LINE[EN_NBASS][16] = {
     {0, R, R, 0, R, R, 12, R, R, R, 0, 0, R, R, 10, R},            /* Electro: syncopated */
     {0, R, 0, R, R, R, 7, R, 0, R, 0, R, 10, R, 7, R},             /* Krafto: spare, mechanical */
     {0, 0, 12, 0, 7, 0, 12, 0, 0, 0, 12, 0, 7, 10, 12, 7},         /* Jarro: running sixteenths */
-    {0, 0, 12, 0, 0, 10, 0, 7, 0, 0, 12, 0, 5, 0, 7, 10}};         /* Tangerino: a turning sequence */
+    {0, 0, 12, 0, 0, 10, 0, 7, 0, 0, 12, 0, 5, 0, 7, 10},
+    {0, 12, 7, 12, 0, 12, 7, 12, 10, 12, 7, 12, 10, 12, 5, 12}};   /* Amore: a machine's running sixteenths */         /* Tangerino: a turning sequence */
 uint16_t en_bass_row(int pat)
 {
     uint16_t r = 0;
@@ -6831,7 +6881,8 @@ static void bass_render(int32_t *out, uint32_t n, float gain)
     static const struct { float pw, lo, sweep, dec, fdec; } V[EN_NBASS] = {
         {0.0f, 0.030f, 0.22f, 0.99982f, 0.9993f}, {0.5f, 0.025f, 0.30f, 0.99975f, 0.9991f},
         {0.5f, 0.060f, 0.08f, 0.99970f, 0.9990f}, {0.3f, 0.030f, 0.20f, 0.99965f, 0.9989f},
-        {0.0f, 0.020f, 0.16f, 0.99978f, 0.9994f}};
+        {0.0f, 0.020f, 0.16f, 0.99978f, 0.9994f},
+        {0.0f, 0.035f, 0.18f, 0.99968f, 0.9990f}};
     static const float HZ[12] = {65.41f, 69.30f, 73.42f, 77.78f, 82.41f, 87.31f,     /* C2 .. B2 */
                                  92.50f, 98.00f, 103.83f, 110.00f, 116.54f, 123.47f};
     static float ph, inc, env, fenv, amp, z1, z2;

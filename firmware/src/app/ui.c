@@ -125,7 +125,7 @@ static const char *const KNOB_LABEL[NVIEWS][4] = {
     {"Drone", "Seq", "Lead", "Seq 2"},
     {"Colour", "Release", "Reverb", "Echo"},
     {"Cutoff", "Decay", "Reverb", "Echo"},
-    {"Tone", "Attack", "Reverb", "Echo"},
+    {"Tone", "Attack", "Reverb", "Delay"},
     {"Cutoff", "Decay", "Reverb", "Echo"},
     {"Width", "Time", "Rate", "Intro"},
     {"Repeat A", "A time", "Repeat B", "B time"},
@@ -1196,7 +1196,7 @@ static int kit_held(void)
     return (ui.btn >> B_OCTDN & 1u) && !(ui.btn >> B_OCTUP & 1u) && plat_ms() - ui.down_t[B_OCTDN] >= KIT_HOLD;
 }
 static int kit_up(void) { return kit_page() && !grid_up() && (kit_open || kit_held()); }
-static const char *const BASS_NAME[EN_NBASS] = {"ITALO", "ELECTRO", "KRAFTO", "JARRO", "TANGERINO"};
+static const char *const BASS_NAME[EN_NBASS] = {"ITALO", "ELECTRO", "KRAFTO", "JARRO", "TANGERINO", "AMORE"};
 static void bass_knob(int32_t e)                 /* K4: left mutes; right on, and on again the next line */
 {
     static uint32_t stepped;
@@ -1234,12 +1234,15 @@ static void oct_step(int b)
     int l = oct_layer(ui.view), k;
     char t[12];
     if (l < 0 || LAYER_OCT[l] == NO_OCT) {       /* elsewhere: the drum machine (OCT+ on / off, OCT- its pattern) */
-        static const char *const PAT[EN_NKIT] = {"NEW WAVE", "DRITTO", "MOTORIK", "CASSA", "ITALO", "BOOM BAP"};
+        static const char *const PAT[EN_NKIT] = {"NEW WAVE", "DRITTO", "MOTORIK", "CASSA", "ITALO", "BOOM BAP",
+                                                "AMEN", "FEEL LOVE", "ELECTRO", "HOUSE", "DEMBOW"};
         if (b == B_OCTUP) {
             en_kit = !en_kit;
             say("DRUMS", en_kit ? "ON" : "OFF");
         } else if (kit_open) {                   /* (the view open: the next pattern; else only shown) */
             en_kit_pat = (uint8_t)((en_kit_pat + 1u) % EN_NKIT);
+            if (en_kit_pat == 7)                 /* (Feel Love: with its bass line) */
+                en_bass_pat = EN_NBASS - 1;
             say("DRUMS", PAT[en_kit_pat]);
         }
         kit_open = 1;
@@ -2680,7 +2683,8 @@ static void draw_card(uint32_t now)
 #define BERLIN_BY "alb:bis"                   /* (the user's name, on the main screen and the launch screen) */
 static void draw_kit(void)                       /* the drum machine's bar: a row an instrument, sixteen steps */
 {
-    static const char *const PAT[EN_NKIT] = {"NEW WAVE", "DRITTO", "MOTORIK", "CASSA", "ITALO", "BOOM BAP"};
+    static const char *const PAT[EN_NKIT] = {"NEW WAVE", "DRITTO", "MOTORIK", "CASSA", "ITALO", "BOOM BAP",
+                                                "AMEN", "FEEL LOVE", "ELECTRO", "HOUSE", "DEMBOW"};
     static const char *const ROW[3] = {"KICK", "SNARE", "HAT"};
     const uint16_t C[3] = {K_BELL, K_BASS, K_PULSE};
     const int at = en_playing ? en_kit_step : 255;

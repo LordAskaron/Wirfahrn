@@ -375,6 +375,7 @@ static void walk_written(int i, int *r, int *q, int *x)   /* a walk slot's chord
 }
 static void knob_set(int k, int v);
 static void oct_home_take(void);
+static void seqs_rest(void);
 static void slot_write(int i)                    /* a walk slot about to be edited: written as it sounds */
 {
     int r, q, x;
@@ -753,6 +754,7 @@ static void set_piece(int i)                    /* the piece playing kept as it 
 {
     mac_home();
     project_piece(i);
+    seqs_rest();
     project_apply();
     oct_home_take();
     en_seed(plat_ms());
@@ -784,6 +786,12 @@ static const uint32_t LAYER_MUTE[NLAYER] = {EN_M_CHORD, EN_M_PINGS, EN_M_BASS, E
 static void perf_mutes(void)                     /* to the engine: the mutes, and with a solo, all but it */
 {
     en_mute(ui.mutes | (ui.solo ? ALL_MUTE & ~ui.solo : 0u));
+}
+static void seqs_rest(void)                      /* a piece loaded (or reset): its two sequences start muted, to be
+                                                  * brought in by hand (PERFORM, white 2 and 4) */
+{
+    ui.mutes |= LAYER_MUTE[1] | LAYER_MUTE[3];
+    perf_mutes();
 }
 static int perf_sounds(int i)                    /* layer i (0..4) heard: not muted, not soloed out */
 {
@@ -1597,6 +1605,7 @@ static void input(void)
         ui.reset_done = 1;                     /* held on: the piece back to its recipe (not saved) */
         ui.btn_used |= 1u << B_GLO;
         project_piece_reset();
+        seqs_rest();
         project_apply();
         oct_home_take();
         mac_home();
@@ -3659,6 +3668,7 @@ void ui_init(void)
 {
     memset(&ui, 0, sizeof ui);
     ui.touched = -1;
+    seqs_rest();
     oct_home_take();
     lcd_fill(0, 0, 240, 240, K_BG);
     if (!en_playing)
@@ -3805,6 +3815,48 @@ static void sp_fir(int32_t cx, int32_t y, int32_t oy)          /* a fir by the r
     }
 }
 
+static void sp_rays(int32_t oy, uint16_t sky)    /* the sun's rays in watercolour: soft wedges all over the sky, of
+                                                  * uneven width, strength and length, their edges bleeding, the paper's
+                                                  * grain in them */
+{
+    static const struct { int8_t x, y; uint8_t wide, ink, len; } RAY[] = {   /* its direction (/64), half its
+        width (/256 of the distance), its strength (/16), its length (/2 px) */
+        {-64, 5, 20, 8, 110}, {-62, -15, 34, 11, 120}, {-54, -34, 16, 7, 92}, {-39, -51, 36, 10, 96},
+        {-18, -61, 18, 8, 60}, {6, -64, 32, 11, 52}, {32, -55, 17, 8, 46}, {52, -37, 34, 10, 42},
+        {63, -11, 20, 8, 36},
+    };
+    int32_t x, y;
+    unsigned i;
+    for (y = oy & ~1; y < oy + 120 && y < 100; y += 2)
+        for (x = 0; x < 240; x += 2) {
+            const float dx = (float)(x - 204), dy = (float)(y - 80), d = fm_sqrtf(dx * dx + dy * dy) + 1.0f;
+            const uint32_t n = ((uint32_t)x * 73856093u) ^ ((uint32_t)y * 19349663u);
+            const int32_t grain = (int32_t)((n >> 7) % 3u) - 1;
+            /* a slow wobble, so the edges are not ruled */
+            const float wob = (float)(((x + 2 * y) % 23) - 11) * (((x + 2 * y) / 23 & 1) ? 0.09f : -0.09f);
+            float ink = d < 70.0f ? 6.0f * (1.0f - d / 70.0f) : 0.0f;    /* the glow round it */
+            int32_t k;
+            for (i = 0; i < sizeof RAY / sizeof RAY[0]; i++) {
+                const float rx = RAY[i].x / 64.0f, ry = RAY[i].y / 64.0f, along = dx * rx + dy * ry;
+                const float len = 2.0f * (float)RAY[i].len;
+                float half, off, e;
+                if (along <= 0.0f || along >= len)
+                    continue;
+                half = 2.0f + along * (float)RAY[i].wide / 256.0f;
+                off = fm_fabsf(dx * ry - dy * rx + wob * 2.5f) / half;
+                if (off >= 1.0f)
+                    continue;
+                e = off > 0.6f && off < 0.85f ? 1.2f : 1.0f - off * off * 0.6f;   /* (the pigment pooled at the edge) */
+                ink += (float)RAY[i].ink * e * fm_minf(1.0f, 2.0f * (1.0f - along / len));
+            }
+            if (ink < 0.5f)
+                continue;
+            k = (int32_t)ink + grain;
+            k = k < 0 ? 0 : k * 7 / 8 > 11 ? 11 : k * 7 / 8;
+            cv_rect(x, y - oy, 2, 2, mix(sky, RGB(255, 232, 150), k));
+        }
+}
+
 static void splash_band(int f, int32_t oy)
 {
     const uint16_t sky = RGB(68, 152, 228), grass = RGB(54, 128, 76), grass2 = RGB(62, 142, 84),
@@ -3814,22 +3866,15 @@ static void splash_band(int f, int32_t oy)
     int32_t y;
     cv_begin(240, 120, sky);
 
-    /* the blue sky, a few clouds */
+    /* the blue sky, the rays, a few clouds */
+    sp_rays(oy, sky);
     cv_round(16 - f / 4, 52 - oy, 38, 8, 4, RGB(244, 248, 255));
     cv_round(22 - f / 4, 47 - oy, 22, 9, 4, RGB(244, 248, 255));
     cv_round(178 - f / 6, 36 - oy, 36, 7, 3, RGB(236, 244, 255));
     cv_round(186 - f / 6, 31 - oy, 18, 9, 4, RGB(244, 248, 255));
     cv_round(112 - f / 8, 8 - oy, 24, 5, 2, RGB(228, 240, 255));
 
-    /* far off, two green hills; the sun behind the right one, its rays coming out around it */
-    {
-        static const int8_t RAY[][2] = {{-64, 0}, {-55, -32}, {-32, -55}, {0, -64}, {32, -55}, {55, -32},
-                                        {64, 0}, {55, 32}};
-        int i, r;
-        for (i = 0; i < 8; i++)
-            for (r = 19; r < ((i & 1) ? 29 : 35); r++)
-                cv_rect(204 + RAY[i][0] * r / 64, 80 + RAY[i][1] * r / 64 - oy, 2, 2, RGB(255, 226, 110));
-    }
+    /* far off, two green hills; the sun behind the right one (its rays: sp_rays, under the clouds) */
     for (y = -15; y <= 15; y++) {
         const int32_t w = (int32_t)fm_sqrtf((float)(240 - y * y));
         cv_rect(204 - w, 80 + y - oy, 2 * w + 1, 1, RGB(255, 214, 70));

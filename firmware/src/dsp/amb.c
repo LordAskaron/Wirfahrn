@@ -6549,9 +6549,13 @@ static void render_chunk(int32_t *out, uint32_t n, float gain)
                                                   * the plate, 0.25 before: the repeats stay distinct) */
         {                                        /* the Lead's own delay and reverb (whatever Echo and Reverb are) */
             const float dm = 0.5f * ld_echo, rv = 0.5f * ld_rev;
+            /* past the default (0.18) the sends grow slower: straight, at 100 the plate came out four times
+             * the dry sound and drove the output's limiter into distortion */
+            const float dg = dm > 0.18f ? dm / (1.0f + 1.5f * (dm - 0.18f)) : dm;
+            const float rg_ld = rv > 0.18f ? rv / (1.0f + 3.0f * (rv - 0.18f)) : rv;
             lead_delay(lsend[j], dm, &dl, &dr);
-            dl *= dm, dr *= dm;
-            rin += (lsend[j] * 1.3f + (dl + dr) * 0.5f) * rv * rev_in_gain;
+            dl *= dg, dr *= dg;
+            rin += (lsend[j] * 1.3f + (dl + dr) * 0.5f) * rg_ld * rev_in_gain;
         }
         if (dry_pl > 0.0f)                       /* Reverb, Wash, Shimmer: the dry into the plate */
             rin += (mixl[j] + mixr[j]) * dry_pl;

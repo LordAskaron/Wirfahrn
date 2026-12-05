@@ -1293,6 +1293,7 @@ static void midi_in(void)
  * change said, and the layer's sound page shown, that knob lit. Evolve nudges by itself: now and then on a phrase's
  * first bar, one layer, a smaller step (nudge_tick) */
 #define NUDGE_HOLD 500u
+#define AUTO_HOLD 2000u
 #define SHAKE_HOLD 1500u                  /* held on: a shake (a new voice, every value a big step) */
 #define NNUDGE 6
 static const uint8_t NUDGE_BTN[NNUDGE] = {B_ENV, B_ARP, B_LFO, B_SEQ, B_FX, B_SAVE};
@@ -1451,10 +1452,6 @@ static void input(void)
                 button((int)i);
             if (i == B_OCTDN || i == B_OCTUP)
                 oct_press((int)i);
-        } else if (i == B_OCTUP && ui.view == V_DUB && !ui.perf && !(ui.btn_used & m) &&
-                   plat_ms() - ui.down_t[B_OCTUP] >= NUDGE_HOLD) {
-            en_auto = !en_auto;                  /* (HOME's page, OCT+ held: the Lead's generation) */
-            say("AUTO", en_auto ? "ON" : "OFF");
         } else if (i == B_OCTDN || i == B_OCTUP) {
             oct_release((int)i);
         } else if (i == B_EDIT) {               /* EDIT: the Chords page (a tap), the next chord (held) */
@@ -1484,24 +1481,23 @@ static void input(void)
             nudge((int)i, NUDGE_SHAKE);
         }
     }
-    {   /* (1.3.0) HOME held on (1.5 s, nothing turned meanwhile): a shake of everything that shakes,
-         * the chord, the pings, the bass, the drums and the noise, at once; again and again, till something sounds */
-        static uint8_t home_shaken;
-        const uint32_t m = 1u << B_HOME;
-        if (!(btn & m)) {
-            home_shaken = 0;
-        } else if (!home_shaken && !(ui.btn_used & m) && plat_ms() - ui.down_t[B_HOME] >= SHAKE_HOLD &&
-                   (int32_t)(ui.turn_t - ui.down_t[B_HOME]) <= 0) {
-            static const uint8_t ALL[5] = {0, 1, 2, 3, 5};
-            int j;
-            home_shaken = 1;
-            ui.btn_used |= m;
-            nudge_quiet = 1;
-            for (j = 0; j < 5; j++)
-                nudge(ALL[j], NUDGE_SHAKE);
-            nudge_quiet = 0;
-            say("SHAKE", "EVERYTHING");
-            card_show("SHAKE ALL", "every layer, and the space", K_FROST, 1);
+    {   /* HOME's page, OCT+ held 2 s: the automatic generation on (with a shake of everything that shakes: the
+         * chord, the pings, the bass, the drums and the noise) or off */
+        const uint32_t m = 1u << B_OCTUP;
+        if ((btn & m) && ui.view == V_DUB && !ui.perf && !(ui.btn_used & m) &&
+            plat_ms() - ui.down_t[B_OCTUP] >= AUTO_HOLD) {
+            ui.btn_used |= m;                    /* (its release no tap) */
+            en_auto = !en_auto;
+            if (en_auto) {
+                static const uint8_t ALL[5] = {0, 1, 2, 3, 5};
+                int j;
+                nudge_quiet = 1;
+                for (j = 0; j < 5; j++)
+                    nudge(ALL[j], NUDGE_SHAKE);
+                nudge_quiet = 0;
+            }
+            say("AUTO", en_auto ? "ON" : "OFF");
+            card_show("AUTO", en_auto ? "ON" : "OFF", K_FROST, 1);
         }
     }
     if ((btn >> B_EDIT & 1u) && !edit_new && plat_ms() - ui.down_t[B_EDIT] >= SHAKE_HOLD &&
@@ -2720,7 +2716,6 @@ static void draw_kit(void)                       /* the drum machine's bar: a ro
                 cv_rect(x, y + 17, 8, 3, K_TEXT);
         }
     }
-    text_c(120, 119, &FONT_XS, BASS_NAME[en_bass_pat % EN_NBASS], en_bass_on ? K_TEXT : K_FROST);
     text_c(120, 131, &FONT_XS, "K1-K4: LEFT MUTE, RIGHT ON", K_DIM);
 }
 static void draw_main(void)
@@ -3792,7 +3787,7 @@ static void splash_band(int f, int32_t oy)
     if (f >= 7)
         text_c(120, 82 - oy, &FONT_S, "by " BERLIN_BY, mix(sky, RGB(24, 34, 52), f >= 16 ? 16 : 2 * (f - 7)));
     if (f >= 16)
-        text_c(120, 224 - oy, &FONT_XS, "ver. 0.5", RGB(220, 232, 245));
+        text_c(120, 224 - oy, &FONT_XS, "ver. 1.0", RGB(220, 232, 245));
     cv_blit(0, (uint32_t)oy);
 }
 

@@ -6569,42 +6569,50 @@ static void layer_act(void)
         en_layer_act[i] = fm_maxf(fm_clampf(a[i], 0.0f, 1.0f), en_layer_act[i] * 0.97f);
 }
 
-/* the Lead's own delay: a dotted eighth, ping-pong (left, then right twice as late), darkened and slowly wobbling;
- * half the rate, to spare the RAM */
-#define LDL_N 16384u
+/* the Lead's own delay: a dotted eighth, bouncing (right at half the time, left at the whole), darkened and slowly
+ * wobbling. The RAM is nearly full: a quarter of the rate, a byte a sample (square-root companded), ~0.5 s */
+#define LDL_N 5600u
+static float ldl_read(const int8_t *line, uint32_t w, float back)
+{
+    const uint32_t i = (uint32_t)back;
+    const float f = back - (float)i;
+    const uint32_t k = (w + LDL_N - i) % LDL_N;
+    float x = (float)line[k] * (1.0f / 127.0f), y = (float)line[(k + LDL_N - 1u) % LDL_N] * (1.0f / 127.0f);
+    x *= x < 0.0f ? -x : x;
+    y *= y < 0.0f ? -y : y;
+    return 4.0f * (x + (y - x) * f);
+}
 static void lead_delay(float in, float amt, float *l, float *r)
 {
-    static int16_t line[LDL_N];
+    static int8_t line[LDL_N];
     static uint32_t w, ph;
-    static float d = 8000.0f, lp, acc, wob, dir = 1.0f, ol, or_, pl, pr;
-    acc += 0.5f * in;
-    if ((ph ^= 1u) == 0u) {
-        float t = 1.5f * step_len, x, y, f;
-        uint32_t i, k;
-        while (t > (float)(LDL_N / 2u - 64u))
+    static float d = 3000.0f, lp, acc, wob, dir = 1.0f, ol, or_, pl, pr;
+    acc += 0.25f * in;
+    ph = (ph + 1u) & 3u;
+    if (ph == 0u) {
+        float t = 0.75f * step_len, x, y, v;
+        while (t > (float)(LDL_N - 64u))
             t *= 0.5f;
-        d += (t - d) * 0.0005f;
-        wob += dir * 0.00006f;                   /* a triangle, ~0.2 Hz */
+        d += (t - d) * 0.001f;
+        wob += dir * 0.00012f;                   /* a triangle, ~0.3 Hz */
         if (wob > 1.0f || wob < -1.0f)
             dir = -dir;
-        f = d + 24.0f * amt * wob;
-        i = (uint32_t)f;
-        f -= (float)i;
-        x = (float)line[(w - i) & (LDL_N - 1u)] * (1.0f - f) + (float)line[(w - i - 1u) & (LDL_N - 1u)] * f;
-        k = (w - 2u * i) & (LDL_N - 1u);
-        y = (float)line[k];
-        x *= 1.0f / 8000.0f;
-        y *= 1.0f / 8000.0f;
-        lp += 0.5f * (x - lp);
+        x = ldl_read(line, w, d + 12.0f * amt * wob);
+        y = ldl_read(line, w, 0.5f * d - 12.0f * amt * wob);
+        lp += 0.6f * (x - lp);
         lp = fm_flush(lp);
-        line[w & (LDL_N - 1u)] = (int16_t)(fm_clampf(acc + lp * (0.25f + 0.4f * amt), -4.0f, 4.0f) * 8000.0f);
-        w++;
+        v = fm_clampf((acc + lp * (0.25f + 0.4f * amt)) * 0.25f, -1.0f, 1.0f);
+        v = v < 0.0f ? -fm_sqrtf(-v) : fm_sqrtf(v);
+        line[w] = (int8_t)(v * 127.0f);
+        w = (w + 1u) % LDL_N;
         acc = 0.0f;
         pl = ol, pr = or_;
         ol = x, or_ = y;
-        *l = 0.5f * (pl + ol), *r = 0.5f * (pr + or_);
-    } else
-        *l = ol, *r = or_;
+    }
+    {
+        const float f = 0.25f * (float)ph;
+        *l = pl + (ol - pl) * f, *r = pr + (or_ - pr) * f;
+    }
 }
 
 static void render_chunk(int32_t *out, uint32_t n, float gain)

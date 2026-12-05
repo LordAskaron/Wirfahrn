@@ -2169,13 +2169,13 @@ static const struct {
     uint8_t d[4], c[4];
 } PROG[EN_NLCHORDS] = {
     {"Notte",     {0, 5, 2, 6}, {PC_9, PC_7, PC_9, PC_SUS}},
-    {"Strada",    {0, 6, 5, 6}, {PC_9, PC_9, PC_7, PC_SUS}},
-    {"Luce",      {0, 3, 5, 4}, {PC_9, PC_9, PC_7, PC_SUS}},
-    {"Orizzonte", {5, 6, 0, 2}, {PC_7, PC_9, PC_9, PC_7}},
-    {"Giro",      {0, 3, 6, 2}, {PC_7, PC_7, PC_9, PC_7}},
-    {"Nebulosa",  {0, 2, 3, 5}, {PC_9, PC_7, PC_SUS, PC_7}},
-    {"Marea",     {0, 1, 0, 6}, {PC_SUS, PC_7, PC_9, PC_9}},
-    {"Discesa",   {0, 6, 5, 4}, {PC_7, PC_9, PC_7, PC_SUS}},
+    {"Strada",    {3, 0, 6, 4}, {PC_9, PC_9, PC_7, PC_SUS}},
+    {"Luce",      {5, 3, 0, 4}, {PC_9, PC_7, PC_9, PC_SUS}},
+    {"Orizzonte", {1, 4, 0, 5}, {PC_7, PC_SUS, PC_9, PC_7}},
+    {"Giro",      {2, 5, 1, 4}, {PC_7, PC_9, PC_7, PC_SUS}},
+    {"Nebulosa",  {4, 2, 3, 0}, {PC_7, PC_7, PC_9, PC_9}},
+    {"Marea",     {6, 0, 1, 0}, {PC_9, PC_SUS, PC_7, PC_9}},
+    {"Discesa",   {0, 6, 5, 4}, {PC_SUS, PC_9, PC_7, PC_7}},
 };
 static int ld_chord;                             /* the keys' progression + 1 (0: single notes) */
 const char *en_lead_chord_name(int i) { return PROG[(unsigned)i < EN_NLCHORDS ? i : 0].name; }
@@ -2188,16 +2188,21 @@ static void ld_prog_notes(int p, int d, int *v)
     static const uint8_t MAJ[7] = {0, 2, 4, 5, 7, 9, 11}, MIN[7] = {0, 2, 3, 5, 7, 8, 10};
     static const uint8_t OFF[3][4] = {{0, 2, 4, 6}, {0, 2, 4, 8}, {0, 3, 4, 8}};
     const int k = (d % 4 + 4) % 4, g = d < 0 ? 0 : d > 15 ? 3 : d / 4, root = par[P_ROOT] % 12;
-    const int lo = 55 + root + 12 * par[P_LOCT] + 4 * g, deg = PROG[p].d[k];
+    const int lo = 55 + root + 12 * par[P_LOCT] + 4 * g;
+    int deg = PROG[p].d[k];
     int sc[7], i, j;
     for (i = 0; i < 7; i++)                      /* (a shorter scale: its parent major or minor) */
         sc[i] = nsteps == 7 ? steps[i] : (pool >> 3 & 1u) ? MIN[i] : MAJ[i];
+    if ((sc[(deg + 4) % 7] - sc[deg] + 12) % 12 == 6)
+        deg = (deg + 5) % 7;                     /* (no diminished chord: the one a third below) */
     for (i = 0; i < 4; i++) {
         int pc = sc[(deg + OFF[PROG[p].c[k]][i]) % 7];
         if (i == 3 && (pc - sc[deg] + 12) % 12 == 1)
             pc = sc[(deg + 6) % 7];              /* (no flat ninth: the 7th) */
         v[i] = lo + (root + pc - lo % 12 + 24) % 12;
-        for (j = i; j > 0 && v[j] < v[j - 1]; j--) {
+        if (!i)
+            v[i] -= 12;                          /* (the chord's root in the bass: each chord told apart) */
+        for (j = i; j > 1 && v[j] < v[j - 1]; j--) {
             const int x = v[j];
             v[j] = v[j - 1];
             v[j - 1] = x;

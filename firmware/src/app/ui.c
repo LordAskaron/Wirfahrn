@@ -86,7 +86,7 @@ static const char *const LANE_NAME[EN_NDRUM] = {"Steps", "Steps 2", "Octaves", "
 static int lane_seq(int d) { return d == 1 || d == 3; }   /* (a lane's sequence: its accents, its chance) */
 _Static_assert(P_NPARAMS <= K_LEDS, "the knobs' own codes must come after the parameters");
 static const uint16_t VIEW_KNOB[NVIEWS][4] = {
-    {K_FILTER, P_EVOLVE, P_MOTION, P_DRIFT},
+    {K_FILTER, P_EVOLVE, P_TEMPO, P_DRIFT},
     {P_PEDAL, P_CRES, P_PHASER, P_CATT},          /* (BERLIN) the Drone */
     {P_DENSITY, P_SEQOCT, P_SEQLEN, P_SEQGRID},  /* the Sequence */
     {P_LDENS, P_LOCT, P_GLIDE, P_VIB},           /* (the Lead) */
@@ -115,7 +115,7 @@ static const uint16_t VIEW_KNOB[NVIEWS][4] = {
     {P_MW4, P_MT4, P_MR4, P_MI4},                /* the Atmosphere's Move (SAVE, a third time) */
 };
 static const char *const KNOB_LABEL[NVIEWS][4] = {
-    {"Filter", "Evolve", "Motion", "Drift"},
+    {"Filter", "Evolve", "Tempo", "Drift"},
     {"Pedal", "Reso", "Phaser", "Attack"},
     {"Density", "Octave", "Length", "Grid"},
     {"Phrases", "Octave", "Glide", "Vibrato"},
@@ -146,7 +146,7 @@ static const char *const KNOB_LABEL[NVIEWS][4] = {
  * rule's 228 px, and every view has its row: the host's expect helpfit) */
 _Static_assert(NVIEWS == 26, "a view added: its KNOB_HELP row too");
 static const char *const KNOB_HELP[NVIEWS][4] = {   /* (BERLIN's, a row a view, V_DUB .. V_ARC) */
-    {"Down shuts, up opens; Off mid", "How often a step changes", "How much, and the sections' pace", "Bars before the chord moves on"},
+    {"Down shuts, up opens; Off mid", "How often a step changes", "The tempo, in bpm", "Bars before the chord moves on"},
     {"The root an octave under", "The filter's resonance", "The slow phaser's depth", "How slowly the chord swells in"},
     {"How many of the steps sound", "Two octaves down to two up", "Steps before it returns", "Eighths, or sixteenths"},
     {"How often it plays a phrase", "Two octaves down to one up", "How long it slides, note to note", "How deep the late vibrato"},
@@ -1169,6 +1169,7 @@ static void level_turn(int l, int32_t e)         /* SELECT on a layer's page: it
     say(LAYER_NAME[l], t);
     oct_show(l);
 }
+static int ch_i;                                 /* the keys' progression + 1 (0: single notes) */
 static void lead_turn(int32_t e)                 /* SELECT on HOME: the Lead presets, round */
 {
     static int cur, piece = -1;
@@ -1549,12 +1550,8 @@ static void input(void)
                     ;
                 if (st < 16 && down)
                     en_lead_key(st, 1);          /* (its release sent above) */
-                else if (down && (black_of(i) == 0 || black_of(i) == 1)) {   /* the first two black keys: the
-                                                        * keys' progression, back and on, round through single notes; it stays */
-                    static int ch_i;                   /* (0: single notes; else the chord + 1) */
-                    ch_i = (ch_i + (black_of(i) ? 1 : EN_NLCHORDS)) % (EN_NLCHORDS + 1);
-                    en_lead_chord(ch_i - 1);
-                    say("PROG", ch_i ? en_lead_chord_name(ch_i - 1) : "single");
+                else if (down && (black_of(i) == 0 || black_of(i) == 1)) {
+                    /* (the first two black keys: free; the progressions are ALGORITHM's, on HOME) */
                 } else if (down && black_of(i) >= 0) {   /* the black keys: their effects (spec 13) */
                     black_set(black_of(i), 1);
                     say(BLACK_NAME[black_of(i)], 0);
@@ -1589,13 +1586,11 @@ static void input(void)
             }
         } else if (vp >= 0) {
             set_voice(vp, proj.par[vp] + (int)e);   /* (every detent: a quick turn comes as several at once) */
-        } else if (ui.view == V_DUB) {           /* HOME: the tempo, 1 bpm a detent */
-            char t[8];
-            knob_set(P_TEMPO, proj.par[P_TEMPO] + (int)e);
-            itoa_u((uint32_t)proj.par[P_TEMPO], t);
-            say("TEMPO", t);
-            mark_dirty();
-        }                                        /* (elsewhere: nothing; the scope and the spectrum are gone) */
+        } else if (ui.view == V_DUB) {           /* HOME: the keys' progression, round through single notes */
+            ch_i = ((ch_i + (int)(e % (EN_NLCHORDS + 1))) % (EN_NLCHORDS + 1) + EN_NLCHORDS + 1) % (EN_NLCHORDS + 1);
+            en_lead_chord(ch_i - 1);
+            say("PROG", ch_i ? en_lead_chord_name(ch_i - 1) : "single");
+        }                                        /* (elsewhere: nothing) */
         ui.turn_t = plat_ms();
     }
     if ((e = plat_enc(EN_PRESET)) != 0) {
@@ -2377,16 +2372,16 @@ static void draw_road(uint32_t now)              /* HOME, below: the motorway ac
         dt = 0;
     if (en_playing) {                            /* (the traffic drives on when we stand: one at 240 px a second, one
                                                   * at 60; ours is Motion * 2) */
-        const int32_t ours = (int32_t)proj.par[P_MOTION] * 2;
+        const int32_t ours = (int32_t)proj.par[P_TEMPO];
         car_a = (uint32_t)((int32_t)car_a + (int32_t)dt * (240 - ours) + 560000) % 560000u;
         car_b = (uint32_t)((int32_t)car_b + (int32_t)dt * (60 - ours) + 740000) % 740000u;
     }
     if (en_playing) {
-        road += dt * (uint32_t)proj.par[P_MOTION] * 512u / 1000u;    /* Motion's speed: 2 px a second a step */
+        road += dt * (uint32_t)proj.par[P_TEMPO] * 256u / 1000u;    /* the tempo's speed: a px a second a bpm */
         beat = (beat + dt * (uint32_t)proj.par[P_TEMPO]) % 60000u;
     }
     px = road >> 8;
-    bob = en_playing && proj.par[P_MOTION] ? (int32_t)(road >> 12 & 1u) : 0;
+    bob = en_playing ? (int32_t)(road >> 12 & 1u) : 0;
     for (i = 0; i < 7; i++) {                                        /* the far trees, small and slow */
         static const uint8_t AT[7] = {5, 38, 66, 121, 150, 197, 236}, TALL[7] = {16, 12, 19, 14, 18, 11, 15};
         road_tree((int32_t)((AT[i] + 280u - (px / 4u) % 280u) % 280u) - 20, 104, TALL[i], 9,
@@ -3004,8 +2999,8 @@ static void draw_knobs(void)
     if (dens_knob(ui.view) >= 0)
         h = hash(h, (uint32_t)(dens_dot() + 1000));   /* (Density's dot moving) */
     for (i = 0; i < 4; i++)
-        if (VIEW_KNOB[ui.view][i] == P_MOTION)   /* (the speedometer: drawn again as it rolls) */
-            h = hash(h, car_drive(knob_get(P_MOTION)));
+        if (VIEW_KNOB[ui.view][i] == P_TEMPO && ui.view == V_DUB)   /* (the speedometer: drawn again as it rolls) */
+            h = hash(h, car_drive(en_playing ? knob_get(P_TEMPO) * 2 / 3 : 0));
     if (h == ui.sig[2])
         return;
     ui.sig[2] = h;
@@ -3069,8 +3064,8 @@ static void draw_knobs(void)
             int n = hi - lo + 1, j, pw = n > 6 ? 3 : n > 4 ? 6 : 9, gap = n > 6 ? 2 : 3, w0 = n * (pw + gap) - gap;
             for (j = 0; j < n; j++)
                 cv_round(cx - w0 / 2 + j * (pw + gap), 33, pw, 8, 2, j == v - lo ? fill : K_LINE);
-        } else if (k == P_MOTION) {
-            speedo(cx, v, fill);
+        } else if (k == P_TEMPO && ui.view == V_DUB) {
+            speedo(cx, v - lo, fill);
         } else if (k != K_CPU) {
             arc(cx, 37, 12, hi > lo ? (float)(v - lo) / (float)(hi - lo) : 0.0f, K_LINE, fill, bg, lo < 0);
             {   /* (a knob the music moves: the filter motion's, Density's drift: where the sound is now, as a second arc inside the

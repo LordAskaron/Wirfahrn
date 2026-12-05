@@ -3782,16 +3782,27 @@ static void sp_hill(int32_t cx, int32_t top, int32_t half, int32_t oy, uint16_t 
 {
     sp_dome(cx, top - oy, half, 134 - top, c);
 }
-static void sp_fir(int32_t cx, int32_t y, int32_t oy)          /* a fir by the road; y: its foot */
+static void sp_fir(int32_t cx, int32_t y, int32_t oy)          /* a fir by the road; y: its foot. Seven tiers of
+                                                              * drooping boughs, lit from the right (the sun) */
 {
+    const uint16_t lit = RGB(52, 128, 74), mid = RGB(28, 96, 60), deep = RGB(12, 58, 42);
     int32_t i, j;
     y -= oy;
-    cv_rect(cx - 3, y - 12, 7, 13, RGB(100, 68, 42));
-    for (j = 0; j < 3; j++)                                     /* three tiers of boughs */
-        for (i = 0; i < 28; i++) {
-            const int32_t w = 1 + i * (19 - j * 3) / 27;
-            cv_rect(cx - w, y - 80 + (2 - j) * 20 + i, 2 * w + 1, 1, RGB(22, 82, 52));
+    cv_rect(cx - 3, y - 12, 7, 13, RGB(104, 72, 46));
+    cv_rect(cx - 3, y - 12, 3, 13, RGB(70, 48, 34));
+    cv_rect(cx, y - 86, 1, 8, mid);                             /* the tip */
+    for (j = 0; j < 7; j++) {
+        const int32_t top = y - 81 + j * 10, wmax = 6 + j * 5 / 2;
+        for (i = 0; i < 13; i++) {
+            const int32_t w = 1 + i * wmax / 12;
+            cv_rect(cx - w, top + i, w, 1, mid);
+            cv_rect(cx, top + i, w + 1, 1, lit);
+            if (i < 3 && j)                                     /* the shade under the tier above */
+                cv_rect(cx - w, top + i, 2 * w + 1, 1, deep);
         }
+        for (i = -wmax; i <= wmax; i += 4)                      /* the ragged ends of the boughs */
+            cv_rect(cx + i - 1, top + 13, 2, 1 + (i == -wmax || i + 4 > wmax), i < 0 ? deep : mid);
+    }
 }
 
 static void splash_band(int f, int32_t oy)
@@ -3810,25 +3821,30 @@ static void splash_band(int f, int32_t oy)
     cv_round(186 - f / 6, 31 - oy, 18, 9, 4, RGB(244, 248, 255));
     cv_round(112 - f / 8, 8 - oy, 24, 5, 2, RGB(228, 240, 255));
 
-    /* far off, two green hills; the sun coming out from behind the right one */
-    for (y = -14; y <= 14; y++) {
-        const int32_t w = (int32_t)fm_sqrtf((float)(210 - y * y));
-        cv_rect(212 - w, 68 + y - oy, 2 * w + 1, 1, RGB(255, 214, 70));
+    /* far off, two green hills; the sun behind the right one, its rays coming out around it */
+    {
+        static const int8_t RAY[][2] = {{-64, 0}, {-55, -32}, {-32, -55}, {0, -64}, {32, -55}, {55, -32},
+                                        {64, 0}, {55, 32}};
+        int i, r;
+        for (i = 0; i < 8; i++)
+            for (r = 19; r < ((i & 1) ? 29 : 35); r++)
+                cv_rect(204 + RAY[i][0] * r / 64, 80 + RAY[i][1] * r / 64 - oy, 2, 2, RGB(255, 226, 110));
     }
-    cv_rect(0, 99 - oy, 240, 13, RGB(112, 164, 132));
+    for (y = -15; y <= 15; y++) {
+        const int32_t w = (int32_t)fm_sqrtf((float)(240 - y * y));
+        cv_rect(204 - w, 80 + y - oy, 2 * w + 1, 1, RGB(255, 214, 70));
+    }
+    cv_rect(0, 99 - oy, 240, 19, RGB(112, 164, 132));
     sp_hill(48, 70, 78, oy, RGB(86, 160, 104));
     sp_hill(158, 62, 66, oy, RGB(70, 142, 92));
 
-    /* the valley beyond the crest, below the horizon: the road drops out of sight */
-    cv_rect(0, SP_HZ - oy, 240, 128, RGB(112, 164, 132));
-    cv_rect(0, SP_HZ + 8 - oy, 240, 120, RGB(88, 146, 104));
-    for (y = 108; y < SP_HZ + (int32_t)(128.0f * SP_CREST); y++) {   /* past the dip the road goes on, lower down:
-                                                              * narrower than at the crest, up to the horizon */
-        const float d = (float)(y - 108) / 22.0f, cx = sp_x(-10.0f, SP_CREST) - 10.0f * (1.0f - d);
-        const float w = 1.5f + 13.0f * d;
+    /* the valley beyond the crest: the horizon at y 117, and the road going on to it, lower down, dead straight:
+     * narrower than at the crest, and never above the horizon */
+    cv_rect(0, 117 - oy, 240, 123, RGB(88, 146, 104));
+    for (y = 117; y < SP_HZ + (int32_t)(128.0f * SP_CREST); y++) {
+        const float cx = sp_x(-10.0f, SP_CREST), w = 4.0f + (float)(y - 117) * 0.8f;
         sp_span(cx - w, cx + w, y, oy, road);
-        if (w > 5.0f)
-            sp_span(cx, cx + 1.0f, y, oy, rail);
+        sp_span(cx, cx + 1.0f, y, oy, rail);
     }
 
     /* the ground, the two carriageways, line by line, from the crest on */
@@ -3854,7 +3870,6 @@ static void splash_band(int f, int32_t oy)
         cv_rect(y, 86 - oy, 1, 5, shade);
     cv_rect(0, 86 - oy, 240, 1, shade);
     cv_rect(30, 101 - oy, 6, 30, shade);
-    cv_rect((int32_t)sp_x(-52.0f, SP_CREST) - 2, 101 - oy, 4, 28, shade);
     cv_rect(180, 101 - oy, 6, 30, shade);
 
     /* the guard rail between the two ways: the beam, then its posts coming on */
@@ -3876,15 +3891,15 @@ static void splash_band(int f, int32_t oy)
             sp_oncoming(t, oy);
     }
 
-    sp_fir(215, 170, oy);                                       /* beside our right-hand lane */
+    sp_fir(216, 174, oy);                                       /* beside our right-hand lane */
 
-    /* ours, grey, in the overtaking lane, drawing just ahead of the white one in the right-hand lane */
+    /* the white one ahead in the right-hand lane; ours, grey, in the overtaking lane, still behind, gaining on it */
     {
         const float lead = f > 30 ? 1.0f : (float)f / 30.0f;
-        const float t = 0.76f - 0.09f * lead;                    /* ours: from just behind to just ahead */
-        sp_beetle((int32_t)sp_x(96.0f, 0.76f), SP_HZ + (int32_t)(128.0f * 0.76f), oy, 53,
+        const float t = 0.90f - 0.12f * lead;
+        sp_beetle((int32_t)sp_x(96.0f, 0.62f), SP_HZ + (int32_t)(128.0f * 0.62f), oy, 43,
                   RGB(232, 234, 238), RGB(255, 255, 255), RGB(142, 148, 160));
-        sp_beetle((int32_t)sp_x(8.0f, t), SP_HZ + (int32_t)(128.0f * t) + (f & 1), oy, (int32_t)(70.0f * t),
+        sp_beetle((int32_t)sp_x(6.0f, t), SP_HZ + (int32_t)(128.0f * t) + (f & 1), oy, (int32_t)(70.0f * t),
                   RGB(166, 172, 184), RGB(206, 210, 220), RGB(104, 110, 124));
     }
 

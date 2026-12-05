@@ -3699,11 +3699,11 @@ void ui_input_only(void) { input(); }
  * horizon, 1: 128 lines below it), is on the screen at sp_x(X, t). SP_CREST: the depth where the descent starts */
 #define SP_VX 104
 #define SP_HZ 112
-#define SP_CREST 0.2f
+#define SP_CREST 0.14f
 static float sp_x(float x, float t)
 {
     const float u = t < 1.0f ? 1.0f - t : 0.0f;
-    return (float)SP_VX + x * t - 66.0f * u * u;
+    return (float)SP_VX + x * t - 30.0f * u * u;
 }
 static void sp_span(float x0, float x1, int32_t y, int32_t oy, uint16_t c)
 {
@@ -3786,11 +3786,11 @@ static void sp_fir(int32_t cx, int32_t y, int32_t oy)          /* a fir by the r
 {
     int32_t i, j;
     y -= oy;
-    cv_rect(cx - 2, y - 7, 5, 8, RGB(100, 68, 42));
+    cv_rect(cx - 3, y - 12, 7, 13, RGB(100, 68, 42));
     for (j = 0; j < 3; j++)                                     /* three tiers of boughs */
-        for (i = 0; i < 16; i++) {
-            const int32_t w = 1 + i * (15 - j * 3) / 15;
-            cv_rect(cx - w, y - 45 + (2 - j) * 11 + i, 2 * w + 1, 1, RGB(22, 82, 52));
+        for (i = 0; i < 28; i++) {
+            const int32_t w = 1 + i * (19 - j * 3) / 27;
+            cv_rect(cx - w, y - 80 + (2 - j) * 20 + i, 2 * w + 1, 1, RGB(22, 82, 52));
         }
 }
 
@@ -3821,7 +3821,15 @@ static void splash_band(int f, int32_t oy)
 
     /* the valley beyond the crest, below the horizon: the road drops out of sight */
     cv_rect(0, SP_HZ - oy, 240, 128, RGB(112, 164, 132));
-    cv_rect(0, SP_HZ + 12 - oy, 240, 116, RGB(88, 146, 104));
+    cv_rect(0, SP_HZ + 8 - oy, 240, 120, RGB(88, 146, 104));
+    for (y = 108; y < SP_HZ + (int32_t)(128.0f * SP_CREST); y++) {   /* past the dip the road goes on, lower down:
+                                                              * narrower than at the crest, up to the horizon */
+        const float d = (float)(y - 108) / 22.0f, cx = sp_x(-10.0f, SP_CREST) - 10.0f * (1.0f - d);
+        const float w = 1.5f + 13.0f * d;
+        sp_span(cx - w, cx + w, y, oy, road);
+        if (w > 5.0f)
+            sp_span(cx, cx + 1.0f, y, oy, rail);
+    }
 
     /* the ground, the two carriageways, line by line, from the crest on */
     for (y = SP_HZ + (int32_t)(128.0f * SP_CREST); y < 240; y++) {
@@ -3839,15 +3847,15 @@ static void splash_band(int f, int32_t oy)
         }
     }
 
-    /* the flyover, close, over the crest */
-    cv_rect(0, 82 - oy, 240, 12, bridge);
-    cv_rect(0, 94 - oy, 240, 5, shade);
-    for (y = 4; y < 240; y += 12)
-        cv_rect(y, 75 - oy, 2, 7, shade);
-    cv_rect(0, 75 - oy, 240, 2, shade);
-    cv_rect(14, 99 - oy, 9, 41, shade);
-    cv_rect((int32_t)sp_x(-52.0f, SP_CREST) - 3, 99 - oy, 7, 39, shade);
-    cv_rect(190, 99 - oy, 9, 41, shade);
+    /* the flyover over the crest */
+    cv_rect(0, 91 - oy, 240, 7, bridge);
+    cv_rect(0, 98 - oy, 240, 3, shade);
+    for (y = 4; y < 240; y += 8)
+        cv_rect(y, 86 - oy, 1, 5, shade);
+    cv_rect(0, 86 - oy, 240, 1, shade);
+    cv_rect(30, 101 - oy, 6, 30, shade);
+    cv_rect((int32_t)sp_x(-52.0f, SP_CREST) - 2, 101 - oy, 4, 28, shade);
+    cv_rect(180, 101 - oy, 6, 30, shade);
 
     /* the guard rail between the two ways: the beam, then its posts coming on */
     for (y = SP_HZ + (int32_t)(128.0f * SP_CREST); y < 240; y++) {
@@ -3868,13 +3876,17 @@ static void splash_band(int f, int32_t oy)
             sp_oncoming(t, oy);
     }
 
-    sp_fir(204, 172, oy);                                       /* beside our right-hand lane */
+    sp_fir(215, 170, oy);                                       /* beside our right-hand lane */
 
-    /* the white one in the right-hand lane, about to be passed; ours, grey, in the overtaking lane */
-    sp_beetle((int32_t)sp_x(98.0f, 0.52f), 178 - (f > 30 ? 0 : (30 - f) / 8), oy, 38,
-              RGB(232, 234, 238), RGB(255, 255, 255), RGB(142, 148, 160));
-    sp_beetle(94, 229 + (f & 1) - (f > 30 ? 3 : f / 10), oy, 64,
-              RGB(166, 172, 184), RGB(206, 210, 220), RGB(104, 110, 124));
+    /* ours, grey, in the overtaking lane, drawing just ahead of the white one in the right-hand lane */
+    {
+        const float lead = f > 30 ? 1.0f : (float)f / 30.0f;
+        const float t = 0.76f - 0.09f * lead;                    /* ours: from just behind to just ahead */
+        sp_beetle((int32_t)sp_x(96.0f, 0.76f), SP_HZ + (int32_t)(128.0f * 0.76f), oy, 53,
+                  RGB(232, 234, 238), RGB(255, 255, 255), RGB(142, 148, 160));
+        sp_beetle((int32_t)sp_x(8.0f, t), SP_HZ + (int32_t)(128.0f * t) + (f & 1), oy, (int32_t)(70.0f * t),
+                  RGB(166, 172, 184), RGB(206, 210, 220), RGB(104, 110, 124));
+    }
 
     /* the title and the name, fading in on the sky */
     if (f >= 2)

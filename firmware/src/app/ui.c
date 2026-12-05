@@ -1322,7 +1322,6 @@ enum { NUDGE_EVOLVE, NUDGE_HAND, NUDGE_SHAKE };
  * up to an eighth of the range), SHAKE (held on: a new voice or kit, and every value a big step). Each value walks
  * from where it is, pulled back to the recipe: back as likely as it is far from it, always back from a quarter of
  * the range away */
-static uint8_t nudge_quiet;                      /* (HOME held on: the shakes all at once, said once, the page kept) */
 static void nudge(int layer, int how)
 {
     static const uint8_t SND[NNUDGE] = {V_CSND, V_PSND, V_BSND, V_DSND, V_SPACE, V_NSND};
@@ -1407,12 +1406,11 @@ static void nudge(int layer, int how)
         for (k = 0; (how == NUDGE_SHAKE ? " SHAKE" : " NUDGE")[k] && i < 15; k++)
             head[i++] = (how == NUDGE_SHAKE ? " SHAKE" : " NUDGE")[k];
         head[i] = 0;
-        if (!nudge_quiet)
-            say(head, t);
-        if (how != NUDGE_EVOLVE && !nudge_quiet) /* (yours, not Evolve's: a card in the middle too) */
+        say(head, t);
+        if (how != NUDGE_EVOLVE)                 /* (yours, not Evolve's: a card in the middle too) */
             card_show(head, t, how == NUDGE_SHAKE ? K_FROST : K_PULSE, how == NUDGE_SHAKE);
     }
-    if (!ui.perf && !nudge_quiet) {
+    if (!ui.perf) {
         if (SND[layer] == V_NSND && ui.view != V_NSND) {
             ui.noise_from = (uint8_t)ui.view;   /* (SAVE again goes back there) */
         }
@@ -1485,21 +1483,13 @@ static void input(void)
             nudge((int)i, NUDGE_SHAKE);
         }
     }
-    {   /* HOME's page, OCT+ held 2 s: the automatic generation on (with a shake of everything that shakes: the
-         * chord, the pings, the bass, the drums and the noise) or off */
+    {   /* HOME's page, OCT+ held 2 s: the automatic generation on or off; the preset's voices and values stay
+         * as they are (the shakes are the layers' own buttons') */
         const uint32_t m = 1u << B_OCTUP;
         if ((btn & m) && ui.view == V_DUB && !ui.perf && !(ui.btn_used & m) &&
             plat_ms() - ui.down_t[B_OCTUP] >= AUTO_HOLD) {
             ui.btn_used |= m;                    /* (its release no tap) */
             en_auto = !en_auto;
-            if (en_auto) {
-                static const uint8_t ALL[5] = {0, 1, 2, 3, 5};
-                int j;
-                nudge_quiet = 1;
-                for (j = 0; j < 5; j++)
-                    nudge(ALL[j], NUDGE_SHAKE);
-                nudge_quiet = 0;
-            }
             say("AUTO", en_auto ? "ON" : "OFF");
             card_show("AUTO", en_auto ? "ON" : "OFF", K_FROST, 1);
         }

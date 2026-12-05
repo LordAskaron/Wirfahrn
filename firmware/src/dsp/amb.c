@@ -2226,6 +2226,36 @@ static void ld_prog_notes(int p, int d, int *v)
     }
 }
 
+/* a black key in a progression: a chord on the key's own note (raw), voiced as the others. In the scale, the
+ * scale's seventh chord; off it (or a diminished one), a borrowed major chord with its ninth */
+static void ld_black_notes(int raw, int key, int *v)
+{
+    static const uint8_t MAJ[7] = {0, 2, 4, 5, 7, 9, 11}, MIN[7] = {0, 2, 3, 5, 7, 8, 10};
+    static const uint8_t BORROW[4] = {0, 4, 7, 14};
+    const int root = par[P_ROOT] % 12, rel = (raw - root + 120) % 12, g = key < 0 ? 0 : key / 7 > 3 ? 3 : key / 7;
+    const int lo = 55 + root + 12 * par[P_LOCT] + 4 * g;
+    int sc[7], iv[4], i, j, deg = -1;
+    for (i = 0; i < 7; i++) {
+        sc[i] = nsteps == 7 ? steps[i] : (pool >> 3 & 1u) ? MIN[i] : MAJ[i];
+        if (sc[i] == rel)
+            deg = i;
+    }
+    if (deg >= 0 && (sc[(deg + 4) % 7] - sc[deg] + 12) % 12 == 6)
+        deg = -1;
+    for (i = 0; i < 4; i++)
+        iv[i] = deg < 0 ? BORROW[i] : (sc[(deg + 2 * i) % 7] - sc[deg] + 12) % 12;
+    for (i = 0; i < 4; i++) {
+        v[i] = lo + (raw + iv[i] - lo % 12 + 24) % 12;
+        if (!i)
+            v[i] -= 12;
+        for (j = i; j > 1 && v[j] < v[j - 1]; j--) {
+            const int x = v[j];
+            v[j] = v[j - 1];
+            v[j - 1] = x;
+        }
+    }
+}
+
 /* a chord's degree in the key, from its name ("Am7" in D: "Vm"): the numeral of its root (a step of the key's
  * seven-note scale, a shorter scale's parent; off it, flatted), "m" a minor chord */
 const char *en_degree(const char *name, int root, uint32_t scale, char *buf)
@@ -3416,9 +3446,12 @@ static void lead_press(int id, int d, int raw)   /* raw: the note itself (-1: de
     ld_due = 0;
     ld_cap &= (uint8_t)~(CP_ANS | CP_NEXT);
     ld_key = (int16_t)id;
-    if (ld_chord && !(id >= EN_KEY_RAW && raw >= 0 && d < 0)) {
+    if (ld_chord) {
         int v[4], k;
-        ld_prog_notes(ld_chord - 1, d, v);
+        if (d < 0 && raw >= 0)                   /* (a black key) */
+            ld_black_notes(raw, id - EN_KEY_RAW, v);
+        else
+            ld_prog_notes(ld_chord - 1, d, v);
         lead_note(v[0]);
         if (lead.on) {
             for (k = 0; k < 3; k++)

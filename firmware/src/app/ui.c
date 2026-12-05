@@ -1047,8 +1047,14 @@ static void set_view(int v)
     ui.touched = -1;
 }
 
+static uint8_t kit_open;
 static void button(int b)
 {
+    if (b == B_HOME && kit_open) {               /* HOME: out of the drum view, to HOME */
+        kit_open = 0;
+        set_view(V_DUB);
+        return;
+    }
     int v;
     if (ui.perf && (b == B_HOME || b == B_ENV || b == B_ARP || b == B_LFO || b == B_SEQ || b == B_FX || b == B_GLO ||
                     b == B_SAVE || b == B_EDIT)) {   /* (1.3.0) a page's button leaves PERFORM: the keys the scale
@@ -1186,9 +1192,7 @@ static void lead_turn(int32_t e)                 /* SELECT on HOME: the Lead pre
 }
 /* the drum machine's grid: on the screen a while after an OCT tap, and while OCT- is held; K1 K2 K3 then mute the
  * kick, the snare, the hats */
-#define KIT_SHOW 3000u
 #define KIT_HOLD 350u
-static uint32_t kit_until;
 static int kit_page(void)                        /* where OCT is the drum machine's */
 {
     const int l = oct_layer(ui.view);
@@ -1198,7 +1202,7 @@ static int kit_held(void)
 {
     return (ui.btn >> B_OCTDN & 1u) && !(ui.btn >> B_OCTUP & 1u) && plat_ms() - ui.down_t[B_OCTDN] >= KIT_HOLD;
 }
-static int kit_up(void) { return kit_page() && !grid_up() && (plat_ms() < kit_until || kit_held()); }
+static int kit_up(void) { return kit_page() && !grid_up() && (kit_open || kit_held()); }
 static const char *const BASS_NAME[EN_NBASS] = {"ITALO", "ELECTRO", "KRAFTO", "JARRO", "TANGERINO"};
 static void bass_knob(int32_t e)                 /* K4: left mutes; right on, and on again the next line */
 {
@@ -1228,7 +1232,7 @@ static void kit_knob(int k, int32_t e)
         en_kit_mute = (uint8_t)(e < 0 ? en_kit_mute | bit : en_kit_mute & ~bit);
         say(WHAT[k], e < 0 ? "MUTED" : "ON");
     }
-    kit_until = plat_ms() + KIT_SHOW;
+    kit_open = 1;
     if (ui.btn >> B_OCTDN & 1u)
         ui.btn_used |= 1u << B_OCTDN;            /* (held and turned: its release no tap) */
 }
@@ -1241,11 +1245,11 @@ static void oct_step(int b)
         if (b == B_OCTUP) {
             en_kit = !en_kit;
             say("DRUMS", en_kit ? "ON" : "OFF");
-        } else {
+        } else if (kit_open) {                   /* (the view open: the next pattern; else only shown) */
             en_kit_pat = (uint8_t)((en_kit_pat + 1u) % EN_NKIT);
             say("DRUMS", PAT[en_kit_pat]);
         }
-        kit_until = plat_ms() + KIT_SHOW;
+        kit_open = 1;
         return;
     }
     k = LAYER_OCT[l];
@@ -1589,7 +1593,11 @@ static void input(void)
         } else if (ui.view == V_DUB) {           /* HOME: the keys' progression, round through single notes */
             ch_i = ((ch_i + (int)(e % (EN_NLCHORDS + 1))) % (EN_NLCHORDS + 1) + EN_NLCHORDS + 1) % (EN_NLCHORDS + 1);
             en_lead_chord(ch_i - 1);
-            say("PROG", ch_i ? en_lead_chord_name(ch_i - 1) : "single");
+            static char pt[48];
+            if (ch_i)
+                say("", en_prog_text(ch_i - 1, pt));
+            else
+                say("KEYS", "single");
         }                                        /* (elsewhere: nothing) */
         ui.turn_t = plat_ms();
     }
@@ -1981,6 +1989,23 @@ static int scr_layer(int v)                      /* a layer's own page (and the 
 static const char *chord_now(char *nm)          /* the chord's name, as the screen shows it ("Em7") */
 {
     int pcs[EN_NPAD + 1], k;
+    if (en_lead_nn >= 2) {                       /* the keys' notes, while held: their chord, or the two notes */
+        const int n = en_lead_nn < 5 ? en_lead_nn : 5;
+        int i, j = 0;
+        for (i = 0; i < n; i++)
+            pcs[i] = en_lead_notes[i] % 12;
+        if (n >= 3)
+            return en_chord_name(pcs, n, nm);
+        for (i = 0; i < n; i++) {
+            const char *c = EN_NOTE_NAME[pcs[i]];
+            if (i)
+                nm[j++] = ' ';
+            while (*c)
+                nm[j++] = *c++;
+        }
+        nm[j] = 0;
+        return nm;
+    }
     if (en_chord_slot >= 0 && proj.par[P_CQ0 + en_chord_slot])   /* a slot's: its own name */
         return slot_label(en_chord_slot, nm);
     pcs[0] = en_chord_root;
@@ -2753,6 +2778,9 @@ static void draw_main(void)
         }
         return;
     }
+    h = hash(h, en_lead_nn);
+    for (i = 0; i < en_lead_nn && i < 6; i++)
+        h = hash(h, en_lead_notes[i]);
     for (i = 0; i < EN_NPAD; i++)
         h = hash(h, en_chord[i]);
     for (i = 0; i < 6; i++)

@@ -180,7 +180,7 @@ void en_midi_out(uint32_t st, uint32_t d1, uint32_t d2);
 /* the voices: each layer's sounds (ALGORITHM on the layer's page) */
 #define EN_NCV 6                         /* (BERLIN) the Drone's voices: Organ, Strings, Horn, Saws, Glass, Choir (no FM
                                           * voices: the user's ear, 2026-10-30) */
-#define EN_NBV 15                        /* (BERLIN) the Lead's voices: Odyssey, Mini, Flute, Theremin, Synthi, then the
+#define EN_NBV 19                        /* (BERLIN) the Lead's voices: Odyssey, Mini, Flute, Theremin, Synthi, then the
                                           * three FM voices (the voices batch, item 5): FM Lead, FM Reed, FM Brass, then Choir
                                           * (2026-10-31: the Drone's formant choir as a voice: Tone is its vowel), then
                                           * Piano (sampled: Umeda's) */
@@ -396,6 +396,8 @@ void en_piece(int i, int16_t *par, uint16_t *pool);
 #define EN_NLEADS 12                     /* the Lead presets (SELECT on HOME) */
 #define EN_NLCHORDS 8                    /* the keys' chord progressions (the first two black keys) */
 const char *en_lead_chord_name(int i);
+extern volatile uint8_t en_lead_notes[6], en_lead_nn;   /* the notes the keys sound together */
+const char *en_prog_text(int p, char *buf);
 void en_lead_chord(int i);               /* the white keys play chord i; -1: single notes */
 #define EN_NLPAR 10                      /* what each sets */
 const char *en_lead_name(int i);

@@ -6634,8 +6634,24 @@ void en_kit_rows(int pat, uint16_t r[4])
         r[k] = R[(unsigned)pat % EN_NKIT][k];
 }
 static float kit_sine(float p) { float x = 2.0f * p - 1.0f; return 4.0f * x * (1.0f - (x < 0 ? -x : x)); }
+/* the drum machine's sounds, SELECT's on its page: its own, then in the manner of the 707, the 808, the 909, the
+ * LinnDrum and (for its bass, with a small kit) the 303. All synthesized: no samples */
+volatile uint8_t en_kit_snd;
+static const struct {
+    float kf, kend, kslide, kdec, kdrv, kg;      /* kick: from, to (Hz), the fall, the decay, the drive, level */
+    float sf, stone, snoise, sdec, slen, sg;     /* snare: tone (Hz), tone and noise, decay, length (s), level */
+    float hdec, hopen, hmet, hlp, hg;            /* hats: decays closed and open, metal (squares), low-pass, level */
+} KIT_SND[EN_NSND] = {
+    {170, 48, .0015f, .99972f, 2.2f, .20f, 190, .8f, .72f, .9988f, .24f, .09f, .9965f, .99975f, 0.0f, 1.0f, .035f},
+    {150, 55, .0022f, .99945f, 1.8f, .21f, 220, .7f, .80f, .99935f, .16f, .095f, .9955f, .99960f, .4f, .8f, .040f},
+    {110, 46, .0030f, .99993f, 1.1f, .25f, 180, 1.1f, .45f, .99925f, .20f, .085f, .9960f, .99978f, 1.0f, .9f, .036f},
+    {260, 50, .0020f, .99975f, 2.8f, .21f, 200, .75f, .95f, .99945f, .28f, .095f, .9970f, .99980f, .35f, 1.0f, .042f},
+    {130, 58, .0018f, .99950f, 1.5f, .22f, 165, .95f, .65f, .99930f, .22f, .105f, .9962f, .99965f, 0.0f, .5f, .052f},
+    {140, 52, .0025f, .99955f, 1.6f, .19f, 240, .6f, .70f, .99900f, .12f, .080f, .9940f, .99955f, .8f, .9f, .034f}};
 static void kit_render(int32_t *out, uint32_t n, float gain)
 {
+    const int sd = en_kit_snd % EN_NSND;
+    static float mp[3], nlp;
     static float kp, ke, kf, se, sp, he, hz;
     static int st = 1000000, ht, wait, accent;
     static uint8_t hit;
@@ -6676,30 +6692,42 @@ static void kit_render(int32_t *out, uint32_t n, float gain)
         int32_t a;
         if (hit && wait-- <= 0) {
             hit = (uint8_t)(hit & ~(en_kit_mute | (en_kit_mute & 4u) << 1));
-            if (hit & 1u) { ke = 1.0f; kf = 170.0f; kp = 0.0f; }
+            if (hit & 1u) { ke = 1.0f; kf = KIT_SND[sd].kf; kp = 0.0f; }
             if (hit & 2u) { se = 1.0f; st = 0; sp = 0.0f; }
-            if (hit & 4u) { he = 1.0f; ht = accent; hd = hit & 8u ? 0.99975f : 0.9965f; }
+            if (hit & 4u) { he = 1.0f; ht = accent; hd = hit & 8u ? KIT_SND[sd].hopen : KIT_SND[sd].hdec; }
             hit = 0;
         }
         rnd = rnd * 1664525u + 1013904223u;
         w = (float)(int32_t)rnd * (1.0f / 2147483648.0f);
         kp += kf / EN_SR; if (kp >= 1.0f) kp -= 1.0f;
-        kf += (48.0f - kf) * 0.0015f;
-        k = kit_sine(kp) * ke * 2.2f;                      /* driven into a clip: hard */
+        kf += (KIT_SND[sd].kend - kf) * KIT_SND[sd].kslide;
+        k = kit_sine(kp) * ke * KIT_SND[sd].kdrv;                      /* driven into a clip: hard */
         k = k > 1.0f ? 1.0f : k < -1.0f ? -1.0f : k;
-        ke *= 0.99972f;
-        if (st < (int)(0.24f * EN_SR)) {                   /* the gate: a held tail, cut off short */
-            sp += 190.0f / EN_SR; if (sp >= 1.0f) sp -= 1.0f;
-            sn = w * (0.28f + 0.72f * se) + kit_sine(sp) * se * se * 0.8f;
-            if (st > (int)(0.22f * EN_SR))
-                sn *= ((int)(0.24f * EN_SR) - st) / (0.02f * EN_SR);
-            se *= 0.9988f;
+        ke *= KIT_SND[sd].kdec;
+        if (st < (int)(KIT_SND[sd].slen * EN_SR)) {                   /* the gate: a held tail, cut off short */
+            sp += KIT_SND[sd].sf / EN_SR; if (sp >= 1.0f) sp -= 1.0f;
+            sn = w * (0.28f * KIT_SND[sd].snoise + KIT_SND[sd].snoise * 0.72f * se) + kit_sine(sp) * se * se * KIT_SND[sd].stone;
+            if (st > (int)((KIT_SND[sd].slen - 0.02f) * EN_SR))
+                sn *= ((int)(KIT_SND[sd].slen * EN_SR) - st) / (0.02f * EN_SR);
+            se *= KIT_SND[sd].sdec;
             st++;
         }
-        h = (w - hz) * he * (ht ? 0.7f : 1.0f);
-        hz = w;
+        {   /* the hats: noise, or (metal) three squares out of tune; high-passed, then softened */
+            float src = w, m = 0.0f;
+            int j;
+            static const float MHZ[3] = {3171.0f, 4707.0f, 7193.0f};
+            for (j = 0; j < 3; j++) {
+                mp[j] += MHZ[j] / EN_SR;
+                if (mp[j] >= 1.0f) mp[j] -= 1.0f;
+                m += mp[j] < 0.5f ? 0.45f : -0.45f;
+            }
+            src += (m - w) * KIT_SND[sd].hmet;
+            nlp += KIT_SND[sd].hlp * ((src - hz) - nlp);
+            hz = src;
+            h = nlp * he * (ht ? 0.7f : 1.0f);
+        }
         he *= hd;
-        v = (k * 0.20f + sn * 0.09f + h * 0.035f) * gain * 8388608.0f;
+        v = (k * KIT_SND[sd].kg + sn * KIT_SND[sd].sg + h * KIT_SND[sd].hg) * gain * 8388608.0f;
         a = (int32_t)v;
         out[2 * i] += a;
         out[2 * i + 1] += a;
@@ -6740,11 +6768,22 @@ static void bass_render(int32_t *out, uint32_t n, float gain)
                                  92.50f, 98.00f, 103.83f, 110.00f, 116.54f, 123.47f};
     static float ph, inc, env, fenv, amp, z1, z2;
     static uint32_t seen = ~0u;
-    const int p = en_bass_pat % EN_NBASS;
+    /* the kits' own basses (the first: the line's): pulse, floor, sweep, decays; damping (0: no resonance), glide */
+    static const struct { float pw, lo, sweep, dec, fdec, damp, glide; } BS[EN_NSND] = {
+        {0}, {0.5f, 0.045f, 0.12f, 0.99968f, 0.9990f, 0.0f, 1.0f},       /* 707: a round square */
+        {2.0f, 0.016f, 0.02f, 0.99992f, 0.9990f, 0.0f, 0.004f},          /* 808: a long sine, sliding in */
+        {0.0f, 0.040f, 0.30f, 0.99970f, 0.9988f, 0.6f, 1.0f},            /* 909: a hard saw */
+        {0.3f, 0.050f, 0.18f, 0.99960f, 0.9986f, 0.9f, 1.0f},            /* Linn: a plucked pulse */
+        {0.0f, 0.022f, 0.32f, 0.99975f, 0.9992f, 0.16f, 0.003f}};        /* 303: the saw squelching, gliding */
+    static float cur, lp, bp;
+    const int p = en_bass_pat % EN_NBASS, sd = en_kit_snd % EN_NSND;
+    const float pw = sd ? BS[sd].pw : V[p].pw, lo = sd ? BS[sd].lo : V[p].lo, sweep = sd ? BS[sd].sweep : V[p].sweep,
+                dec = sd ? BS[sd].dec : V[p].dec, fdec = sd ? BS[sd].fdec : V[p].fdec,
+                damp = sd ? BS[sd].damp : 0.0f, glide = sd ? BS[sd].glide : 1.0f;
     uint32_t i;
     if (!en_playing || !en_kit || !en_bass_on) {
         seen = en_playing ? sixteenth : ~0u;
-        env = fenv = amp = z1 = z2 = 0.0f;
+        env = fenv = amp = z1 = z2 = lp = bp = cur = 0.0f;
         return;
     }
     if (sixteenth != seen && sixteenth) {
@@ -6759,14 +6798,24 @@ static void bass_render(int32_t *out, uint32_t n, float gain)
     for (i = 0; i < n; i++) {
         float w, f;
         int32_t a, k;
-        ph += inc; if (ph >= 1.0f) ph -= 1.0f;
-        w = V[p].pw > 0.0f ? (ph < V[p].pw ? 0.8f : -0.8f) : 2.0f * ph - 1.0f;
-        f = V[p].lo + V[p].sweep * fenv;
-        z1 += f * (w - z1);
-        z2 += f * (z1 - z2);
+        cur += (inc - cur) * (cur > 0.0f ? glide : 1.0f);
+        ph += cur; if (ph >= 1.0f) ph -= 1.0f;
+        w = pw > 1.0f ? kit_sine(ph) * 1.2f : pw > 0.0f ? (ph < pw ? 0.8f : -0.8f) : 2.0f * ph - 1.0f;
+        f = lo + sweep * fenv;
+        if (pw > 1.0f)
+            z1 = z2 = w;
+        else if (damp > 0.0f) {                  /* (resonant: a state-variable low-pass) */
+            lp += f * bp;
+            bp += f * (w - lp - damp * bp);
+            lp = fm_flush(lp), bp = fm_flush(bp);
+            z2 = fm_clampf(lp * (damp < 0.3f ? 0.7f : 1.0f), -1.6f, 1.6f);
+        } else {
+            z1 += f * (w - z1);
+            z2 += f * (z1 - z2);
+        }
         amp += (env - amp) * 0.02f;                       /* (no click at a note's start) */
-        env *= V[p].dec;
-        fenv *= V[p].fdec;
+        env *= dec;
+        fenv *= fdec;
         a = (int32_t)(z2 * amp * 0.16f * gain * 8388608.0f);
         for (k = 0; k < 2; k++) {
             int32_t v = out[2 * i + k] + a;

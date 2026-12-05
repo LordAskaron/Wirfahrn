@@ -17,6 +17,7 @@ L'elenco completo di origini e licenze è in [LICENSING.md](LICENSING.md).
 - **Polifonia** fino a sei note.
 - **Progressioni di accordi**: otto, scelte con ALGORITHM in HOME (mostrate come gradi); i tasti bianchi le suonano.
 - **Lead solo su richiesta**: frasi e risposte automatiche spente all'accensione (in HOME, OCT+ tenuto 2 secondi le accende, con un rimescolamento di tutti i livelli, o le spegne).
+- **Kit sonori**: nella pagina batteria SELECT cicla tra Wirfahrn, 707, 808, 909, Linn e 303 (suoni sintetizzati, ispirati a quelle macchine).
 - **Dodici lead** scelti con SELECT in HOME, con nuove voci (piano ovattato, pad jungle, string machine, ottoni,
   organo, Reese, campana e altre).
 - **HOME ridisegnata**: strada, auto e contachilometri anni '70 che segue il tempo (terza manopola).

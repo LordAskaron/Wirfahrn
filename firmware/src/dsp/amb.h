@@ -201,6 +201,8 @@ void en_kit_rows(int pat, uint16_t r[4]);         /* a pattern's bar, a bit a si
 #define EN_NBASS 6                               /* the drum machine's bass lines */
 extern volatile uint8_t en_bass_on, en_bass_pat; /* the bass line: heard (with the drums on); which (0..EN_NBASS - 1) */
 uint16_t en_bass_row(int pat);                   /* its bar, a bit a sixteenth */
+#define EN_NSND 6                                /* the drum machine's sounds (its own, five kits) */
+extern volatile uint8_t en_kit_snd;
 extern volatile uint8_t en_kit, en_kit_pat;   /* the drum machine: on; its pattern (0..EN_NKIT - 1) */
 extern const char *const EN_SV_NAME[EN_NS2V];   /* all eighteen: 2600 .. Glass, Sub, Pluck, the FM voices, Piano (the engine's
                                                  * own numbers) */

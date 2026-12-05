@@ -1197,6 +1197,7 @@ static int kit_held(void)
 }
 static int kit_up(void) { return kit_page() && !grid_up() && (kit_open || kit_held()); }
 static const char *const BASS_NAME[EN_NBASS] = {"ITALO", "ELECTRO", "KRAFTO", "JARRO", "TANGERINO", "AMORE"};
+static const char *const SND_NAME[EN_NSND] = {"KIT WIRFAHRN", "KIT 707", "KIT 808", "KIT 909", "KIT LINN", "KIT 303"};
 static void bass_knob(int32_t e)                 /* K4: left mutes; right on, and on again the next line */
 {
     static uint32_t stepped;
@@ -1555,6 +1556,13 @@ static void input(void)
     if (btn || keys || ch)
         ui.act_t = plat_ms();
     midi_in();
+    if (kit_up() && (e = plat_enc(EN_SELECT)) != 0) {   /* the drum machine's page: its sounds, round */
+        en_kit_snd = (uint8_t)((en_kit_snd + EN_NSND + (e > 0 ? 1 : -1)) % EN_NSND);
+        say("DRUMS", SND_NAME[en_kit_snd]);
+        kit_open = 1;
+        if (ui.btn >> B_OCTDN & 1u)
+            ui.btn_used |= 1u << B_OCTDN;
+    }
     if ((e = plat_enc(EN_SELECT)) != 0) {        /* (the user, 2026-10-28) a layer's pages: its level; HOME: Energy;
                                                   * elsewhere nothing (no pages, no tempo: one knob, one job) */
         if (oct_layer(ui.view) >= 0)
@@ -2720,7 +2728,8 @@ static void draw_kit(void)                       /* the drum machine's bar: a ro
                 cv_rect(x, y + 17, 8, 3, K_TEXT);
         }
     }
-    text_c(120, 131, &FONT_XS, "K1-K4: LEFT MUTE, RIGHT ON", K_DIM);
+    text_c(120, 119, &FONT_XS, SND_NAME[en_kit_snd % EN_NSND], K_TEXT);
+    text_c(120, 131, &FONT_XS, "K1-K4: MUTE / ON    SEL: KIT", K_DIM);
 }
 static void draw_main(void)
 {

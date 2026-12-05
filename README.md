@@ -16,7 +16,7 @@ L'elenco completo di origini e licenze è in [LICENSING.md](LICENSING.md).
 - **Tastiera cromatica**: i tasti neri suonano le loro note (al posto degli effetti).
 - **Polifonia** fino a sei note.
 - **Progressioni di accordi**: otto, scelte con ALGORITHM in HOME (mostrate come gradi); i tasti bianchi le suonano.
-- **Lead solo su richiesta**: frasi e risposte automatiche spente all'accensione.
+- **Lead solo su richiesta**: frasi e risposte automatiche spente all'accensione (in HOME, OCT+ tenuto le accende o spegne).
 - **Dodici lead** scelti con SELECT in HOME, con nuove voci (piano ovattato, pad jungle, string machine, ottoni,
   organo, Reese, campana e altre).
 - **HOME ridisegnata**: strada, auto e contachilometri anni '70 che segue il tempo (terza manopola).

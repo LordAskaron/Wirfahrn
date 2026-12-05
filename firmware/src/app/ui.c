@@ -1451,6 +1451,10 @@ static void input(void)
                 button((int)i);
             if (i == B_OCTDN || i == B_OCTUP)
                 oct_press((int)i);
+        } else if (i == B_OCTUP && ui.view == V_DUB && !ui.perf && !(ui.btn_used & m) &&
+                   plat_ms() - ui.down_t[B_OCTUP] >= NUDGE_HOLD) {
+            en_auto = !en_auto;                  /* (HOME's page, OCT+ held: the Lead's generation) */
+            say("AUTO", en_auto ? "ON" : "OFF");
         } else if (i == B_OCTDN || i == B_OCTUP) {
             oct_release((int)i);
         } else if (i == B_EDIT) {               /* EDIT: the Chords page (a tap), the next chord (held) */
@@ -1461,9 +1465,6 @@ static void input(void)
                 card_show("SAVED", "all eight pieces", K_ACC, 0);
         } else if (i == B_SEL && !(ui.btn_used & m) && plat_ms() - ui.down_t[B_SEL] >= NUDGE_HOLD) {
             lock_toggle();                       /* (SEL held: Lock; a tap, PERFORM) */
-        } else if (i == B_HOME && !(ui.btn_used & m) && plat_ms() - ui.down_t[B_HOME] >= NUDGE_HOLD) {
-            en_auto = !en_auto;                  /* (HOME held: the Lead's generation) */
-            say("AUTO", en_auto ? "ON" : "OFF");
         } else if (!(ui.btn_used & m) && i != B_PLAY) {
             button((int)i);
         }

@@ -2366,6 +2366,7 @@ static void draw_road(uint32_t now)              /* HOME, below: the motorway ac
                                                   * 1970s, two rows of trees, traffic passing and passed; all at
                                                   * Motion's speed, still at 0 and when paused; its lamp beats with the drums */
 {
+    static uint32_t car_a = 80000u, car_b = 500000u; /* the traffic's places, in 1/1000 px: its own speeds, less ours */
     static uint32_t last, road, beat;            /* road: 1/256 px; beat: 1/60000 of a beat */
     const uint16_t body = RGB(156, 160, 170), lit = RGB(206, 209, 218), shade = RGB(96, 99, 110);
     uint32_t dt = now - last, px;
@@ -2374,6 +2375,12 @@ static void draw_road(uint32_t now)              /* HOME, below: the motorway ac
     last = now;
     if (dt > 200u)
         dt = 0;
+    if (en_playing) {                            /* (the traffic drives on when we stand: one at 240 px a second, one
+                                                  * at 60; ours is Motion * 2) */
+        const int32_t ours = (int32_t)proj.par[P_MOTION] * 2;
+        car_a = (uint32_t)((int32_t)car_a + (int32_t)dt * (240 - ours) + 560000) % 560000u;
+        car_b = (uint32_t)((int32_t)car_b + (int32_t)dt * (60 - ours) + 740000) % 740000u;
+    }
     if (en_playing) {
         road += dt * (uint32_t)proj.par[P_MOTION] * 512u / 1000u;    /* Motion's speed: 2 px a second a step */
         beat = (beat + dt * (uint32_t)proj.par[P_TEMPO]) % 60000u;
@@ -2396,12 +2403,12 @@ static void draw_road(uint32_t now)              /* HOME, below: the motorway ac
     road_rect(0, 142, 240, 1, K_DIM);
     for (i = 0; i < 8; i++)
         road_rect(i * 36 - (int32_t)(px % 36u), 123, 17, 2, K_DIM);
-    p = (int32_t)((px / 3u + 80u) % 560u);                           /* one overtaking us, left to right */
+    p = (int32_t)(car_a / 1000u);                                    /* the quick one: always overtaking us */
     if (p < 272)
         road_other(p - 31, 106, K_PAD);
-    p = (int32_t)((px * 2u / 3u + 500u) % 740u);                     /* one we overtake, right to left */
+    p = (int32_t)(car_b / 1000u);                                    /* the slow one: ahead of us, or overtaken */
     if (p < 272)
-        road_other(240 - p, 107, K_BASS);
+        road_other(p - 31, 107, K_BASS);
     {
         const int32_t cy = y + bob;
         road_rect(x + 21, cy, 23, 1, lit);                           /* the roof, round at its corners */

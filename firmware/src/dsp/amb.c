@@ -6686,6 +6686,40 @@ static const struct {
     {260, 50, .0020f, .99975f, 2.8f, .21f, 200, .75f, .95f, .99945f, .28f, .095f, .9970f, .99980f, .35f, 1.0f, .042f},
     {130, 58, .0018f, .99950f, 1.5f, .22f, 165, .95f, .65f, .99930f, .22f, .105f, .9962f, .99965f, 0.0f, .5f, .052f},
     {140, 52, .0025f, .99955f, 1.6f, .19f, 240, .6f, .70f, .99900f, .12f, .080f, .9940f, .99955f, .8f, .9f, .034f}};
+/* the LinnDrum's and the 808's snares, the 1980s way: a drum falling to its pitch, then a gated reverb (noise that
+ * swells after the hit, holds and is shut). Their levels every 20 ms, after the sound the user asked for; synthesized */
+#define SNR_N 16
+static const float SNR_ENV[2][2][SNR_N] = {
+    {{.45f, .89f, .43f, .18f, .08f, .06f, .045f, .09f, .028f, .012f, .004f, .001f, 0, 0, 0, 0},       /* Linn: drum */
+     {.05f, .07f, .11f, .15f, .17f, .155f, .13f, .085f, .042f, .017f, .007f, .003f, .0012f, .0006f, 0, 0}},  /* gate */
+    {{.40f, .57f, .50f, .27f, .085f, .052f, .045f, .040f, .014f, .005f, .002f, 0, 0, 0, 0, 0},        /* 808 */
+     {.045f, .012f, .028f, .030f, .062f, .040f, .024f, .015f, .010f, .005f, .0025f, .001f, 0, 0, 0, 0}}};
+static float snare80(int m, int t, float w)      /* m: 0 Linn, 1 808; t: samples since the hit */
+{
+    static float ph, lp, bp;
+    const float s = (float)t * (1.0f / (float)EN_SR), x = s * 50.0f;
+    const int i = (int)x;
+    const float fr = x - (float)i, f0 = m ? 183.0f : 290.0f, f1 = m ? 120.0f : 129.0f;
+    float tone, gate, hz, f, hp;
+    if (t == 0)
+        ph = lp = bp = 0.0f;
+    if (i >= SNR_N - 1)
+        return 0.0f;
+    tone = SNR_ENV[m][0][i] + (SNR_ENV[m][0][i + 1] - SNR_ENV[m][0][i]) * fr;
+    gate = SNR_ENV[m][1][i] + (SNR_ENV[m][1][i + 1] - SNR_ENV[m][1][i]) * fr;
+    if (s < 0.002f)
+        tone *= s * 500.0f;
+    hz = s < 0.025f ? f0 + (f1 - f0) * s * 40.0f : f1;
+    ph += hz / (float)EN_SR;
+    if (ph >= 1.0f)
+        ph -= 1.0f;
+    f = m ? 0.55f : 0.66f;                       /* the noise's band, ~4 .. 5 kHz, broad */
+    lp += f * bp;
+    hp = w - lp - 1.1f * bp;
+    bp += f * hp;
+    lp = fm_flush(lp), bp = fm_flush(bp);
+    return 1.4f * (1.41f * tone * kit_sine(ph) + gate * (2.2f * bp + 0.5f * hp));
+}
 static void kit_render(int32_t *out, uint32_t n, float gain)
 {
     const int sd = en_kit_snd % EN_NSND;
@@ -6742,7 +6776,10 @@ static void kit_render(int32_t *out, uint32_t n, float gain)
         k = kit_sine(kp) * ke * KIT_SND[sd].kdrv;                      /* driven into a clip: hard */
         k = k > 1.0f ? 1.0f : k < -1.0f ? -1.0f : k;
         ke *= KIT_SND[sd].kdec;
-        if (st < (int)(KIT_SND[sd].slen * EN_SR)) {                   /* the gate: a held tail, cut off short */
+        if ((sd == 2 || sd == 4) && st < (int)(0.30f * EN_SR)) {
+            sn = snare80(sd == 2, st, w);
+            st++;
+        } else if (sd != 2 && sd != 4 && st < (int)(KIT_SND[sd].slen * EN_SR)) {   /* the gate: a held tail, cut off short */
             sp += KIT_SND[sd].sf / EN_SR; if (sp >= 1.0f) sp -= 1.0f;
             sn = w * (0.28f * KIT_SND[sd].snoise + KIT_SND[sd].snoise * 0.72f * se) + kit_sine(sp) * se * se * KIT_SND[sd].stone;
             if (st > (int)((KIT_SND[sd].slen - 0.02f) * EN_SR))

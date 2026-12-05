@@ -3792,27 +3792,65 @@ static void sp_hill(int32_t cx, int32_t top, int32_t half, int32_t oy, uint16_t 
 {
     sp_dome(cx, top - oy, half, 134 - top, c);
 }
-static void sp_fir(int32_t cx, int32_t y, int32_t oy)          /* a fir by the road; y: its foot. Seven tiers of
-                                                              * drooping boughs, lit from the right (the sun) */
+static void sp_fir(int32_t cx, int32_t y, int32_t oy, int32_t k)   /* a fir by the road; y: its foot; k: its size,
+                                                              * /64. Seven tiers of drooping boughs, lit from the
+                                                              * right (the sun) */
 {
     const uint16_t lit = RGB(52, 128, 74), mid = RGB(28, 96, 60), deep = RGB(12, 58, 42);
     int32_t i, j;
+#define Q(v) ((v) * k / 64)
     y -= oy;
-    cv_rect(cx - 3, y - 12, 7, 13, RGB(104, 72, 46));
-    cv_rect(cx - 3, y - 12, 3, 13, RGB(70, 48, 34));
-    cv_rect(cx, y - 86, 1, 8, mid);                             /* the tip */
+    cv_rect(cx - Q(3), y - Q(18), Q(7) + 1, Q(19) + 1, RGB(104, 72, 46));
+    cv_rect(cx - Q(3), y - Q(18), Q(3), Q(19) + 1, RGB(70, 48, 34));
+    cv_rect(cx, y - Q(86), 1, Q(8) + 1, mid);                   /* the tip */
     for (j = 0; j < 7; j++) {
-        const int32_t top = y - 81 + j * 10, wmax = 6 + j * 5 / 2;
-        for (i = 0; i < 13; i++) {
-            const int32_t w = 1 + i * wmax / 12;
+        const int32_t top = y - Q(81 - j * 10), wmax = Q(6 + j * 5 / 2), th = Q(13) + 1;
+        for (i = 0; i < th; i++) {
+            const int32_t w = 1 + i * wmax / th;
             cv_rect(cx - w, top + i, w, 1, mid);
             cv_rect(cx, top + i, w + 1, 1, lit);
-            if (i < 3 && j)                                     /* the shade under the tier above */
+            if (i < Q(3) && j)                                  /* the shade under the tier above */
                 cv_rect(cx - w, top + i, 2 * w + 1, 1, deep);
         }
         for (i = -wmax; i <= wmax; i += 4)                      /* the ragged ends of the boughs */
-            cv_rect(cx + i - 1, top + 13, 2, 1 + (i == -wmax || i + 4 > wmax), i < 0 ? deep : mid);
+            cv_rect(cx + i - 1, top + th, 2, 1 + (i == -wmax || i + 4 > wmax), i < 0 ? deep : mid);
     }
+#undef Q
+}
+static int32_t sp_noise(int32_t x, int32_t y, int32_t cell)  /* a smooth noise, 0..255, its knots `cell` apart */
+{
+    const int32_t gx = x / cell, gy = y / cell, fx = (x % cell) * 256 / cell, fy = (y % cell) * 256 / cell;
+    int32_t v[4], k;
+    for (k = 0; k < 4; k++) {
+        uint32_t h = (uint32_t)(gx + (k & 1)) * 73856093u ^ (uint32_t)(gy + (k >> 1)) * 19349663u;
+        h = (h ^ h >> 13) * 1274126177u;
+        v[k] = (int32_t)(h >> 24);
+    }
+    v[0] += (v[1] - v[0]) * fx / 256;
+    v[2] += (v[3] - v[2]) * fx / 256;
+    return v[0] + (v[2] - v[0]) * fy / 256;
+}
+static void sp_wash(int32_t oy)     /* the whole picture as a watercolour: the outlines wander, the colour lies in
+                                     * blooms (thin, showing the paper, or pooled), darker where two washes meet, and
+                                     * the paper's grain shows through */
+{
+    int32_t x, y;
+    for (y = 0; y < 120; y++)
+        for (x = 0; x < 240; x++) {
+            const int32_t gy = y + oy;
+            int32_t sx = x + sp_noise(x, gy, 5) * 3 / 256, sy = y + sp_noise(x + 97, gy + 41, 5) * 3 / 256;
+            int32_t bloom = sp_noise(x + 13, gy + 7, 19) - 128, k;
+            uint16_t c, c0;
+            sx = sx > 239 ? 239 : sx;
+            sy = sy > 119 ? 119 : sy;
+            c = swap16(cv_px[sy * 240 + sx]);               /* (from ahead only: not yet painted over) */
+            c0 = swap16(cv_px[y * 240 + x]);
+            if (c != c0)
+                c = mix(c, RGB(24, 40, 70), 3);             /* (the pigment's rim) */
+            k = bloom / 22 + (int32_t)(sp_noise(x + 31, gy + 77, 2) * 3 / 256) - 1;
+            c = k > 0 ? mix(c, RGB(250, 244, 228), k > 6 ? 6 : k) : mix(c, RGB(30, 48, 84), -k > 3 ? 3 : -k);
+            cv_px[y * 240 + x] = swap16(mix(c, RGB(246, 236, 212), 1));
+        }
 }
 
 static void sp_rays(int32_t oy, uint16_t sky)    /* the sun's rays in watercolour: soft wedges all over the sky, of
@@ -3936,7 +3974,16 @@ static void splash_band(int f, int32_t oy)
             sp_oncoming(t, oy);
     }
 
-    sp_fir(216, 174, oy);                                       /* beside our right-hand lane */
+    {                                                           /* firs beside our right-hand lane, coming on and
+                                                                  * passed: one goes by, the next draws near */
+        float t = 0.17f, u = 0.36f;
+        int i;
+        for (i = 0; i < f && i < UI_SPLASH_N; i++)
+            t *= 1.027f, u *= 1.027f;
+        sp_fir((int32_t)sp_x(212.0f, t), SP_HZ + (int32_t)(128.0f * t), oy, (int32_t)(132.0f * t));
+        if (u < 1.2f)
+            sp_fir((int32_t)sp_x(212.0f, u), SP_HZ + (int32_t)(128.0f * u), oy, (int32_t)(132.0f * u));
+    }
 
     /* the white one ahead in the right-hand lane; ours, grey, in the overtaking lane, still behind, gaining on it */
     {
@@ -3947,6 +3994,8 @@ static void splash_band(int f, int32_t oy)
         sp_beetle((int32_t)sp_x(6.0f, t), SP_HZ + (int32_t)(128.0f * t) + (f & 1), oy, (int32_t)(70.0f * t),
                   RGB(166, 172, 184), RGB(206, 210, 220), RGB(104, 110, 124));
     }
+
+    sp_wash(oy);
 
     /* the title and the name, fading in on the sky */
     if (f >= 2)

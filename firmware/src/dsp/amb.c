@@ -57,7 +57,7 @@ static const en_param_t PARAMS[P_NPARAMS] = {
     {"Octaves 2", -32768, 32767, 0},  {"Skips", -32768, 32767, 0},
     {"Accents", -32768, 32767, 0},   {"Accents 2", -32768, 32767, 0},   {"Seq2 intro", 0, 64, 0},
     {"Lead intro", 0, 64, 0},    {"Seq2 width", 0, 100, 20},
-    {"Gate", 0, 100, 0}, {"Gate 2", 0, 100, 0}, {"Lead in", 0, EN_LDIN_OFF, 16}, {"Seq2 time", 0, 100, 50},
+    {"Zahlen", 0, 16, 0}, {"Zahlen 2", 0, 16, 0}, {"Lead in", 0, EN_LDIN_OFF, 16}, {"Seq2 time", 0, 100, 50},
     {"Seq2 rate", 0, 100, 30},
     {"Accent", 0, 100, 50}, {"Seq play", 0, 1, 0},
     {"Noise tone", -50, 50, 0}, {"Noise density", -50, 50, 0}, {"Air", -50, 50, 0}, {"Noise drift", -50, 50, 0},
@@ -319,9 +319,9 @@ static const struct {
     {"Ausfahrt", {75, 2, 40, 25, 30, 0,  18,  18, 10, 50}},
     {"Einfahrt", {78, 10, 30, 0, 10, 0,  18,  18, 0, 36}},
     {"Benzin", {68, 11, 20, 20, 15, 0,  18,  18, 75, 46}},
-    {"Farbe", {60, 12, 50, 8, 15, 0,  18,  18, 0, 64}},
+    {"Farbe", {62, 12, 12, 0, 15, 0,  30,  25, 80, 45}},
     {"Die Sonne", {60, 16, 55, 25, 35, -1,  18,  18, 10, 50}},
-    {"Comet", {75, 13, 15, 25, 20, 0,  18,  18, 55, 55}},
+    {"Comet", {64, 13, 12, 0, 25, 0,  28,  22, 30, 62}},
     {"Wagen", {72, 14, 20, 30, 20, 0,  18,  18, 62, 60}},
     {"Vangelis", {65, 15, 30, 50, 45, 0,  18,  18, 65, 48}},
     {"Crockett", {66, 18, 25, 45, 35, -1,  18,  18, 12, 45}},
@@ -358,7 +358,7 @@ const char *const EN_CV_NAME[EN_NCV] = {"Organ", "Strings", "Horn", "Saws", "Gla
                                                  * appended: pieces and saves sound the same) */
 const char *const EN_BV_NAME[EN_NBV] = {"Odyssey", "Mini", "Flute", "Theremin", "Synthi", "FM Lead", "FM Reed",
                                         "FM Brass", "Choir", "Piano",
-                                        "Soft Keys", "Jungle Pad", "Poly", "Oxygene", "Glow",
+                                        "Soft Keys", "Jungle Pad", "Pad 1", "Pad 2", "Glow",
                                         "CS Brass", "Organ", "Reese", "Bell"};   /* (BERLIN: the Lead's) */
 const char *const EN_CQ_NAME[EN_NCQ] = {"Empty", "Major", "Minor", "Sus2", "Sus4", "Dim", "Aug"};
 const char *const EN_CX_NAME[EN_NCX] = {"Triad", "6", "7", "Maj7", "9", "11", "Add9"};
@@ -1607,7 +1607,6 @@ static int sq_pos[2];
 static uint8_t sq_wrap[2], sq_bars[2], sq_written[2], sq_prio[2][SEQ_MAX];
 static uint32_t sq_rng = 0x2545F491u;
 static float seq_vol, seq2_vol, sq_cut = 600.0f, sq_edec = 0.9995f, sq_adec = 0.9997f;
-static uint8_t gt_trig;                          /* a Sequence has just played a step: the Drone's gates (Gate, Gate 2) open */
 static volatile float sq_pan;                    /* the Sequence's notes panned this far left and right in turn (0: its own pan) */
 static uint32_t sq_side;
 void en_seq_pan(int pct) { sq_pan = (float)pct * 0.01f; }
@@ -1957,6 +1956,15 @@ static void seq_tick(void)                       /* a sixteenth: the sequences' 
                 q.skip = l ? 0u : (uint16_t)par[P_SSKIP0];
                 q.len = q.base_len = (uint8_t)par[l ? P_SEQ2LEN : P_SEQLEN];
             }
+            if (par[l ? P_SCH1 : P_SCH0] > 0) {      /* Zahlen: that many hits, spread evenly over the sequence's steps */
+                const int nz = par[l ? P_SCH1 : P_SCH0] < q.len ? par[l ? P_SCH1 : P_SCH0] : q.len, ln = q.len;
+                int i;
+                q.gate = 0;
+                q.skip = 0;
+                for (i = 0; i < ln; i++)
+                    if ((i * nz) % ln < nz)
+                        q.gate = (uint16_t)(q.gate | 1u << i);
+            }
             st = sq_pos[l] < q.len ? sq_pos[l] : 0;
             if ((q.gate >> st & 1u) && !(q.skip >> st & 1u) &&
                 (sq_written[l] || pat || sq_prio[l][st] < 25 + 3 * pe(P_DENSITY) / 4)) {
@@ -1965,7 +1973,6 @@ static void seq_tick(void)                       /* a sixteenth: the sequences' 
                                                                                * as Synth Seeker's 121 and 77); nothing
                                                                                * more (no hidden level: spec 3) */
                 pluck_voice(l, played, vel, 0);
-                gt_trig |= (uint8_t)(1u << l);       /* (the Drone's gate opens on the note) */
             }
             sq_pos[l] = seq_next(&q, st);
             if (fxm >> EN_FX_RETURN & 1u && sq_pos[l] >= 4)   /* (the grid's Return: round its first four steps) */
@@ -6212,25 +6219,6 @@ static void render_drone(uint32_t n)
         if (ph_lfo >= 1.0f)
             ph_lfo -= 1.0f;
     }
-    {   /* the Gate: the Drone held and let through in pulses, one for each note of a Sequence (a click into a gate that
-         * opens and closes by itself): it shuts down to 1 - depth and opens in ~1 ms, then falls back over ~75 ms */
-        static float gopen[2], gg[2];
-        const float gd[2] = {(float)par[P_SCH0] * 0.01f, (float)par[P_SCH1] * 0.01f};
-        int q;
-        if (gt_trig & 1u) gopen[0] = 1.0f;
-        if (gt_trig & 2u) gopen[1] = 1.0f;
-        gt_trig = 0;
-        for (j = 0; j < n; j++) {
-            float m = 1.0f;
-            for (q = 0; q < 2; q++) {
-                gopen[q] *= 0.9997f;
-                gg[q] += (1.0f - gd[q] * (1.0f - gopen[q]) - gg[q]) * 0.03f;
-                m *= gg[q];
-            }
-            drl[j] *= m;
-            drr[j] *= m;
-        }
-    }
     for (j = 0; j < n; j++) {
         mixl[j] += drl[j];
         mixr[j] += drr[j];
@@ -6311,12 +6299,15 @@ static inline float pad_osc(int v, float p, float q, float d)
                (0.12f + 1.5f * ld_dec);
     case BV_JUNGLE:                              /* a 90s sampler pad: wide detuned saws over a sine, breathing */
         return 0.42f * (blep_saw(p, d) + blep_saw(q, d * 1.005f)) * (0.85f + 0.15f * lfo) + 0.7f * sine(q);
-    case BV_POLY:                                /* a punchy 80s synth: a narrow pulse and a saw */
-        return (0.75f * (blep_saw(p, d) - blep_saw(frac1(p + 0.22f), d)) + 0.35f * blep_saw(q, d * 1.005f)) *
-               (0.7f + 0.6f * ld_dec);
-    case BV_OXY:                                 /* a string machine, its pulse widths sweeping */
-        return 0.5f * (blep_saw(p, d) - blep_saw(frac1(p + 0.5f + 0.38f * lfo), d) +
-                       blep_saw(q, d * 1.005f) - blep_saw(frac1(q + 0.5f - 0.38f * lfo), d));
+    case BV_POLY:                                /* Pad 1, after the user's sample: a warm string pad, two saws and a slow
+                                                  * pulse apart, a faint 7 Hz shimmer (it is dark: Tone closes it) */
+        return (0.34f * (blep_saw(p, d) + blep_saw(q, d * 1.005f)) +
+                0.3f * (blep_saw(q, d) - blep_saw(frac1(q + 0.4f + 0.12f * lfo), d))) *
+               (0.94f + 0.06f * sine(frac1(30.0f * ld_mod)));
+    case BV_OXY:                                 /* Pad 2, after the user's sample: a bright, wide pad, saws beating and a
+                                                  * pulse sweeping, a little brightness fading */
+        return (0.3f * (blep_saw(p, d) + blep_saw(q, d * 1.007f)) +
+                0.28f * (blep_saw(p, d) - blep_saw(frac1(p + 0.3f + 0.25f * lfo), d))) * (0.85f + 0.4f * ld_dec);
     case BV_BRASS:                               /* a film synth's brass: three saws, swelling open */
         return 0.33f * (blep_saw(p, d) + blep_saw(q, d * 1.005f) + blep_saw(frac1(p + q), 2.0f * d)) *
                (1.5f - 0.8f * ld_dec);
@@ -6694,7 +6685,8 @@ void en_kit_rows(int pat, uint16_t r[4])
         {0x0505u, 0x1010u, 0xD555u, 0}, {0x1111u, 0x1010u, 0x5555u, 0}, {0x1111u, 0x1010u, 0xFFFFu, 0x4444u},
         {0x0481u, 0x1010u, 0xDD55u, 0},
         {0x0C05u, 0x9290u, 0x5555u, 0}, {0x1111u, 0x1010u, 0xFFFFu, 0xCCCCu}, {0x0409u, 0x1010u, 0xFFFFu, 0},
-        {0x1111u, 0x1010u, 0x4444u, 0x4444u}, {0x1111u, 0x4848u, 0x5555u, 0}};
+        {0x1111u, 0x1010u, 0x4444u, 0x4444u}, {0x1111u, 0x4848u, 0x5555u, 0},
+        {0x1141u, 0x1010u, 0xAAAAu, 0x0200u}};      /* Dekadenz: Trans Europa Express, dry and steady */
     int k;
     for (k = 0; k < 4; k++)
         r[k] = R[(unsigned)pat % EN_NKIT][k];
@@ -6713,7 +6705,9 @@ static const struct {
     {110, 46, .0030f, .99993f, 1.1f, .25f, 180, 1.1f, .45f, .99925f, .20f, .13f, .9960f, .99978f, 1.0f, .9f, .036f},
     {260, 50, .0020f, .99975f, 2.8f, .21f, 200, .75f, .95f, .99945f, .28f, .095f, .9970f, .99980f, .35f, 1.0f, .042f},
     {130, 58, .0018f, .99950f, 1.5f, .22f, 165, .95f, .65f, .99930f, .22f, .105f, .9962f, .99965f, 0.0f, .5f, .052f},
-    {140, 52, .0025f, .99955f, 1.6f, .19f, 240, .6f, .70f, .99900f, .12f, .080f, .9940f, .99955f, .8f, .9f, .034f}};
+    {140, 52, .0025f, .99955f, 1.6f, .19f, 240, .6f, .70f, .99900f, .12f, .080f, .9940f, .99955f, .8f, .9f, .034f},
+    /* Eleganz: Trans Europa Express' electronic percussion: a round, short kick, a dry clack, ticking hats */
+    {135, 56, .0030f, .99958f, 1.0f, .23f, 215, .9f, .55f, .99900f, .13f, .10f, .9950f, .99900f, .7f, .85f, .036f}};
 /* the LinnDrum's and the 808's snares, the 1980s way: a drum falling to its pitch, then a gated reverb (noise that
  * swells after the hit, holds and is shut). Their levels every 20 ms, after the sound the user asked for; synthesized */
 #define SNR_N 16
@@ -6877,7 +6871,8 @@ static void bass_render(int32_t *out, uint32_t n, float gain)
         {2.0f, 0.016f, 0.02f, 0.99992f, 0.9990f, 0.0f, 0.004f},          /* 808: a long sine, sliding in */
         {0.0f, 0.040f, 0.30f, 0.99970f, 0.9988f, 0.6f, 1.0f},            /* 909: a hard saw */
         {0.3f, 0.050f, 0.18f, 0.99960f, 0.9986f, 0.9f, 1.0f},            /* Linn: a plucked pulse */
-        {0.0f, 0.022f, 0.32f, 0.99975f, 0.9992f, 0.16f, 0.003f}};        /* 303: the saw squelching, gliding */
+        {0.0f, 0.022f, 0.32f, 0.99975f, 0.9992f, 0.16f, 0.003f},         /* 303: the saw squelching, gliding */
+        {0.5f, 0.040f, 0.10f, 0.99972f, 0.9990f, 0.0f, 0.5f}};          /* Eleganz: a soft, round pulse */
     static float cur, lp, bp;
     const int p = en_bass_pat % EN_NBASS, sd = en_kit_snd % EN_NSND;
     const float pw = sd ? BS[sd].pw : V[p].pw, lo = sd ? BS[sd].lo : V[p].lo, sweep = sd ? BS[sd].sweep : V[p].sweep,

@@ -119,7 +119,7 @@ static const char *const KNOB_LABEL[NVIEWS][4] = {
     {"Pedal", "Reso", "Phaser", "Attack"},
     {"Density", "Octave", "Length", "Grid"},
     {"Phrases", "Octave", "Glide", "Vibrato"},
-    {"Gate", "Octave", "Length", "Level"},
+    {"Zahlen", "Octave", "Length", "Level"},
     {"Echo", "Echo time", "Feedback", "Reverb"},
     {"Tune", "MIDI out", "Lights", "Save"},
     {"Drone", "Seq", "Lead", "Seq 2"},
@@ -131,7 +131,7 @@ static const char *const KNOB_LABEL[NVIEWS][4] = {
     {"Repeat A", "A time", "Repeat B", "B time"},
     {"Width", "Time", "Rate", "Intro"},
     {"Slot", "Chord", "Type", "Play"},
-    {"Lane", "Accent", "Gate", "Play"},
+    {"Lane", "Accent", "Zahlen", "Play"},
     {"Filter", "Wet", "Close", "Sweep"},
     {"Tempo", "Root", "Mode", "Transpose"},
     {"Density", "Width", "Drift", "Air"},
@@ -436,7 +436,7 @@ static void knob_range(int k, int *lo, int *hi)
     } else {
         *lo = 0;
         *hi = k == K_PLAY ? 1 : k == K_MODE ? EN_NMODES - 1 : k == K_LEDS ? 2 : k == K_CPU ? 100 : k == K_SLOT ? EN_NPROG - 1 : k == K_CQ ? EN_NCQ - 1 : k == K_CX ? EN_NCX - 1
-            : k == K_LANE ? EN_NDRUM - 1 : k == K_LCH ? 100 : 0;
+            : k == K_LANE ? EN_NDRUM - 1 : k == K_LCH ? 16 : 0;
     }
 }
 static const char *knob_name(int k)
@@ -444,7 +444,7 @@ static const char *knob_name(int k)
     if (k < P_NPARAMS)
         return en_param_info(k)->name;
     return k == K_LEDS ? "Lights" : k == K_CPU ? "CPU" : k == K_SLOT ? "Slot" : k == K_CQ ? "Chord" : k == K_CX ? "Type"
-         : k == K_LANE ? "Lane" : k == K_LCH ? "Gate" : k == K_FILTER ? "Filter" : k == K_DUB ? "Wet"
+         : k == K_LANE ? "Lane" : k == K_LCH ? "Zahlen" : k == K_FILTER ? "Filter" : k == K_DUB ? "Wet"
          : k == K_ENERGY ? "Energy" : k == K_SPACE ? "Duck" : k == K_MODE ? "Mode" : k == K_PLAY ? "Play" : k == K_SAVE ? "Save" : "";
 }
 static void knob_text(int k, char *b)
@@ -1001,7 +1001,48 @@ static void edit_released(uint32_t held)
 static const uint8_t STEP_KEY[16] = {0, 2, 4, 6, 7, 9, 11, 12, 14, 16, 18, 19, 21, 23, 24, 26};   /* the white keys */
 /* (BERLIN, spec 13) the black keys in normal playing: an effect each while held, eight of the grid's and three moves
  * (EN_MV_*, coded 100 + the move) */
-static uint32_t lane_steps(int d) { return proj.par[P_SMODE] ? (uint32_t)(uint16_t)proj.par[P_SGATE0 + d] : en_seq_lane[d]; }
+/* the Sequences' patterns, named (the Pattern page, SELECT): each writes both sequences' steps, octaves, accents and
+ * lengths into the Pattern page and takes the page over (Play: Pattern) */
+#define NBANK 8
+static const struct { const char *name; uint8_t len1, len2; uint16_t g1, o1, a1, g2, o2, a2; } SEQ_BANK[NBANK] = {
+    {"AUTOBAHN", 16, 16, 0xFFFFu, 0x8888u, 0x1111u, 0x1111u, 0x0000u, 0x0001u},     /* steady sixteenths, an octave every beat's end */
+    {"NUMMERN", 16, 12, 0x2B6Du, 0x0400u, 0x0001u, 0x0249u, 0x0000u, 0x0001u},      /* one, two, three, four... never quite even */
+    {"KLING KLANG", 16, 16, 0x1111u, 0x0000u, 0x1111u, 0x0101u, 0x0100u, 0x0001u},  /* sparse, a bell on each beat */
+    {"ROBOTER", 8, 8, 0x00FFu, 0x0000u, 0x0011u, 0x0055u, 0x0000u, 0x0001u},        /* a machine's eight, no mercy */
+    {"SPACELAB", 16, 9, 0x4A25u, 0x2000u, 0x0001u, 0x0111u, 0x0100u, 0x0001u},      /* a slow, open floating */
+    {"EUROPA", 16, 16, 0x5555u, 0x4444u, 0x1111u, 0x1111u, 0x0000u, 0x0001u},       /* the train: eighths, the beat doubled below */
+    {"RADIO", 12, 16, 0x0DB6u, 0x0000u, 0x0001u, 0x8421u, 0x0000u, 0x0001u},        /* three against four */
+    {"METROPOLIS", 16, 16, 0xB6DBu, 0x2492u, 0x0001u, 0x2222u, 0x0200u, 0x0001u}};  /* a city's grid: syncopated, climbing */
+static uint8_t bank_i;
+static void bank_apply(void)
+{
+    const int i = bank_i % NBANK;
+    knob_set(P_SGATE0, (int)(int16_t)SEQ_BANK[i].g1);
+    knob_set(P_SOCT0, (int)(int16_t)SEQ_BANK[i].o1);
+    knob_set(P_SACC0, (int)(int16_t)SEQ_BANK[i].a1);
+    knob_set(P_SSKIP0, 0);
+    knob_set(P_SEQLEN, SEQ_BANK[i].len1);
+    knob_set(P_SGATE1, (int)(int16_t)SEQ_BANK[i].g2);
+    knob_set(P_SOCT1, (int)(int16_t)SEQ_BANK[i].o2);
+    knob_set(P_SACC1, (int)(int16_t)SEQ_BANK[i].a2);
+    knob_set(P_SEQ2LEN, SEQ_BANK[i].len2);
+    knob_set(P_SMODE, 1);
+    say("PATTERN", SEQ_BANK[i].name);
+}
+static uint32_t lane_steps(int d)
+{
+    const int nz = d < 2 ? proj.par[P_SCH0 + d] : 0;   /* (Zahlen: that many hits, evenly) */
+    if (nz > 0) {
+        const int ln = proj.par[d ? P_SEQ2LEN : P_SEQLEN], n = nz < ln ? nz : ln;
+        uint32_t m = 0;
+        int i;
+        for (i = 0; i < ln; i++)
+            if ((i * n) % ln < n)
+                m |= 1u << i;
+        return m;
+    }
+    return proj.par[P_SMODE] ? (uint32_t)(uint16_t)proj.par[P_SGATE0 + d] : en_seq_lane[d];
+}
 static void pattern_key(uint32_t key, uint32_t keys)
 {
     int st, d = ui.lane, acc;
@@ -1209,8 +1250,8 @@ static int kit_held(void)
 }
 static int kit_up(void) { return kit_page() && !grid_up() && (kit_open || kit_held()); }
 static const char *const BASS_NAME[EN_NBASS] = {"ITALO", "ELECTRO", "KRAFTO", "JARRO", "TANGERINO", "AMORE"};
-static const char *const SND_NAME[EN_NSND] = {"KIT WIRFAHRN", "KIT 707", "KIT 808", "KIT 909", "KIT LINN", "KIT 303"};
-static const char *const SND_SHORT[EN_NSND] = {"WIRFAHRN", "707", "808", "909", "LINN", "303"};
+static const char *const SND_NAME[EN_NSND] = {"KIT WIRFAHRN", "KIT 707", "KIT 808", "KIT 909", "KIT LINN", "KIT 303", "KIT ELEGANZ"};
+static const char *const SND_SHORT[EN_NSND] = {"WIRFAHRN", "707", "808", "909", "LINN", "303", "ELEGANZ"};
 static void bass_knob(int32_t e)                 /* K4: left mutes; right on, and on again the next line */
 {
     static uint32_t stepped;
@@ -1260,7 +1301,7 @@ static void oct_step(int b)
     char t[12];
     if (l < 0 || LAYER_OCT[l] == NO_OCT) {       /* elsewhere: the drum machine (OCT+ on / off, OCT- its pattern) */
         static const char *const PAT[EN_NKIT] = {"NEW WAVE", "DRITTO", "MOTORIK", "CASSA", "ITALO", "BOOM BAP",
-                                                "AMEN", "FEEL LOVE", "ELECTRO", "HOUSE", "DEMBOW"};
+                                                "AMEN", "FEEL LOVE", "ELECTRO", "HOUSE", "DEMBOW", "DEKADENZ"};
         if (b == B_OCTUP) {
             en_kit = !en_kit;
             say("DRUMS", en_kit ? "ON" : "OFF");
@@ -1268,6 +1309,8 @@ static void oct_step(int b)
             en_kit_pat = (uint8_t)((en_kit_pat + 1u) % EN_NKIT);
             if (en_kit_pat == 7)                 /* (Feel Love: with its bass line) */
                 en_bass_pat = EN_NBASS - 1;
+            else if (en_kit_pat == 11)           /* (Dekadenz: with Krafto) */
+                en_bass_pat = 2;
             say("DRUMS", PAT[en_kit_pat]);
         }
         kit_open = 1;
@@ -1577,6 +1620,10 @@ static void input(void)
         kit_open = 1;
         if (ui.btn >> B_OCTDN & 1u)
             ui.btn_used |= 1u << B_OCTDN;
+    }
+    if (ui.view == V_PAT && !ui.perf && (e = plat_enc(EN_SELECT)) != 0) {   /* the Pattern page: the named patterns */
+        bank_i = (uint8_t)((bank_i + NBANK + (e > 0 ? 1 : -1)) % NBANK);
+        bank_apply();
     }
     if ((e = plat_enc(EN_SELECT)) != 0) {        /* (the user, 2026-10-28) a layer's pages: its level; HOME: Energy;
                                                   * elsewhere nothing (no pages, no tempo: one knob, one job) */
@@ -2708,7 +2755,7 @@ static void draw_card(uint32_t now)
 static void draw_kit(void)                       /* the drum machine's bar: a row an instrument, sixteen steps */
 {
     static const char *const PAT[EN_NKIT] = {"NEW WAVE", "DRITTO", "MOTORIK", "CASSA", "ITALO", "BOOM BAP",
-                                                "AMEN", "FEEL LOVE", "ELECTRO", "HOUSE", "DEMBOW"};
+                                                "AMEN", "FEEL LOVE", "ELECTRO", "HOUSE", "DEMBOW", "DEKADENZ"};
     static const char *const ROW[3] = {"KICK", "SNARE", "HAT"};
     const uint16_t C[3] = {K_BELL, K_BASS, K_PULSE};
     const int at = en_playing ? en_kit_step : 255;
@@ -3999,13 +4046,11 @@ static void splash_band(int f, int32_t oy)
 
     {                                                           /* firs beside our right-hand lane, coming on and
                                                                   * passed: one goes by, the next draws near */
-        float t = 0.17f, u = 0.36f;
+        float t = 0.17f;
         int i;
         for (i = 0; i < f && i < UI_SPLASH_N; i++)
-            t *= 1.027f, u *= 1.027f;
+            t *= 1.027f;
         sp_fir((int32_t)sp_x(212.0f, t), SP_HZ + (int32_t)(128.0f * t), oy, (int32_t)(132.0f * t));
-        if (u < 1.2f)
-            sp_fir((int32_t)sp_x(212.0f, u), SP_HZ + (int32_t)(128.0f * u), oy, (int32_t)(132.0f * u));
     }
 
 

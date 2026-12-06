@@ -196,13 +196,13 @@ void en_midi_out(uint32_t st, uint32_t d1, uint32_t d2);
                                          * voice; the Sequence's 5 is Pluck, Sequence 2's 5 Sub and 6 Pluck) */
 #define EN_SV_FM 6                      /* the first FM voice on the Sequence's knob, Sequence 2's (the voices before */
 #define EN_S2V_FM 7                     /* them: what a shake picks from) */
-#define EN_NKIT 11                               /* the drum machine's patterns */
+#define EN_NKIT 12                               /* the drum machine's patterns */
 extern volatile uint8_t en_kit_mute, en_kit_step;   /* muted: 1 kick, 2 snare, 4 hats; the step (255: stopped) */
 void en_kit_rows(int pat, uint16_t r[4]);         /* a pattern's bar, a bit a sixteenth: kick, snare, hats, open hats */
 #define EN_NBASS 6                               /* the drum machine's bass lines */
 extern volatile uint8_t en_bass_on, en_bass_pat; /* the bass line: heard (with the drums on); which (0..EN_NBASS - 1) */
 uint16_t en_bass_row(int pat);                   /* its bar, a bit a sixteenth */
-#define EN_NSND 6                                /* the drum machine's sounds (its own, five kits) */
+#define EN_NSND 7                                /* the drum machine's sounds (its own, five kits) */
 extern volatile uint8_t en_kit_snd, en_kit_v[3];
 extern volatile uint8_t en_kit, en_kit_pat;   /* the drum machine: on; its pattern (0..EN_NKIT - 1) */
 extern const char *const EN_SV_NAME[EN_NS2V];   /* all eighteen: 2600 .. Glass, Sub, Pluck, the FM voices, Piano (the engine's

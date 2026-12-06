@@ -101,7 +101,7 @@ static const int16_t PC_CASELLO[] = {      /* Italy, late-1970s disco of the mac
                                              * echo, strings over it; the drum machine on, Italo */
     P_TEMPO, 124, P_ROOT, 9, P_MODE, MODE_AEOLIAN, P_EVOLVE, 15,
     P_SEQ, 70, P_SVOICE, 1, P_SEQOCT, -2, P_SEQLEN, 8, P_SEQGRID, 1, P_DENSITY, 100, P_CUTOFF, 48, P_SWEEP, 60,
-    P_SEQ2, 35, P_S2VOICE, 3, P_SEQ2OCT, 0, P_SEQ2LEN, 16, P_MI3, 8,
+    P_SEQ2, 35, P_S2VOICE, 3, P_SEQ2OCT, -2, P_SEQ2LEN, 16, P_MI3, 8,
     P_CHORD, 55, P_CVOICE, 1, P_PEDAL, 60, P_DRIFT, 2, P_PMODE, EN_WALK_HOME,
     P_LDIN, 16, 
     P_ECHO, 40, P_ETIME, 1, P_REVERB, 30,
@@ -109,7 +109,7 @@ static const int16_t PC_CASELLO[] = {      /* Italy, late-1970s disco of the mac
     P_LMEM, 85, -1};
 static const int16_t PC_NEBBIA[] = {   /* Italy, the early-1970s experiment: a thin wandering oscillator in fog, wind, an organ that shifts */
     P_TEMPO, 84, P_ROOT, 0, P_MODE, MODE_DORIAN, P_EVOLVE, 55,
-    P_SEQ, 65, P_SVOICE, 2, P_SEQOCT, 0, P_SEQLEN, 11, P_DENSITY, 55, P_CUTOFF, 50, P_SWEEP, 70,
+    P_SEQ, 65, P_SVOICE, 2, P_SEQOCT, 0, P_SQREV, 68, P_SEQLEN, 11, P_DENSITY, 55, P_CUTOFF, 50, P_SWEEP, 70,
     P_SEQ2, 40, P_S2VOICE, 0, P_SEQ2OCT, -1, P_SEQ2LEN, 7, P_MI3, 16,
     P_CHORD, 85, P_CVOICE, 0, P_PHASER, 55, P_PEDAL, 60, P_DRIFT, 2, P_PMODE, EN_WALK_WANDER,
     P_LEAD, 60, P_LVOICE, 4, P_GLIDE, 70, P_VIB, 30, P_LDENS, 35, P_LDIN, 8,
@@ -129,7 +129,7 @@ static const int16_t PC_LIGHTS[] = {       /* America, the early-1980s film synt
 static const int16_t PC_ROSSO[] = {        /* Italy, the 1970s thriller: a glassy ostinato that won't sit in the bar, a low bass
                                              * against it, a cold organ, a wailing lead */
     P_TEMPO, 112, P_ROOT, 4, P_MODE, MODE_PHRYGIAN, P_EVOLVE, 10,
-    P_SEQ, 60, P_SVOICE, 4, P_SEQOCT, 0, P_SEQLEN, 15, P_SEQGRID, 1, P_DENSITY, 85, P_CUTOFF, 60, P_SWEEP, 20,
+    P_SEQ, 60, P_SVOICE, 15, P_SEQOCT, -1, P_SEQLEN, 15, P_SEQGRID, 1, P_DENSITY, 85, P_CUTOFF, 60, P_SWEEP, 20,
     P_SEQ2, 55, P_S2VOICE, 1, P_SEQ2OCT, -2, P_SEQ2LEN, 14, P_MI3, 8,
     P_CHORD, 55, P_CVOICE, 0, P_CCOL, -20, P_PEDAL, 85, P_DRIFT, 3, P_PMODE, EN_WALK_HOME,
     P_LEAD, 45, P_LVOICE, 3, P_GLIDE, 55, P_VIB, 50, P_LDENS, 30, P_LDIN, 16,
@@ -321,7 +321,7 @@ static const struct {
     {"Benzin", {68, 11, 20, 20, 15, 0,  18,  18, 75, 46}},
     {"Farbe", {60, 12, 50, 8, 15, 0,  18,  18, 0, 64}},
     {"Die Sonne", {60, 16, 55, 25, 35, -1,  18,  18, 10, 50}},
-    {"Rabarbaro", {75, 13, 15, 25, 20, 0,  18,  18, 55, 55}},
+    {"Comet", {75, 13, 15, 25, 20, 0,  18,  18, 55, 55}},
     {"Wagen", {72, 14, 20, 30, 20, 0,  18,  18, 62, 60}},
     {"Vangelis", {65, 15, 30, 50, 45, 0,  18,  18, 65, 48}},
     {"Crockett", {66, 18, 25, 45, 35, -1,  18,  18, 12, 45}},
@@ -1607,6 +1607,9 @@ static int sq_pos[2];
 static uint8_t sq_wrap[2], sq_bars[2], sq_written[2], sq_prio[2][SEQ_MAX];
 static uint32_t sq_rng = 0x2545F491u;
 static float seq_vol, seq2_vol, sq_cut = 600.0f, sq_edec = 0.9995f, sq_adec = 0.9997f;
+static volatile float sq_pan;                    /* the Sequence's notes panned this far left and right in turn (0: its own pan) */
+static uint32_t sq_side;
+void en_seq_pan(int pct) { sq_pan = (float)pct * 0.01f; }
 static float sq2_cut = 450.0f, sq2_edec = 0.9995f, sq2_adec = 0.9997f, sq_rev[2] = {1.0f, 1.0f}, sq_echo[2] = {1.0f, 1.0f};
 volatile float en_pluck_cut[2];                  /* (each sequence's last note's cutoff, for the tests) */
 volatile uint8_t en_seq_len[2];
@@ -1805,7 +1808,11 @@ static void pluck_voice(int l, int n, int vel, int rep)   /* rep: a repeat, pann
     v->last = 0.0f;
     if (v->voice == SV_PLUCK)
         ks_strike(v, ks_line[best]);
-    p = ((l ? 0.0f : rep ? 0.35f : -0.25f) + 1.0f) * (FM_PI / 4.0f);
+    if (!l && sq_pan > 0.0f) {                   /* (a piece with the Sequence panned: its notes left and right in turn) */
+        sq_side ^= 1u;
+        p = ((sq_side ? sq_pan : -sq_pan) + 1.0f) * (FM_PI / 4.0f);
+    } else
+        p = ((l ? 0.0f : rep ? 0.35f : -0.25f) + 1.0f) * (FM_PI / 4.0f);
     v->gl = fm_cosf(p);
     v->gr = fm_sinf(p);
     en_loop_glow[l] = 1.0f;
@@ -6674,15 +6681,15 @@ void en_kit_rows(int pat, uint16_t r[4])
 static float kit_sine(float p) { float x = 2.0f * p - 1.0f; return 4.0f * x * (1.0f - (x < 0 ? -x : x)); }
 /* the drum machine's sounds, SELECT's on its page: its own, then in the manner of the 707, the 808, the 909, the
  * LinnDrum and (for its bass, with a small kit) the 303. All synthesized: no samples */
-volatile uint8_t en_kit_snd;
+volatile uint8_t en_kit_snd, en_kit_v[3];       /* SELECT's kit; the kick's, the snare's and the hats' own sounds (K1-K3) */
 static const struct {
     float kf, kend, kslide, kdec, kdrv, kg;      /* kick: from, to (Hz), the fall, the decay, the drive, level */
     float sf, stone, snoise, sdec, slen, sg;     /* snare: tone (Hz), tone and noise, decay, length (s), level */
     float hdec, hopen, hmet, hlp, hg;            /* hats: decays closed and open, metal (squares), low-pass, level */
 } KIT_SND[EN_NSND] = {
-    {170, 48, .0015f, .99972f, 2.2f, .20f, 190, .8f, .72f, .9988f, .24f, .09f, .9965f, .99975f, 0.0f, 1.0f, .035f},
+    {170, 48, .0015f, .99972f, 2.2f, .20f, 190, .8f, .72f, .9988f, .24f, .09f, .99885f, .99975f, .55f, .85f, .045f},
     {150, 55, .0022f, .99945f, 1.8f, .21f, 220, .7f, .80f, .99935f, .16f, .095f, .9955f, .99960f, .4f, .8f, .040f},
-    {110, 46, .0030f, .99993f, 1.1f, .25f, 180, 1.1f, .45f, .99925f, .20f, .085f, .9960f, .99978f, 1.0f, .9f, .036f},
+    {110, 46, .0030f, .99993f, 1.1f, .25f, 180, 1.1f, .45f, .99925f, .20f, .13f, .9960f, .99978f, 1.0f, .9f, .036f},
     {260, 50, .0020f, .99975f, 2.8f, .21f, 200, .75f, .95f, .99945f, .28f, .095f, .9970f, .99980f, .35f, 1.0f, .042f},
     {130, 58, .0018f, .99950f, 1.5f, .22f, 165, .95f, .65f, .99930f, .22f, .105f, .9962f, .99965f, 0.0f, .5f, .052f},
     {140, 52, .0025f, .99955f, 1.6f, .19f, 240, .6f, .70f, .99900f, .12f, .080f, .9940f, .99955f, .8f, .9f, .034f}};
@@ -6692,8 +6699,8 @@ static const struct {
 static const float SNR_ENV[2][2][SNR_N] = {
     {{.45f, .89f, .43f, .18f, .08f, .06f, .045f, .09f, .028f, .012f, .004f, .001f, 0, 0, 0, 0},       /* Linn: drum */
      {.05f, .07f, .11f, .15f, .17f, .155f, .13f, .085f, .042f, .017f, .007f, .003f, .0012f, .0006f, 0, 0}},  /* gate */
-    {{.40f, .57f, .50f, .27f, .085f, .052f, .045f, .040f, .014f, .005f, .002f, 0, 0, 0, 0, 0},        /* 808 */
-     {.045f, .012f, .028f, .030f, .062f, .040f, .024f, .015f, .010f, .005f, .0025f, .001f, 0, 0, 0, 0}}};
+    {{.55f, .80f, .70f, .42f, .22f, .12f, .07f, .045f, .02f, .008f, .003f, 0, 0, 0, 0, 0},            /* 808 */
+     {.30f, .36f, .34f, .28f, .21f, .15f, .10f, .065f, .04f, .022f, .011f, .005f, .002f, 0, 0, 0}}};
 static float snare80(int m, int t, float w)      /* m: 0 Linn, 1 808; t: samples since the hit */
 {
     static float ph, lp, bp;
@@ -6722,7 +6729,7 @@ static float snare80(int m, int t, float w)      /* m: 0 Linn, 1 808; t: samples
 }
 static void kit_render(int32_t *out, uint32_t n, float gain)
 {
-    const int sd = en_kit_snd % EN_NSND;
+    const int kd = en_kit_v[0] % EN_NSND, sd = en_kit_v[1] % EN_NSND, hs = en_kit_v[2] % EN_NSND;
     static float mp[3], nlp;
     static float kp, ke, kf, se, sp, he, hz;
     static int st = 1000000, ht, wait, accent;
@@ -6764,18 +6771,18 @@ static void kit_render(int32_t *out, uint32_t n, float gain)
         int32_t a;
         if (hit && wait-- <= 0) {
             hit = (uint8_t)(hit & ~(en_kit_mute | (en_kit_mute & 4u) << 1));
-            if (hit & 1u) { ke = 1.0f; kf = KIT_SND[sd].kf; kp = 0.0f; }
+            if (hit & 1u) { ke = 1.0f; kf = KIT_SND[kd].kf; kp = 0.0f; }
             if (hit & 2u) { se = 1.0f; st = 0; sp = 0.0f; }
-            if (hit & 4u) { he = 1.0f; ht = accent; hd = hit & 8u ? KIT_SND[sd].hopen : KIT_SND[sd].hdec; }
+            if (hit & 4u) { he = 1.0f; ht = accent; hd = hit & 8u ? KIT_SND[hs].hopen : KIT_SND[hs].hdec; }
             hit = 0;
         }
         rnd = rnd * 1664525u + 1013904223u;
         w = (float)(int32_t)rnd * (1.0f / 2147483648.0f);
         kp += kf / EN_SR; if (kp >= 1.0f) kp -= 1.0f;
-        kf += (KIT_SND[sd].kend - kf) * KIT_SND[sd].kslide;
-        k = kit_sine(kp) * ke * KIT_SND[sd].kdrv;                      /* driven into a clip: hard */
+        kf += (KIT_SND[kd].kend - kf) * KIT_SND[kd].kslide;
+        k = kit_sine(kp) * ke * KIT_SND[kd].kdrv;                      /* driven into a clip: hard */
         k = k > 1.0f ? 1.0f : k < -1.0f ? -1.0f : k;
-        ke *= KIT_SND[sd].kdec;
+        ke *= KIT_SND[kd].kdec;
         if ((sd == 2 || sd == 4) && st < (int)(0.30f * EN_SR)) {
             sn = snare80(sd == 2, st, w);
             st++;
@@ -6796,13 +6803,13 @@ static void kit_render(int32_t *out, uint32_t n, float gain)
                 if (mp[j] >= 1.0f) mp[j] -= 1.0f;
                 m += mp[j] < 0.5f ? 0.45f : -0.45f;
             }
-            src += (m - w) * KIT_SND[sd].hmet;
-            nlp += KIT_SND[sd].hlp * ((src - hz) - nlp);
+            src += (m - w) * KIT_SND[hs].hmet;
+            nlp += KIT_SND[hs].hlp * ((src - hz) - nlp);
             hz = src;
             h = nlp * he * (ht ? 0.7f : 1.0f);
         }
         he *= hd;
-        v = (k * KIT_SND[sd].kg + sn * KIT_SND[sd].sg + h * KIT_SND[sd].hg) * gain * 8388608.0f;
+        v = (k * KIT_SND[kd].kg + sn * KIT_SND[sd].sg + h * KIT_SND[hs].hg) * gain * 8388608.0f;
         a = (int32_t)v;
         out[2 * i] += a;
         out[2 * i + 1] += a;

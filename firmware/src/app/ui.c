@@ -790,8 +790,12 @@ static void perf_mutes(void)                     /* to the engine: the mutes, an
 static void seqs_rest(void)                      /* a piece loaded (or reset): its two sequences start muted, to be
                                                   * brought in by hand (PERFORM, white 2 and 4) */
 {
+    const char *n = en_piece_name(proj.piece), *t = "Tankstelle";
     ui.mutes |= LAYER_MUTE[1] | LAYER_MUTE[3];
     perf_mutes();
+    while (*n && *n == *t)                       /* (Tankstelle's Sequence: 20% left and right in turn) */
+        n++, t++;
+    en_seq_pan(*n == *t ? 20 : 0);
 }
 static int perf_sounds(int i)                    /* layer i (0..4) heard: not muted, not soloed out */
 {
@@ -1206,6 +1210,7 @@ static int kit_held(void)
 static int kit_up(void) { return kit_page() && !grid_up() && (kit_open || kit_held()); }
 static const char *const BASS_NAME[EN_NBASS] = {"ITALO", "ELECTRO", "KRAFTO", "JARRO", "TANGERINO", "AMORE"};
 static const char *const SND_NAME[EN_NSND] = {"KIT WIRFAHRN", "KIT 707", "KIT 808", "KIT 909", "KIT LINN", "KIT 303"};
+static const char *const SND_SHORT[EN_NSND] = {"WIRFAHRN", "707", "808", "909", "LINN", "303"};
 static void bass_knob(int32_t e)                 /* K4: left mutes; right on, and on again the next line */
 {
     static uint32_t stepped;
@@ -1227,12 +1232,23 @@ static void bass_knob(int32_t e)                 /* K4: left mutes; right on, an
 static void kit_knob(int k, int32_t e)
 {
     static const char *const WHAT[3] = {"KICK", "SNARE", "HI-HAT"};     /* (K4: the bass) */
+    static uint32_t stepped[3];
     const uint8_t bit = (uint8_t)(1u << k);
     if (k == 3)
         bass_knob(e);
-    else {
-        en_kit_mute = (uint8_t)(e < 0 ? en_kit_mute | bit : en_kit_mute & ~bit);
-        say(WHAT[k], e < 0 ? "MUTED" : "ON");
+    else if (e < 0) {                            /* left: mute */
+        en_kit_mute |= bit;
+        say(WHAT[k], "MUTED");
+    } else {                                     /* right: on, and on again the next kit's sound */
+        const uint32_t now = plat_ms();
+        if (en_kit_mute & bit) {
+            en_kit_mute &= (uint8_t)~bit;
+            stepped[k] = now;
+        } else if (now - stepped[k] >= 250u) {
+            en_kit_v[k] = (uint8_t)((en_kit_v[k] + 1u) % EN_NSND);
+            stepped[k] = now;
+        }
+        say(WHAT[k], SND_SHORT[en_kit_v[k] % EN_NSND]);
     }
     kit_open = 1;
     if (ui.btn >> B_OCTDN & 1u)
@@ -1556,6 +1572,7 @@ static void input(void)
     midi_in();
     if (kit_up() && (e = plat_enc(EN_SELECT)) != 0) {   /* the drum machine's page: its sounds, round */
         en_kit_snd = (uint8_t)((en_kit_snd + EN_NSND + (e > 0 ? 1 : -1)) % EN_NSND);
+        en_kit_v[0] = en_kit_v[1] = en_kit_v[2] = en_kit_snd;     /* (the whole kit; K1-K3 then mix them) */
         say("DRUMS", SND_NAME[en_kit_snd]);
         kit_open = 1;
         if (ui.btn >> B_OCTDN & 1u)
@@ -2706,6 +2723,8 @@ static void draw_kit(void)                       /* the drum machine's bar: a ro
         cv_text(6, y, &FONT_XS, ROW[k], mute ? K_FROST : K_DIM);
         if (mute)
             cv_text(6, y + 11, &FONT_XS, "mute", K_FROST);
+        else if (k < 3 && en_kit_v[k] != en_kit_snd)         /* (a sound of another kit) */
+            cv_text(6, y + 11, &FONT_XS, SND_SHORT[en_kit_v[k] % EN_NSND], K_ACC);
         for (i = 0; i < 16; i++) {
             const int32_t x = 60 + i * 10 + i / 4 * 5;
             const int on = r[k] >> i & 1, open = k == 2 && (r[3] >> i & 1);
@@ -3788,69 +3807,50 @@ static void sp_beetle(int32_t cx, int32_t y, int32_t oy, int32_t k, uint16_t bod
     cv_rect(cx + Q(10), y - Q(5), Q(5), Q(4), dark);
 #undef Q
 }
-static void sp_hill(int32_t cx, int32_t top, int32_t half, int32_t oy, uint16_t c)
+static int32_t sp_n1(int32_t x, int32_t cell)     /* a smooth 1-D noise, -128..127, its knots `cell` apart */
 {
-    sp_dome(cx, top - oy, half, 134 - top, c);
+    const int32_t g = x / cell, f = (x % cell) * 256 / cell;
+    uint32_t h0 = (uint32_t)g * 2654435761u, h1 = (uint32_t)(g + 1) * 2654435761u;
+    int32_t a, b;
+    h0 = (h0 ^ h0 >> 15) * 2246822519u;
+    h1 = (h1 ^ h1 >> 15) * 2246822519u;
+    a = (int32_t)(h0 >> 24) - 128;
+    b = (int32_t)(h1 >> 24) - 128;
+    return a + (b - a) * f / 256;
 }
-static void sp_fir(int32_t cx, int32_t y, int32_t oy, int32_t k)   /* a fir by the road; y: its foot; k: its size,
-                                                              * /64. Seven tiers of drooping boughs, lit from the
-                                                              * right (the sun) */
+static void sp_hill(int32_t cx, int32_t top, int32_t half, int32_t oy, uint16_t c)   /* a hill whose outline is
+                                                              * uneven: bumps, a shoulder, a dip or two */
+{
+    const int32_t h = 134 - top;
+    int32_t dx;
+    for (dx = -half; dx < half; dx++) {
+        const float u = (float)dx / (float)half;
+        const int32_t y = top + (int32_t)((float)h * (1.0f - fm_sqrtf(1.0f - u * u)))
+                        - (sp_n1(cx + dx + 400, 17) * 5 + sp_n1(cx + dx + 900, 6) * 2) / 128 + 2;
+        cv_rect(cx + dx, y - oy, 1, 134 - y > 0 ? 134 - y : 1, c);
+    }
+}
+static void sp_fir(int32_t cx, int32_t y, int32_t oy)          /* a fir by the road; y: its foot. Seven tiers of
+                                                              * drooping boughs, lit from the right (the sun) */
 {
     const uint16_t lit = RGB(52, 128, 74), mid = RGB(28, 96, 60), deep = RGB(12, 58, 42);
     int32_t i, j;
-#define Q(v) ((v) * k / 64)
     y -= oy;
-    cv_rect(cx - Q(3), y - Q(18), Q(7) + 1, Q(19) + 1, RGB(104, 72, 46));
-    cv_rect(cx - Q(3), y - Q(18), Q(3), Q(19) + 1, RGB(70, 48, 34));
-    cv_rect(cx, y - Q(86), 1, Q(8) + 1, mid);                   /* the tip */
+    cv_rect(cx - 3, y - 12, 7, 13, RGB(104, 72, 46));
+    cv_rect(cx - 3, y - 12, 3, 13, RGB(70, 48, 34));
+    cv_rect(cx, y - 86, 1, 8, mid);                             /* the tip */
     for (j = 0; j < 7; j++) {
-        const int32_t top = y - Q(81 - j * 10), wmax = Q(6 + j * 5 / 2), th = Q(13) + 1;
-        for (i = 0; i < th; i++) {
-            const int32_t w = 1 + i * wmax / th;
+        const int32_t top = y - 81 + j * 10, wmax = 6 + j * 5 / 2;
+        for (i = 0; i < 13; i++) {
+            const int32_t w = 1 + i * wmax / 12;
             cv_rect(cx - w, top + i, w, 1, mid);
             cv_rect(cx, top + i, w + 1, 1, lit);
-            if (i < Q(3) && j)                                  /* the shade under the tier above */
+            if (i < 3 && j)                                     /* the shade under the tier above */
                 cv_rect(cx - w, top + i, 2 * w + 1, 1, deep);
         }
         for (i = -wmax; i <= wmax; i += 4)                      /* the ragged ends of the boughs */
-            cv_rect(cx + i - 1, top + th, 2, 1 + (i == -wmax || i + 4 > wmax), i < 0 ? deep : mid);
+            cv_rect(cx + i - 1, top + 13, 2, 1 + (i == -wmax || i + 4 > wmax), i < 0 ? deep : mid);
     }
-#undef Q
-}
-static int32_t sp_noise(int32_t x, int32_t y, int32_t cell)  /* a smooth noise, 0..255, its knots `cell` apart */
-{
-    const int32_t gx = x / cell, gy = y / cell, fx = (x % cell) * 256 / cell, fy = (y % cell) * 256 / cell;
-    int32_t v[4], k;
-    for (k = 0; k < 4; k++) {
-        uint32_t h = (uint32_t)(gx + (k & 1)) * 73856093u ^ (uint32_t)(gy + (k >> 1)) * 19349663u;
-        h = (h ^ h >> 13) * 1274126177u;
-        v[k] = (int32_t)(h >> 24);
-    }
-    v[0] += (v[1] - v[0]) * fx / 256;
-    v[2] += (v[3] - v[2]) * fx / 256;
-    return v[0] + (v[2] - v[0]) * fy / 256;
-}
-static void sp_wash(int32_t oy)     /* the whole picture as a watercolour: the outlines wander, the colour lies in
-                                     * blooms (thin, showing the paper, or pooled), darker where two washes meet, and
-                                     * the paper's grain shows through */
-{
-    int32_t x, y;
-    for (y = 0; y < 120; y++)
-        for (x = 0; x < 240; x++) {
-            const int32_t gy = y + oy;
-            int32_t sx = x + sp_noise(x, gy, 5) * 3 / 256, sy = y + sp_noise(x + 97, gy + 41, 5) * 3 / 256;
-            int32_t bloom = sp_noise(x + 13, gy + 7, 19) - 128, k;
-            uint16_t c, c0;
-            sx = sx > 239 ? 239 : sx;
-            sy = sy > 119 ? 119 : sy;
-            c = swap16(cv_px[sy * 240 + sx]);               /* (from ahead only: not yet painted over) */
-            c0 = swap16(cv_px[y * 240 + x]);
-            if (c != c0)
-                c = mix(c, RGB(24, 40, 70), 3);             /* (the pigment's rim) */
-            k = bloom / 22 + (int32_t)(sp_noise(x + 31, gy + 77, 2) * 3 / 256) - 1;
-            c = k > 0 ? mix(c, RGB(250, 244, 228), k > 6 ? 6 : k) : mix(c, RGB(30, 48, 84), -k > 3 ? 3 : -k);
-            cv_px[y * 240 + x] = swap16(mix(c, RGB(246, 236, 212), 1));
-        }
 }
 
 static void sp_rays(int32_t oy, uint16_t sky)    /* the sun's rays in watercolour: soft wedges all over the sky, of
@@ -3895,6 +3895,30 @@ static void sp_rays(int32_t oy, uint16_t sky)    /* the sun's rays in watercolou
         }
 }
 
+static void sp_sun(int32_t oy, uint16_t sky)     /* the sun in watercolour: a wobbling rim, the pigment pooled
+                                                  * at the edge and thin in the middle, a pale bloom round it */
+{
+    int32_t x, y;
+    for (y = 54; y <= 106; y++)
+        for (x = 176; x < 232; x++) {
+            const float dx = (float)(x - 204), dy = (float)(y - 80), d = fm_sqrtf(dx * dx + dy * dy);
+            const int32_t wob = sp_n1(x * 3 + y * 5, 7) / 40 + sp_n1(x - y * 2 + 300, 4) / 64;
+            const float r = 15.0f + (float)wob * 0.9f;
+            const uint32_t n = ((uint32_t)x * 73856093u) ^ ((uint32_t)y * 19349663u);
+            const int32_t grain = (int32_t)((n >> 9) % 3u) - 1;
+            uint16_t c;
+            if (d < r - 2.5f)
+                c = mix(RGB(255, 214, 70), RGB(255, 240, 170), 4 + grain + (d < 7.0f ? 3 : 0));  /* thin, showing the paper */
+            else if (d < r + 0.5f)
+                c = mix(RGB(255, 214, 70), RGB(246, 150, 40), 6 + grain);                          /* the pooled rim */
+            else if (d < r + 5.0f)
+                c = mix(sky, RGB(255, 236, 170), 5 - (int32_t)(d - r) + grain > 0 ? 5 - (int32_t)(d - r) + grain : 0);
+            else
+                continue;
+            cv_rect(x, y - oy, 1, 1, c);
+        }
+}
+
 static void splash_band(int f, int32_t oy)
 {
     const uint16_t sky = RGB(68, 152, 228), grass = RGB(54, 128, 76), grass2 = RGB(62, 142, 84),
@@ -3913,10 +3937,7 @@ static void splash_band(int f, int32_t oy)
     cv_round(112 - f / 8, 8 - oy, 24, 5, 2, RGB(228, 240, 255));
 
     /* far off, two green hills; the sun behind the right one (its rays: sp_rays, under the clouds) */
-    for (y = -15; y <= 15; y++) {
-        const int32_t w = (int32_t)fm_sqrtf((float)(240 - y * y));
-        cv_rect(204 - w, 80 + y - oy, 2 * w + 1, 1, RGB(255, 214, 70));
-    }
+    sp_sun(oy, sky);
     cv_rect(0, 99 - oy, 240, 19, RGB(112, 164, 132));
     sp_hill(48, 70, 78, oy, RGB(86, 160, 104));
     sp_hill(158, 62, 66, oy, RGB(70, 142, 92));
@@ -3974,16 +3995,7 @@ static void splash_band(int f, int32_t oy)
             sp_oncoming(t, oy);
     }
 
-    {                                                           /* firs beside our right-hand lane, coming on and
-                                                                  * passed: one goes by, the next draws near */
-        float t = 0.17f, u = 0.36f;
-        int i;
-        for (i = 0; i < f && i < UI_SPLASH_N; i++)
-            t *= 1.027f, u *= 1.027f;
-        sp_fir((int32_t)sp_x(212.0f, t), SP_HZ + (int32_t)(128.0f * t), oy, (int32_t)(132.0f * t));
-        if (u < 1.2f)
-            sp_fir((int32_t)sp_x(212.0f, u), SP_HZ + (int32_t)(128.0f * u), oy, (int32_t)(132.0f * u));
-    }
+    sp_fir(216, 174, oy);                                       /* beside our right-hand lane */
 
     /* the white one ahead in the right-hand lane; ours, grey, in the overtaking lane, still behind, gaining on it */
     {
@@ -3994,8 +4006,6 @@ static void splash_band(int f, int32_t oy)
         sp_beetle((int32_t)sp_x(6.0f, t), SP_HZ + (int32_t)(128.0f * t) + (f & 1), oy, (int32_t)(70.0f * t),
                   RGB(166, 172, 184), RGB(206, 210, 220), RGB(104, 110, 124));
     }
-
-    sp_wash(oy);
 
     /* the title and the name, fading in on the sky */
     if (f >= 2)

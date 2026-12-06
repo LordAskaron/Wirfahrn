@@ -135,6 +135,7 @@ void en_regrow(void);                          /* a new piece: fresh loops and p
 /* a piece's two patterns, packed (EN_SEQ_N bytes): a piece keeps them; en_seq gives them back (0: none kept, grown
  * afresh), taken at once and again after each en_regrow */
 #define EN_SEQ_N 82
+void en_seq_pan(int pct);                      /* the Sequence's notes panned left and right in turn by pct (0: its own pan) */
 void en_seq_get(uint8_t *b);
 void en_seq(const uint8_t *b);
 /* performance (SEL's mode): layers muted (EN_M_*, a mask: set = muted), and the moves held now (EN_PF_*) */
@@ -202,7 +203,7 @@ void en_kit_rows(int pat, uint16_t r[4]);         /* a pattern's bar, a bit a si
 extern volatile uint8_t en_bass_on, en_bass_pat; /* the bass line: heard (with the drums on); which (0..EN_NBASS - 1) */
 uint16_t en_bass_row(int pat);                   /* its bar, a bit a sixteenth */
 #define EN_NSND 6                                /* the drum machine's sounds (its own, five kits) */
-extern volatile uint8_t en_kit_snd;
+extern volatile uint8_t en_kit_snd, en_kit_v[3];
 extern volatile uint8_t en_kit, en_kit_pat;   /* the drum machine: on; its pattern (0..EN_NKIT - 1) */
 extern const char *const EN_SV_NAME[EN_NS2V];   /* all eighteen: 2600 .. Glass, Sub, Pluck, the FM voices, Piano (the engine's
                                                  * own numbers) */

@@ -23,18 +23,20 @@
 /* (past NPAGES, on no button of their own: V_MIX, PERFORM's knobs, the four layers' levels; the layers' sound
  * pages, the layer's button pressed again) */
 enum { V_DUB, V_CHORD, V_TEXTURE, V_BASS, V_DRUMS, V_SPACE, V_SETUP, NPAGES, V_MIX = NPAGES, V_CSND, V_PSND, V_BSND,
-       V_DSND, V_CFM, V_PFM, V_BFM, V_CHORDS, V_PAT, V_PERF, V_KEY, V_NSND, V_ESND, V_NSND2, V_ARC, V_SMOVE, V_S2MOVE, V_AMOVE, NVIEWS };
+       V_DSND, V_CFM, V_PFM, V_BFM, V_CHORDS, V_PAT, V_PERF, V_KEY, V_NSND, V_ESND, V_NSND2, V_ARC, V_SMOVE, V_S2MOVE, V_AMOVE, V_LINES, V_LFO, NVIEWS };
+/* (V_LINES: GLO's first page, the four lines started and stopped; then Setup, then V_KEY. V_LFO: the LFO button's first
+ * page, before the Lead's. Both last, so the older views keep their numbers) */
 /* (V_PERF: PERFORM's knobs, the master actions; V_MIX while white 6 is held. V_KEY: HOME again, the key and the
  * tempo, the Dub page's second) */
 static const char *const VIEW_NAME[NVIEWS] = {"Wirfahrn", "Drone", "Sequence", "Lead", "Sequence 2", "Space", "Setup",
                                               "Mix", "Drone sound", "Seq sound", "Lead sound", "Seq2 sound",
                                               "Drone move", "Repeats", "Lead move", "Chords", "Pattern", "Perform", "Key",
                                               "Atmosphere", "Echo", "Atmos sound", "Arc", "Seq move", "Seq2 move",
-                                              "Atmos move"};
+                                              "Atmos move", "Lines", "LFO"};
 #define B_NONE 0xFFu
 static const uint8_t VIEW_BTN[NVIEWS] = {B_HOME, B_ENV, B_ARP, B_LFO, B_SEQ, B_FX, B_GLO, B_NONE, B_NONE, B_NONE, B_NONE,
                                          B_NONE, B_NONE, B_NONE, B_NONE, B_NONE, B_NONE, B_NONE, B_NONE, B_SAVE, B_NONE, B_NONE,
-                                         B_NONE, B_NONE, B_NONE, B_NONE};
+                                         B_NONE, B_NONE, B_NONE, B_NONE, B_GLO, B_LFO};
 static int sound_of(int v) { return v == V_CHORD ? V_CSND : v == V_TEXTURE ? V_PSND : v == V_BASS ? V_BSND : v == V_DRUMS ? V_DSND : -1; }
 static int fm_of(int v) { return v == V_TEXTURE ? V_PFM : -1; }   /* (BERLIN: no FM pages; the Sequence's third, its
                                                                    * Repeats, in the Ping FM page's place) */
@@ -53,13 +55,15 @@ static int next_page(int v)                      /* (BERLIN) a layer's button ag
     case V_BSND: return V_BFM;
     case V_DSND: return V_PAT;
     case V_PAT: return V_S2MOVE;
+    case V_BFM: return V_LFO;                    /* (the LFO button: its LFO page, the Lead's, its sound, its move, round) */
+    case V_LFO: return V_BASS;
     default: return parent_of(v);
     }
 }
 static int atm_view(int v) { return v == V_NSND || v == V_NSND2 || v == V_AMOVE; }   /* (the Atmosphere's pages) */
 static int page_of(int v)                        /* a sound page: its layer's; the Echo page: Space's */
 {
-    return v == V_KEY ? V_DUB : v == V_ESND ? V_SPACE : v == V_NSND2 || v == V_AMOVE ? V_NSND : v == V_ARC ? V_SETUP
+    return v == V_KEY || v == V_LINES ? V_SETUP : v == V_LFO ? V_BASS : v == V_ESND ? V_SPACE : v == V_NSND2 || v == V_AMOVE ? V_NSND : v == V_ARC ? V_SETUP
          : parent_of(v) >= 0 ? parent_of(v) : v;
 }
 /* the header's dots, as the buttons sit on the panel: FX ENV LFO GLO, then HOME SAVE ARP SEQ (SELECT's round once) */
@@ -79,7 +83,9 @@ enum { K_LEDS = 200, K_CPU, K_NONE, K_SLOT, K_CQ, K_CX,    /* (the Chords page: 
        K_FILTER, K_DUB, K_ENERGY, K_SPACE,                   /* the master actions (EN_MAC_*), in that order */
        K_MODE,                                               /* (the Key page: the mode, as ALGORITHM sets it) */
        K_PLAY,                                               /* (the Chords page: Endless or Loop, P_PMODE's bit 2) */
-       K_SAVE, K_CLOSE };                                             /* (Setup: a turn saves; it shows whether it's saved) */
+       K_SAVE, K_CLOSE,                                      /* (Setup: a turn saves; it shows whether it's saved) */
+       K_LSH, K_LRT, K_LDP, K_LPL,                           /* (the LFO page: the layer's Shape, Rate, Depth, Polarity) */
+       K_LN0, K_LN1, K_LN2, K_LN3 };                         /* (the Lines page: Drone, Seq, Seq 2, Lead, started or stopped) */
 static const char *const LANE_NAME[EN_NDRUM] = {"Steps", "Steps 2", "Octaves", "Octaves 2", "Skips"};   /* (BERLIN:
                                                   * the Sequence's and Sequence 2's) */
 static int lane_seq(int d) { return d == 1 || d == 3; }   /* (a lane's sequence: its accents, its chance) */
@@ -112,6 +118,8 @@ static const uint16_t VIEW_KNOB[NVIEWS][4] = {
     {P_MW1, P_MT1, P_MR1, P_MI1},                /* the Sequence's Move (ARP, a fourth time; its Width is Sweep) */
     {P_MW3, P_MT3, P_MR3, P_MI3},                /* Sequence 2's Move (SEQ, a fourth time) */
     {P_MW4, P_MT4, P_MR4, P_MI4},                /* the Atmosphere's Move (SAVE, a third time) */
+    {K_LN0, K_LN1, K_LN2, K_LN3},                /* the Lines (GLO): Drone, Seq, Seq 2, Lead */
+    {K_LSH, K_LRT, K_LDP, K_LPL},                /* the LFO (LFO): SELECT the layer */
 };
 static const char *const KNOB_LABEL[NVIEWS][4] = {
     {"Filter", "Evolve", "Tempo", "Drift"},
@@ -140,10 +148,12 @@ static const char *const KNOB_LABEL[NVIEWS][4] = {
     {"Width", "Time", "Rate", "Intro"},
     {"Width", "Time", "Rate", "Intro"},
     {"Width", "Time", "Rate", "Intro"},
+    {"Drone", "Seq", "Seq 2", "Lead"},
+    {"Shape", "Rate", "Depth", "Polarity"},
 };
 /* what each knob does, a line: on the rule above the knobs while it's being turned (in capitals; each fits the
  * rule's 228 px, and every view has its row: the host's expect helpfit) */
-_Static_assert(NVIEWS == 26, "a view added: its KNOB_HELP row too");
+_Static_assert(NVIEWS == 28, "a view added: its KNOB_HELP row too");
 static const char *const KNOB_HELP[NVIEWS][4] = {   /* (BERLIN's, a row a view, V_DUB .. V_ARC) */
     {"Down shuts, up opens; Off mid", "How often a step changes", "The tempo, in bpm", "Bars before the chord moves on"},
     {"The root an octave under", "The filter's resonance", "The slow phaser's depth", "How slowly the chord swells in"},
@@ -171,6 +181,8 @@ static const char *const KNOB_HELP[NVIEWS][4] = {   /* (BERLIN's, a row a view, 
     {"How far its filter wanders", "How long one move takes", "How often a new move starts", "Bars its filter takes to open"},
     {"How far its filter wanders", "How long one move takes", "How often a new move starts", "Bars its filter takes to open"},
     {"How far its filter wanders", "How long one move takes", "How often a new move starts", "Bars its filter takes to open"},
+    {"The Drone: start or stop, on a bar", "The Sequence: start or stop", "Sequence 2: start or stop", "The Lead: start or stop"},
+    {"The wave: sine to random", "Seconds a cycle (SELECT: layer)", "How far it moves the filter", "Both ways, up only, down only"},
 };
 
 /* (BERLIN) the screen's colours: Cosmic, on black (spec 15): lavender text, a cyan accent; the layers in their own
@@ -205,6 +217,13 @@ static struct {
                                         * the mix; the page it was started from */
     uint32_t mutes, moves;             /* the layers muted (EN_M_*), the moves held (EN_PF_*) */
     uint32_t solo;                     /* the layers soloed (EN_M_*): the others muted while any is */
+    uint8_t lfo[5][4];                 /* the LFO page: each layer's Shape, Rate, Depth, Polarity (not saved) */
+    uint8_t lfo_layer;                 /* the layer the LFO page is on (SELECT): 0 Drone, 1 Seq, 2 Lead, 3 Seq 2, 4 Atmos */
+    uint8_t rec_on, rec_n;             /* REC: recording the Sequence, and the steps so far */
+    int8_t rec_deg[16];                /* (their scale degrees) */
+    uint16_t rec_oct;                  /* (and the octave bits) */
+    uint32_t rec_tap_t;                /* the last REC tap (a second within REC_DOUBLE: dub hold) */
+    uint32_t filt_t;                   /* the Filter knob last turned: its curve is drawn on HOME for three seconds */
     int8_t mac[EN_NMAC];               /* the master actions (HOME's Filter, PERFORM's knobs): -50..50, never saved */
     uint32_t fx;                       /* the effects held (EN_FX_*), REC's grid */
     uint32_t bfx;                      /* (BERLIN) the grid's effects held on the black keys (EN_FX_*) */
@@ -385,10 +404,20 @@ static void slot_write(int i)                    /* a walk slot about to be edit
     knob_set(P_CQ0 + i, q);
 }
 static int s2_shift(void) { return ui.s2_hand ? 0 : en_s2oct_shift; }   /* (Motion's move of Sequence 2's octave) */
+static int line_on(int layer);                   /* (the Lines page: a layer heard, not muted) */
+static void line_set(int layer, int on);
+static const uint8_t LINE_LAYER[4] = {0, 1, 3, 2};   /* (the Lines page's knobs: Drone, Seq, Seq 2, Lead, by layer) */
+static const char *const LFO_SHAPE[6] = {"Sine", "Triangle", "Ramp up", "Ramp down", "Square", "Random"};
+static const char *const LFO_POL[3] = {"Bipolar", "Up", "Down"};
+static const char *const LFO_LAYER[5] = {"DRONE", "SEQ", "LEAD", "SEQ 2", "ATMOS"};
 static int knob_get(int k)
 {
     if (k == K_CLOSE)
         return en_openclose;
+    if (k >= K_LSH && k <= K_LPL)
+        return ui.lfo[ui.lfo_layer][k - K_LSH];
+    if (k >= K_LN0 && k <= K_LN3)
+        return line_on(LINE_LAYER[k - K_LN0]);
     if (k < P_NPARAMS)                           /* (Sequence 2's Octave: its home and Motion's shift, as it plays;
                                                   * the project keeps home) */
         return proj.par[k] + (k == P_SEQ2OCT ? s2_shift() : 0);
@@ -425,6 +454,9 @@ static void knob_range(int k, int *lo, int *hi)
     if (k == K_CLOSE) {
         *lo = -50;
         *hi = 50;
+    } else if (k >= K_LSH && k <= K_LN3) {       /* (the LFO page, the Lines page) */
+        *lo = 0;
+        *hi = k == K_LSH ? 5 : k == K_LPL ? 2 : k >= K_LN0 ? 1 : 100;
     } else if (k < P_NPARAMS) {
         *lo = en_param_info(k)->lo;
         *hi = en_param_info(k)->hi;
@@ -456,6 +488,33 @@ static void knob_text(int k, char *b)
             itoa_u((uint32_t)-v, b + 1);
         } else
             itoa_u((uint32_t)v, b);
+    } else if (k == K_LSH || k == K_LPL) {
+        const char *n = k == K_LSH ? LFO_SHAPE[(unsigned)v < 6u ? v : 0] : LFO_POL[(unsigned)v < 3u ? v : 0];
+        while ((*b++ = *n++))
+            ;
+    } else if (k == K_LRT) {                     /* the cycle, in seconds: 0.5 .. 90 */
+        const int t = (int)(en_lfo_period(v) * 10.0f + 0.5f);
+        if (t < 100) {
+            itoa_u((uint32_t)(t / 10), b);
+            while (*b)
+                b++;
+            *b++ = '.';
+            *b++ = (char)('0' + t % 10);
+        } else {
+            itoa_u((uint32_t)(t / 10), b);
+            while (*b)
+                b++;
+        }
+        *b++ = ' ', *b++ = 's', *b = 0;
+    } else if (k == K_LDP) {
+        if (!v) {
+            b[0] = 'O', b[1] = 'f', b[2] = 'f', b[3] = 0;
+        } else
+            itoa_u((uint32_t)v, b);
+    } else if (k >= K_LN0 && k <= K_LN3) {
+        const char *n = v ? "Play" : "Stop";
+        while ((*b++ = *n++))
+            ;
     } else if (k < P_NPARAMS) {
         en_param_text(k, v, b);
     } else if (k == K_LEDS) {                    /* On: the keys, and the unlit buttons glow; Keys: no glow */
@@ -538,6 +597,15 @@ static void knob_set(int k, int v)
         en_openclose = (int8_t)v;
         return;
     }
+    if (k >= K_LSH && k <= K_LPL) {              /* the LFO: the layer's, to the engine (not saved, nothing dirty) */
+        ui.lfo[ui.lfo_layer][k - K_LSH] = (uint8_t)v;
+        en_lfo(ui.lfo_layer, k - K_LSH, v);
+        return;
+    }
+    if (k >= K_LN0 && k <= K_LN3) {              /* the Lines: a layer started or stopped (on a bar line) */
+        line_set(LINE_LAYER[k - K_LN0], v);
+        return;
+    }
     if (k < P_NPARAMS) {
         int was = proj.par[k];
         if (k == P_SEQ2OCT && en_s2oct_shift)
@@ -562,10 +630,13 @@ static void knob_set(int k, int v)
     } else if (k == K_LANE) {
         ui.lane = (uint8_t)v;
         return;
-    } else if (k == K_LCH) {
-        knob_set(P_SCH0 + lane_seq(ui.lane), v);
+    } else if (k == K_LCH) {                     /* Zahlen: both sequences, Sequence and Sequence 2, together */
+        knob_set(P_SCH0, v);
+        knob_set(P_SCH1, v);
         return;
     } else if (k >= K_FILTER && k <= K_SPACE) {
+        if (k == K_FILTER)
+            ui.filt_t = plat_ms() | 1u;          /* (HOME shows the filter's curve for three seconds) */
         ui.mac[k - K_FILTER] = (int8_t)v;
         en_macro(k - K_FILTER, v);
         return;                                  /* (for playing: nothing saved) */
@@ -721,6 +792,8 @@ static int dens_dot(void)                        /* the knob's value plus the dr
 
 static int view_voice(int v)
 {
+    if (v == V_LFO || v == V_LINES)              /* (these have no voice: ALGORITHM does nothing there) */
+        return -1;
     v = page_of(v);
     return v == V_CHORD ? P_CVOICE : v == V_TEXTURE ? P_SVOICE : v == V_BASS ? P_LVOICE : v == V_DRUMS ? P_S2VOICE : -1;
 }
@@ -794,6 +867,61 @@ static void seqs_rest(void)                      /* a piece loaded (or reset): i
     while (*n && *n == *t)                       /* (Tankstelle's Sequence: 20% left and right in turn) */
         n++, t++;
     en_seq_pan(*n == *t ? 20 : 0);
+}
+static int line_on(int layer) { return (ui.mutes & LAYER_MUTE[layer]) != LAYER_MUTE[layer]; }
+static void line_set(int layer, int on)          /* the Lines page: a layer let in or stopped (the engine lets it in on the
+                                                  * next bar line, the sequences from their first step) */
+{
+    if (on)
+        ui.mutes &= ~LAYER_MUTE[layer];
+    else
+        ui.mutes |= LAYER_MUTE[layer];
+    perf_mutes();
+    say(LFO_LAYER[layer < 5 ? layer : 4], on ? "PLAY" : "STOP");
+}
+/* REC: a tap records, a double tap is dub hold, held the effects grid. Recording: each key played is a step of the
+ * Sequence (its degree in the scale, an octave bit from the key's octave), sixteen of them, or fewer when REC is tapped
+ * again: up to 8 steps make an 8-step sequence, more a 16-step one, the rest rests */
+#define REC_DOUBLE 350u
+static void rec_finish(void)
+{
+    seq_t s;
+    int i, n = ui.rec_n;
+    ui.rec_on = 0;
+    if (n < 2) {
+        say("REC", "TOO SHORT");
+        return;
+    }
+    memset(&s, 0, sizeof s);
+    s.len = s.base_len = (uint8_t)(n <= 8 ? 8 : 16);
+    for (i = 0; i < n; i++)
+        s.deg[i] = ui.rec_deg[i];
+    s.gate = (uint16_t)((1u << n) - 1u);
+    s.oct = ui.rec_oct;
+    s.acc = 1;
+    knob_set(P_SMODE, 0);
+    knob_set(P_SEQLEN, s.len);
+    if (!proj.par[P_SEQ])
+        knob_set(P_SEQ, 55);
+    en_seq_set(0, &s);
+    line_set(1, 1);
+    say("REC", s.len == 8 ? "8 STEPS" : "16 STEPS");
+    card_show("RECORDED", s.len == 8 ? "8 steps" : "16 steps", K_FROST, 0);
+}
+static void rec_note(int key)                    /* a key played while recording: the next step */
+{
+    int tot = key + 5 - proj.par[P_ROOT], rel, d = 0, r;    /* (the first key is F: 5 semitones above C) */
+    if (tot < 0)
+        tot += 12;
+    rel = tot % 12;
+    for (r = 1; r <= rel; r++)
+        if (proj.pool >> r & 1u)
+            d++;
+    ui.rec_deg[ui.rec_n] = (int8_t)d;
+    if (tot >= 12)
+        ui.rec_oct = (uint16_t)(ui.rec_oct | 1u << ui.rec_n);
+    if (++ui.rec_n >= 16)
+        rec_finish();
 }
 static int perf_sounds(int i)                    /* layer i (0..4) heard: not muted, not soloed out */
 {
@@ -995,14 +1123,14 @@ static const uint8_t STEP_KEY[16] = {0, 2, 4, 6, 7, 9, 11, 12, 14, 16, 18, 19, 2
  * lengths into the Pattern page and takes the page over (Play: Pattern) */
 #define NBANK 8
 static const struct { const char *name; uint8_t len1, len2; uint16_t g1, o1, a1, g2, o2, a2; } SEQ_BANK[NBANK] = {
-    {"AUTOBAHN", 16, 16, 0xFFFFu, 0x8888u, 0x1111u, 0x1111u, 0x0000u, 0x0001u},     /* steady sixteenths, an octave every beat's end */
+    {"MOTORWAY", 16, 16, 0xFFFFu, 0x8888u, 0x1111u, 0x1111u, 0x0000u, 0x0001u},     /* steady sixteenths, an octave every beat's end */
     {"NUMMERN", 16, 12, 0x2B6Du, 0x0400u, 0x0001u, 0x0249u, 0x0000u, 0x0001u},      /* one, two, three, four... never quite even */
-    {"KLING KLANG", 16, 16, 0x1111u, 0x0000u, 0x1111u, 0x0101u, 0x0100u, 0x0001u},  /* sparse, a bell on each beat */
-    {"ROBOTER", 8, 8, 0x00FFu, 0x0000u, 0x0011u, 0x0055u, 0x0000u, 0x0001u},        /* a machine's eight, no mercy */
-    {"SPACELAB", 16, 9, 0x4A25u, 0x2000u, 0x0001u, 0x0111u, 0x0100u, 0x0001u},      /* a slow, open floating */
+    {"KLANG", 16, 16, 0x1111u, 0x0000u, 0x1111u, 0x0101u, 0x0100u, 0x0001u},  /* sparse, a bell on each beat */
+    {"ROBOTNIK", 8, 8, 0x00FFu, 0x0000u, 0x0011u, 0x0055u, 0x0000u, 0x0001u},        /* a machine's eight, no mercy */
+    {"COSMOLAB", 16, 9, 0x4A25u, 0x2000u, 0x0001u, 0x0111u, 0x0100u, 0x0001u},      /* a slow, open floating */
     {"EUROPA", 16, 16, 0x5555u, 0x4444u, 0x1111u, 0x1111u, 0x0000u, 0x0001u},       /* the train: eighths, the beat doubled below */
     {"RADIO", 12, 16, 0x0DB6u, 0x0000u, 0x0001u, 0x8421u, 0x0000u, 0x0001u},        /* three against four */
-    {"METROPOLIS", 16, 16, 0xB6DBu, 0x2492u, 0x0001u, 0x2222u, 0x0200u, 0x0001u}};  /* a city's grid: syncopated, climbing */
+    {"METROPOLITAN", 16, 16, 0xB6DBu, 0x2492u, 0x0001u, 0x2222u, 0x0200u, 0x0001u}};  /* a city's grid: syncopated, climbing */
 static uint8_t bank_i;
 static void bank_apply(void)
 {
@@ -1113,8 +1241,16 @@ static void button(int b)
         set_view(ui.view == V_SPACE ? V_ESND : V_SPACE);
         return;
     }
-    if (b == B_HOME && ui.view == V_DUB) {       /* HOME again: the Key page (the key and the tempo); again: back */
-        set_view(V_KEY);
+    if (b == B_GLO) {                            /* GLO: the Lines, Setup, Key, round (the Key page was HOME's second) */
+        set_view(ui.view == V_LINES ? V_SETUP : ui.view == V_SETUP ? V_KEY : V_LINES);
+        return;
+    }
+    if (b == B_LFO && ui.view == V_LFO) {        /* LFO again: the Lead's pages (then round to the LFO, next_page) */
+        set_view(V_BASS);
+        return;
+    }
+    if (b == B_LFO && !(ui.view == V_BASS || ui.view == V_BSND || ui.view == V_BFM)) {   /* LFO from elsewhere: its page */
+        set_view(V_LFO);
         return;
     }
     for (v = 0; v < NPAGES; v++)                 /* a page's button: its page */
@@ -1147,8 +1283,22 @@ static void button(int b)
     case B_REC:
         if (plat_ms() - ui.down_t[B_REC] >= GRID_HOLD)
             break;                               /* held long enough for the grid: only a tap is dub hold */
-        say("HOLD", en_frozen ? "OFF" : "ON");
-        en_freeze(!en_frozen);                   /* the engine takes it at its next block */
+        if (ui.rec_tap_t && plat_ms() - ui.rec_tap_t < REC_DOUBLE) {   /* a double tap: dub hold, as REC always was */
+            ui.rec_on = 0;
+            ui.rec_tap_t = 0;
+            say("HOLD", en_frozen ? "OFF" : "ON");
+            en_freeze(!en_frozen);               /* the engine takes it at its next block */
+            break;
+        }
+        ui.rec_tap_t = plat_ms() | 1u;
+        if (ui.rec_on) {                         /* a tap while recording: done */
+            rec_finish();
+        } else {                                 /* a tap: record the Sequence from the keys (the Lead plays them too) */
+            ui.rec_on = 1;
+            ui.rec_n = 0;
+            ui.rec_oct = 0;
+            say("REC", "PLAY THE STEPS");
+        }
         break;
     case B_SAVE:                                 /* the Noise page (one page: again stays; saving: GLO held, Setup's
                                                   * KNOB 4) */
@@ -1286,13 +1436,13 @@ static void oct_step(int b)
     char t[12];
     if (l < 0 || LAYER_OCT[l] == NO_OCT) {       /* elsewhere: the drum machine (OCT+ on / off, OCT- its pattern) */
         static const char *const PAT[EN_NKIT] = {"NEW WAVE", "DRITTO", "MOTORIK", "CASSA", "ITALO", "BOOM BAP",
-                                                "AMEN", "FEEL LOVE", "ELECTRO", "HOUSE", "DEMBOW", "DEKADENZ"};
+                                                "AMEN", "LOVE", "ELECTRO", "HOUSE", "DEMBOW", "DEKADENZ"};
         if (b == B_OCTUP) {
             en_kit = !en_kit;
             say("DRUMS", en_kit ? "ON" : "OFF");
         } else if (kit_open) {                   /* (the view open: the next pattern; else only shown) */
             en_kit_pat = (uint8_t)((en_kit_pat + 1u) % EN_NKIT);
-            if (en_kit_pat == 7)                 /* (Feel Love: with its bass line) */
+            if (en_kit_pat == 7)                 /* (Love: with its bass line) */
                 en_bass_pat = EN_NBASS - 1;
             else if (en_kit_pat == 11)           /* (Dekadenz: with Krafto) */
                 en_bass_pat = 2;
@@ -1580,8 +1730,11 @@ static void input(void)
                 int st;
                 for (st = 0; st < 16 && STEP_KEY[st] != i; st++)
                     ;
-                if (down)                        /* (its release sent above) */
+                if (down) {                      /* (its release sent above) */
                     en_lead_key(st < 16 ? st : EN_KEY_RAW + (int)i, 1);
+                    if (ui.rec_on)
+                        rec_note((int)i);
+                }
             }
         }
     if (btn || keys || ch)
@@ -1601,7 +1754,10 @@ static void input(void)
     }
     if ((e = plat_enc(EN_SELECT)) != 0) {        /* (the user, 2026-10-28) a layer's pages: its level; HOME: Energy;
                                                   * elsewhere nothing (no pages, no tempo: one knob, one job) */
-        if (oct_layer(ui.view) >= 0)
+        if (ui.view == V_LFO) {                  /* the LFO page: the layer it works on, round */
+            ui.lfo_layer = (uint8_t)((ui.lfo_layer + 5 + (e > 0 ? 1 : -1)) % 5);
+            say("LFO", LFO_LAYER[ui.lfo_layer]);
+        } else if (oct_layer(ui.view) >= 0)
             level_turn(oct_layer(ui.view), e);
         else if (ui.view == V_DUB)               /* (HOME: the Lead presets) */
             lead_turn(e);
@@ -2716,7 +2872,7 @@ static void draw_card(uint32_t now)
 static void draw_kit(void)                       /* the drum machine's bar: a row an instrument, sixteen steps */
 {
     static const char *const PAT[EN_NKIT] = {"NEW WAVE", "DRITTO", "MOTORIK", "CASSA", "ITALO", "BOOM BAP",
-                                                "AMEN", "FEEL LOVE", "ELECTRO", "HOUSE", "DEMBOW", "DEKADENZ"};
+                                                "AMEN", "LOVE", "ELECTRO", "HOUSE", "DEMBOW", "DEKADENZ"};
     static const char *const ROW[3] = {"KICK", "SNARE", "HAT"};
     const uint16_t C[3] = {K_BELL, K_BASS, K_PULSE};
     const int at = en_playing ? en_kit_step : 255;
@@ -2747,6 +2903,7 @@ static void draw_kit(void)                       /* the drum machine's bar: a ro
         const int32_t y = 99;
         const uint16_t row = en_bass_row(en_bass_pat);
         cv_text(6, y, &FONT_XS, "BASS", en_bass_on ? K_DIM : K_FROST);
+        cv_text(6, y + 11, &FONT_XS, en_bass_on ? BASS_NAME[en_bass_pat % EN_NBASS] : "mute", en_bass_on ? K_ACC : K_FROST);
         for (i = 0; i < 16; i++) {
             const int32_t x = 60 + i * 10 + i / 4 * 5;
             cv_rect(x, y, 8, 16, row >> i & 1 ? (en_bass_on ? K_ACC : K_LINE) : K_PANEL);
@@ -2756,6 +2913,31 @@ static void draw_kit(void)                       /* the drum machine's bar: a ro
     }
     text_c(120, 119, &FONT_XS, SND_NAME[en_kit_snd % EN_NSND], K_TEXT);
     text_c(120, 131, &FONT_XS, "K1-K4: MUTE / ON    SEL: KIT", K_DIM);
+}
+#define FILT_SHOW 3000u
+static void draw_filter_curve(uint32_t now)      /* HOME: the Filter's curve, for FILT_SHOW after its knob: Shut (down) a low-pass
+                                                  * closing from the top, Open (up) a high-pass climbing from the bottom;
+                                                  * 20 Hz to 20 kHz across, the response up (two poles) */
+{
+    const int v = ui.mac[0], x0 = 32, w = 176, y0 = 66, h = 44;
+    const float oct = (float)(v < 0 ? -v : v) * 0.13f;     /* octaves the corner has moved (about 6.5 at 50) */
+    const uint32_t age = now - ui.filt_t;
+    const uint16_t col = age > FILT_SHOW - 500u ? K_DIM : K_ACC;   /* (it dims as it goes) */
+    int x, y_prev = -1;
+    cv_round(x0 - 8, y0 - 8, w + 16, h + 22, 6, K_PANEL);
+    cv_rect(x0, y0 + h, w, 1, K_LINE);
+    for (x = 0; x < w; x++) {
+        const float f = fm_exp2f(4.32f + 9.97f * (float)x / (float)w);   /* 20 Hz .. 20 kHz */
+        const float fc = v < 0 ? 20000.0f * fm_exp2f(-oct) : 20.0f * fm_exp2f(oct);
+        const float r = v < 0 ? f / fc : fc / f, r2 = r * r, m = v ? 1.0f / (1.0f + r2 * r2) : 1.0f;   /* (power, two poles) */
+        const int y = y0 + (int)((1.0f - m) * (float)h);
+        int yy;
+        cv_rect(x0 + x, y, 1, y0 + h - y, v ? K_PAD_T : K_LINE);
+        for (yy = y_prev < 0 ? y : (y_prev < y ? y_prev : y); yy <= (y_prev < 0 ? y : (y_prev > y ? y_prev : y)); yy++)
+            cv_pset(x0 + x, yy, col);
+        y_prev = y;
+    }
+    text_c(120, y0 + h + 3, &FONT_XS, v ? (v < 0 ? "SHUT" : "OPEN") : "FILTER OFF", K_TEXT);
 }
 static void draw_main(void)
 {
@@ -2839,6 +3021,10 @@ static void draw_main(void)
         for (i = 0; i < 4; i++)
             h = hash(h, (uint32_t)(proj.par[VIEW_KNOB[ui.view][i]] + 64));
         h = hash(h, (uint32_t)proj.par[view_voice(ui.view)] | (uint32_t)proj.par[P_DECAY] << 8 | (uint32_t)proj.par[P_SEQGRID] << 16);
+    }
+    {
+        const int filt = ui.view == V_DUB && ui.filt_t && now - ui.filt_t < FILT_SHOW;
+        h = hash(h, filt ? 1u + (now - ui.filt_t) / 250u + (uint32_t)(ui.mac[0] + 60) * 64u : 0u);   /* (the filter's curve, shown) */
     }
     h = hash(h, (uint32_t)card_on(now));
     if (h == ui.sig[1] && !moving && !oct_ring_on(now) && !card_on(now))
@@ -2955,6 +3141,8 @@ static void draw_main(void)
     draw_lanes(sky, bright);
     if (home)
         draw_progress(sky, bright);
+    if (home && ui.filt_t && now - ui.filt_t < FILT_SHOW)
+        draw_filter_curve(now);
     {   /* (BERLIN) a sound page: its brightness knob's filter, moved by the filter motion, said under the lanes */
         int layer;
         float per;
@@ -3053,6 +3241,8 @@ static void draw_knobs(void)
         h = hash(h, (uint32_t)proj.par[view_voice(ui.view)]);
     if (ui.view == V_CHORDS)
         h = hash(h, (uint32_t)proj.par[P_PMODE]);
+    if (ui.view == V_LFO)
+        h = hash(h, ui.lfo_layer);
     if (atm_view(ui.view))
         h = hash(h, (uint32_t)proj.par[P_NCHAR]);
     if (ui.view == V_MIX)
@@ -3075,11 +3265,12 @@ static void draw_knobs(void)
         int k;
         int32_t xd = 237 - NROUND * 6, xt;
         int32_t x0 = 4;
-        if (view_voice(ui.view) >= 0 || ui.view == V_CHORDS || atm_view(ui.view)) {   /* a layer's page: its voice, at the rule's start;
+        if (view_voice(ui.view) >= 0 || ui.view == V_CHORDS || atm_view(ui.view) || ui.view == V_LFO) {   /* a layer's page: its voice, at the rule's start;
                                                                    * the Chords page: the walk's; Noise: its character */
             char vn[12];
-            if (ui.view == V_CHORDS || atm_view(ui.view)) {
-                const char *w = ui.view != V_CHORDS ? EN_NCHAR_NAME[proj.par[P_NCHAR] % EN_NNCHAR]
+            if (ui.view == V_CHORDS || atm_view(ui.view) || ui.view == V_LFO) {
+                const char *w = ui.view == V_LFO ? LFO_LAYER[ui.lfo_layer % 5]    /* (the LFO page: the layer it works on) */
+                              : ui.view != V_CHORDS ? EN_NCHAR_NAME[proj.par[P_NCHAR] % EN_NNCHAR]
                                                   : EN_WALK_NAME[(proj.par[P_PMODE] & 3) % EN_NWALK];
                 int j;
                 for (j = 0; j < 11 && w[j]; j++)
@@ -3158,7 +3349,7 @@ static void leds(void)
         b |= 1u << VIEW_BTN[page_of(ui.view)];   /* (a sound page, or Key: its button blinks) */
     if (en_playing)
         b |= 1u << B_PLAY;
-    if (en_frozen)
+    if (en_frozen || (ui.rec_on && (plat_ms() / 250u) & 1u))   /* (hold: steady; recording: blinking) */
         b |= 1u << B_REC;
     if (ui.view == V_PAT && !ui.perf && !grid_up()) {   /* the Pattern page: the lane's steps on the white keys */
         uint32_t p = lane_steps(ui.lane);

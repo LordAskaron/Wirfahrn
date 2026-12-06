@@ -1,0 +1,28 @@
+Sto lavorando al mio firmware Wirfahrn per M-VAVE FM-1 (fork di Nachtfahrt).
+Repo GitHub: LordAskaron/wirfarn. Lavora solo sul branch "LavoroRipreso" (nato da "pulizia", che non va toccato).
+Ho il piano free: risparmia, leggi solo il necessario, niente suite di test completa, un solo commit e push per
+richiesta, controlla che la build su GitHub riesca, risposta breve. Se una richiesta è costosa, avvisami prima.
+Raccolgo le correzioni in un unico messaggio. Prima di modificare, aspetta la mia richiesta.
+
+Leggi MANUALE.md (funzioni di ogni tasto). Codice compilato: firmware/src (dsp/amb.c, dsp/amb.h, app/ui.c, gfx.c); i .c
+nella radice non li ho modificati. Prova rapida: host/build_host.sh e build/host/amb_host (script di comandi: "tap", "turn",
+"tapkey", "shot", "wav"...). Dopo modifiche ai testi: python3 tools/gen_words.py firmware/words.tsv web/words <header
+temporaneo>; includi i nuovi file di web/words. Se la build GitHub fallisce scaricando l'SDK da gitee, rilancia il job.
+Il pacchetto è wirfahrn.fwsc. RAM: la zona principale è quasi piena; i buffer grandi vanno nel pool (EN_POOL); un overflow
+si vede solo nella build su GitHub. Il salvataggio (project_t, 3840 byte) è quasi pieno: nuovi parametri salvati non ci
+stanno (l'LFO per questo non si salva). Formato progetto: 11.
+
+Fatto nell'ultimo commit (tutto da giudicare sull'FM-1, nulla ascoltato da Claude): tolti GLO tenuto (reset), pagina Arc,
+EDIT tenuto, pagina Key da HOME (ora sotto GLO); GLO = Linee, Setup, Key; pagina LFO come prima pagina del tasto LFO
+(SELECT lo strato; shape, rate, depth, polarity); smute quantizzato sulla battuta (sequenze dal primo passo) e le
+nove linee a -2 ottave non si azzerano più; REC = registra la Sequence dai tasti (8 o 16 passi), doppio tocco = Dub Hold,
+tenuto = griglia effetti; Zahlen vale per Seq e Seq 2; pattern rinominati (Motorway, Klang, Cosmolab, Robotnik,
+Metropolitan, Love); Einfahrt e Wagen più bassi, Wagen con rilascio più lungo; nome del basso sulla schermata dei kit;
+curva del filtro su HOME per 3 s.
+
+Aperto: giudicare sull'FM-1 tutto quanto sopra, più i pad, il kit Eleganz, Dekadenz, i pattern con nome, lo snare 808, gli
+hi-hat, il pan di Tankstelle, la fluidità dell'intro. Non ho lanciato la suite di test dopo aver mutato le sequenze
+all'avvio e quantizzato lo smute: gli script che le aspettano udibili potrebbero fallire. La flash dei nuovi FM-1
+(UC25HQ80, ID B36014) non è provata. octsel.amb si fermava su un valore di Sequence (70 contro 55), non indagato.
+Da fare: unire le cinque pagine Move in una sola (SELECT sceglie lo strato, come la pagina LFO); integrare Echo in Space
+(servono 4 parametri in meno); decidere la pagina Key (Root e Transpose non hanno altra manopola).

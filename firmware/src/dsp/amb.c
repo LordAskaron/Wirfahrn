@@ -317,12 +317,12 @@ static const struct {
     {"Nebbia",    {60, 4, 35, 70, 30,  0,  18,  18,  10, 50}},
     {"Rosso", {58, 3, 30, 55, 50, 0,  18,  18, 10, 50}},
     {"Ausfahrt", {75, 2, 40, 25, 30, 0,  18,  18, 10, 50}},
-    {"Einfahrt", {78, 10, 30, 0, 10, 0,  18,  18, 0, 36}},
+    {"Einfahrt", {54, 10, 30, 0, 10, 0,  18,  18, 0, 36}},
     {"Benzin", {68, 11, 20, 20, 15, 0,  18,  18, 75, 46}},
     {"Farbe", {62, 12, 12, 0, 15, 0,  30,  25, 80, 45}},
     {"Die Sonne", {60, 16, 55, 25, 35, -1,  18,  18, 10, 50}},
     {"Comet", {64, 13, 12, 0, 25, 0,  28,  22, 30, 62}},
-    {"Wagen", {72, 14, 20, 30, 20, 0,  18,  18, 62, 60}},
+    {"Wagen", {50, 14, 20, 30, 20, 0,  18,  18, 62, 60}},
     {"Vangelis", {65, 15, 30, 50, 45, 0,  18,  18, 65, 48}},
     {"Crockett", {66, 18, 25, 45, 35, -1,  18,  18, 12, 45}},
     {"Jungle", {70, 17, 15, 60, 20, 0,  18,  18, 100, 38}},
@@ -344,10 +344,7 @@ void en_piece(int i, int16_t *par, uint16_t *pool)
         par[p] = PARAMS[p].def;
     for (s = PIECES[i].set; s[0] >= 0; s += 2)
         par[s[0]] = s[1];
-    if (par[P_SEQOCT] <= -2)                     /* (a piece's bass doesn't start by itself: the bass is the drum */
-        par[P_SEQ] = 0;                          /* machine's; the layer's level brings it back) */
-    if (par[P_SEQ2OCT] <= -2 && PIECES[i].set != PC_CASELLO)   /* (Casello's Sequence 2 is its own, two octaves down) */
-        par[P_SEQ2] = 0;
+    /* (the low sequences keep their recipe's level: they start muted, and come in on a bar line when let in) */
     for (p = 0; p < 10; p++)
         par[LP_PAR[p]] = LEADS[LEAD_OF[i]].v[p];
     *pool = EN_MODE_POOL[par[P_MODE]];
@@ -610,7 +607,7 @@ const char *en_chord_name(const int *pcs, int n, char *buf)
 }
 
 /* ------------------------------------------------------------ commands --- */
-enum { C_SET, C_POOL, C_PLAY, C_NEXT, C_FREEZE, C_SEED, C_PANIC, C_CLOCK, C_REGROW, C_MUTE, C_PERF, C_FX, C_SEQ, C_MACRO, C_PROT, C_REWALK, C_LOCK, C_SEQSET, C_LKEY, C_MOVE, C_LFORGET, C_THEME, C_LMIDI, C_LCHORD };
+enum { C_SET, C_POOL, C_PLAY, C_NEXT, C_FREEZE, C_SEED, C_PANIC, C_CLOCK, C_REGROW, C_MUTE, C_PERF, C_FX, C_SEQ, C_MACRO, C_PROT, C_REWALK, C_LOCK, C_SEQSET, C_LKEY, C_MOVE, C_LFORGET, C_THEME, C_LMIDI, C_LCHORD, C_LFO };
 #define QN 512u                                 /* (a piece is every parameter at once: room for twice over and more) */
 _Static_assert(QN >= 2u * (P_NPARAMS + 8), "the command queue can't hold a piece's parameters twice over");
 static uint32_t q[QN];
@@ -700,6 +697,8 @@ static void hit(int l, float vel) { en_hit_vel[l] = vel; en_hits[l]++; }
 static float scope_acc;
 static uint32_t scope_ph;
 static uint32_t mutes, perf, fxm, fxm_was;      /* performance: the layers muted, the moves held; the effects held */
+static uint32_t mute_want;                      /* (the mutes asked for: a layer let in waits for the next bar line, then comes
+                                                 * in from its first step; a layer muted goes at once) */
 static float perf_sw, perf_echo, mb_c[4], mb_s[4];   /* (mb: Open's and Shut's filter on the music, the kick left out) */                /* the filter pushed open (+) or shut (-), the echo pushed */
 
 static int16_t par[P_NPARAMS];
@@ -1331,9 +1330,47 @@ static void am_step(float d, float rise)        /* rise: the arc's long rise, 0.
             macro(i, r);
     }
 }
+/* the LFO (the layer's brightness, in octaves, on top of the filter motion): a wave per layer, in seconds, not in bars.
+ * Per layer: Shape (Sine, Triangle, Ramp up, Ramp down, Square, Random), Rate (0..100: a cycle from 0.5 s to about 90 s),
+ * Depth (0..100: up to 3 octaves), Polarity (Bipolar, Up, Down). Not saved with a piece (the project's sector is full):
+the UI keeps its own copy and does not reset it when a piece is loaded */
+static uint8_t lfo_set[NFO][4];
+static float lfo_ph[NFO], lfo_rv[NFO];
+float en_lfo_period(int r) { return 0.5f * fm_exp2f((float)(r < 0 ? 0 : r > 100 ? 100 : r) * 0.075f); }
+void en_lfo(int layer, int kind, int v)
+{
+    if ((unsigned)layer < NFO && (unsigned)kind < 4u)
+        post(C_LFO, layer * 4 + kind, v < 0 ? 0 : v);
+}
+static float lfo_wave(int l, float dt)
+{
+    const int dp = lfo_set[l][2];
+    float w;
+    if (!dp)
+        return 0.0f;
+    lfo_ph[l] += dt / en_lfo_period(lfo_set[l][1]);
+    if (lfo_ph[l] >= 1.0f) {
+        lfo_ph[l] -= (float)(int)lfo_ph[l];
+        lfo_rv[l] = 2.0f * fo_u(l) - 1.0f;       /* (Random: a new value each cycle) */
+    }
+    switch (lfo_set[l][0]) {
+    case 0: w = fm_sinf(6.2831853f * lfo_ph[l]); break;
+    case 1: w = lfo_ph[l] < 0.5f ? 4.0f * lfo_ph[l] - 1.0f : 3.0f - 4.0f * lfo_ph[l]; break;
+    case 2: w = 2.0f * lfo_ph[l] - 1.0f; break;
+    case 3: w = 1.0f - 2.0f * lfo_ph[l]; break;
+    case 4: w = lfo_ph[l] < 0.5f ? 1.0f : -1.0f; break;
+    default: w = lfo_rv[l]; break;
+    }
+    if (lfo_set[l][3] == 1)
+        w = 0.5f * (w + 1.0f);
+    else if (lfo_set[l][3] == 2)
+        w = 0.5f * (w - 1.0f);
+    return w * (float)dp * 0.03f;
+}
 static void fo_step(uint32_t n)                  /* once a chunk: the clock on, each layer's offset */
 {
     float d = 0.0f, rise = 0.0f, be;
+    const float dtl = (float)n / EN_SR;          /* (the LFO's time: seconds, running while stopped too) */
     int l;
     if (fo_pulses != fo_pp) {                    /* pulses since: to the start of the last one */
         d = (float)(fo_pulses - fo_pp) - fo_f;
@@ -1398,6 +1435,7 @@ static void fo_step(uint32_t n)                  /* once a chunk: the clock on, 
             const float x = fo_ib / (float)in;
             o -= 5.0f * (1.0f - x * x);
         }
+        o += lfo_wave(l, dtl);
         if (d > 0.0f) {
             const float v = (o - fo[l]) / d;     /* (octaves a bar) */
             en_fo_dir[l] = (int8_t)(v > 0.02f ? 1 : v < -0.02f ? -1 : 0);
@@ -3651,8 +3689,17 @@ static void bar_start(void)
 static void tick(void)
 {
     int st = (int)(sixteenth & 15u), d;
-    if (st == 0)
+    if (st == 0) {
+        if (mutes != mute_want) {                /* a bar line: the layers let in come in, the sequences from step one */
+            const uint32_t in = mutes & ~mute_want;
+            mutes = mute_want;
+            if (in & EN_M_PINGS)
+                sq_pos[0] = 0;
+            if (in & (EN_M_KICK | EN_M_HATS))
+                sq_pos[1] = 0;
+        }
         bar_start();
+    }
     noise_step((int)(sixteenth & 31u));         /* (the noise's groove: two bars) */
     for (d = 0; d < EN_NDRUM; d++)
         en_drum_pos[d] = (uint8_t)st;
@@ -4421,6 +4468,7 @@ static void play_stop(void)
 {
     tick_wait = 0;
     en_playing = 0;
+    mutes = mute_want;                           /* (stopped: the layers let in no longer wait) */
     drone_off(dr_bank);
     lead_off();
     cp_n = cp_q = 0;                             /* (BERLIN) a figure on the keys cut by the stop let go (no grid to
@@ -4507,6 +4555,12 @@ static void drain(void)
             break;
         case C_PANIC: quiet(); break;
         case C_LCHORD: ld_chord = (unsigned)a <= EN_NLCHORDS ? a : 0; break;
+        case C_LFO:
+            if (a < NFO * 4) {                   /* (layer * 4 + kind; Shape 0..5, Polarity 0..2, the others 0..100) */
+                const int kind = a & 3, hi = kind == 0 ? 5 : kind == 3 ? 2 : 100;
+                lfo_set[a >> 2][kind] = (uint8_t)(b > hi ? hi : b < 0 ? 0 : b);
+            }
+            break;
         case C_LKEY:                             /* (the white keys: the Lead, in the scale) */
             if (b) {
                 static const uint8_t WK[16] = {0, 2, 4, 6, 7, 9, 11, 12, 14, 16, 18, 19, 21, 23, 24, 26};
@@ -4571,7 +4625,8 @@ static void drain(void)
                 lead_off();
             if (a & ~mutes & EN_M_CHORD)         /* the Drone muted: its notes off on MIDI (its voices ring on, silent) */
                 dr_midi_off(0), dr_midi_off(1);
-            mutes = (uint32_t)a;
+            mute_want = (uint32_t)a;
+            mutes = en_playing ? (mutes | mute_want) : mute_want;   /* (playing: the layers let in wait for the bar line, tick) */
             break;
         case C_PERF: perf = (uint32_t)a; break;
         case C_FX: fxm = c & 0xFFFFu; break;
@@ -6296,7 +6351,7 @@ static inline float pad_osc(int v, float p, float q, float d)
     switch (v) {
     case BV_KEYS:                                /* a muffled piano: soft partials, dying while held */
         return (sine(p) + 0.35f * sine(frac1(2.0f * p)) * ld_dec + 0.12f * sine(frac1(3.0f * p)) * ld_dec) *
-               (0.12f + 1.5f * ld_dec);
+               (0.12f + 1.2f * ld_dec);        /* (Einfahrt: lower, it clipped) */
     case BV_JUNGLE:                              /* a 90s sampler pad: wide detuned saws over a sine, breathing */
         return 0.42f * (blep_saw(p, d) + blep_saw(q, d * 1.005f)) * (0.85f + 0.15f * lfo) + 0.7f * sine(q);
     case BV_POLY:                                /* Pad 1, after the user's sample: a warm string pad, two saws and a slow
@@ -6431,7 +6486,8 @@ static void render_lead(uint32_t n)
             x = svf_lp(lead.c2, lead.s2, x, &bp);
         }
         lead.env += ((lead.on ? 1.0f : 0.0f) - lead.env) * (lead.on ? ld_att :        /* (Attack in; out in ~60 ms with the */
-                     0.0004f - 0.00032f * fm_minf(1.5f * ld_rev, 1.0f));            /* Lead reverb at 0, ~300 ms from 33 */
+                     lv == BV_GLOW ? 0.000015f   /* (Glow, the pad Wagen: ~1.5 s longer to let go) */
+                     : 0.0004f - 0.00032f * fm_minf(1.5f * ld_rev, 1.0f));          /* Lead reverb at 0, ~300 ms from 33 */
         a = x * lead.env * g;
         mixl[j] += a * gl;
         mixr[j] += a * gr;

@@ -1,0 +1,79 @@
+# Wirfahrn: manualetto dei tasti
+
+Firmware per M-VAVE FM-1 (fork di Nachtfahrt). Questo manuale elenca che cosa fa ogni tasto, pressione per pressione.
+Non è stato ascoltato né provato sull'FM-1 da chi l'ha scritto: ciò che segue è ciò che il codice fa.
+
+## I quattro strati e la tastiera
+
+- Strati: **Drone** (gli accordi), **Seq** (Sequence), **Seq 2** (Sequence 2), **Lead**, più l'**Atmosphere** (rumore).
+- La tastiera è cromatica (il primo tasto è F). Suona il Lead, a 6 note in "single".
+- Ogni strato ha il suo livello (SELECT sulle sue pagine) e il suo mute (PERFORM, o la pagina Linee).
+- Un mute tolto non fa effetto subito: lo strato rientra **sull'inizio della battuta successiva**, le sequenze dal primo passo.
+  Un mute messo ferma lo strato subito.
+- I brani partono con Seq e Seq 2 ferme: si fanno partire da GLO (pagina Linee) o da PERFORM.
+
+## Le manopole grandi
+
+| Manopola | Che cosa fa |
+|---|---|
+| PRESETS | Sceglie il brano (le ricette) |
+| ALGORITHM | HOME: otto progressioni di accordi, o "single". Sulle pagine di uno strato: la voce. Sulla pagina Chords: il carattere della camminata |
+| SELECT | HOME: i 12 Lead (Pad 1 e Pad 2 sono Farbe e Comet). Pagine di uno strato: il suo livello. Pagina LFO: lo strato. Pagina Pattern: gli 8 pattern con nome. Sul kit: il kit |
+| MASTER | Volume |
+| K1 K2 K3 K4 | I quattro valori della pagina (nomi sullo schermo) |
+
+## I tasti, uno per uno
+
+**HOME** — pagina principale: K1 Filter, K2 Evolve, K3 Tempo, K4 Drift. Il Filter (K1) mostra per 3 secondi la curva
+che chiude (Shut) o apre (Open) il suono. OCT+ tenuto 2 s: generazione automatica on/off.
+
+**FX** — Space: Echo, Echo time, Feedback, Reverb. Premuto ancora: Echo (Blur, Tone, Width, Size).
+
+**ENV** — Drone: Pedal, Reso, Phaser, Attack. Ancora: suono del Drone (Colour, Release, Reverb, Echo). Ancora: Move del Drone.
+
+**ARP** — Sequence: Density, Octave, Length, Grid. Ancora: suono (Cutoff, Decay, Reverb, Echo); Repeats (Repeat A, A time,
+Repeat B, B time); Move della Sequence.
+
+**LFO** — Prima pagina, **LFO**: SELECT sceglie lo strato (Drone, Seq, Lead, Seq 2, Atmos). K1 Shape (Sine, Triangle,
+Ramp up, Ramp down, Square, Random), K2 Rate (un ciclo da 0,5 s a 90 s), K3 Depth (0 = spento), K4 Polarity
+(Bipolar, Up, Down). Muove la luminosità dello strato, in aggiunta al suo Move. Non si salva. Premuto ancora: il Lead
+(Phrases, Octave, Glide, Vibrato), poi il suo suono, poi il suo Move, poi di nuovo l'LFO.
+
+**EDIT** — Pagina Chords (otto slot): K1 slot, i tasti la radice, K2 tipo, K3 voicing, K4 Endless o Loop.
+ALGORITHM cambia la camminata.
+
+**SEQ** — Sequence 2: Zahlen, Octave, Length, Level. Ancora: suono; **Pattern** (K1 la corsia, K2 Accent, K3 Zahlen, K4
+Auto o Pattern; SELECT gli 8 pattern con nome: Motorway, Nummern, Klang, Robotnik, Cosmolab, Europa, Radio, Metropolitan;
+i tasti bianchi sono i passi); poi Move della Seq 2. **Zahlen (K3) vale per Seq e Seq 2 insieme.**
+
+**SAVE** — Atmosphere (Density, Width, Drift, Air). Ancora: suono e Move.
+
+**GLO** — **Linee**: quattro manopole K1 Drone, K2 Seq, K3 Seq 2, K4 Lead, ognuna Play o Stop (sulla battuta). Ancora:
+Setup (Tune, MIDI out, Lights, Save). Ancora: Key (Tempo, Root, Mode, Transpose). GLO tenuto: salva (salva anche da solo
+dopo qualche secondo).
+
+**PLAY** — avvia e ferma.
+
+**REC** — Un tocco: **registra la Sequence**. Poi suoni le note: ogni nota è un passo (16 al massimo; un tocco di REC
+chiude prima). Fino a 8 note: sequenza di 8 passi; di più: 16. Il tasto lampeggia mentre registra. **Doppio tocco**: Dub Hold
+(l'eco ripete ciò che tiene, l'accordo resta). **Tenuto**: la griglia dei 16 effetti sui tasti bianchi da F3 in su.
+
+**SEL** — PERFORM: tasti bianchi 1-5 mutano gli strati, neri 1-5 solo; con SEL tenuto, i bianchi 7-11 sono le mosse; le
+manopole sono Filter, Wet, Energy, Duck; con il bianco 6 tenuto, il mix. Il tasto più alto: il Lead dimentica. SEL tenuto:
+Lock.
+
+**OCT- / OCT+** — Sulle pagine Sequence, Lead, Seq 2: l'ottava, un passo a pressione. Altrove, la drum machine: OCT+
+accende/spegne, OCT- passa al pattern successivo (12: New Wave, Dritto, Motorik, Cassa, Italo, Boom Bap, Amen, Love, Electro,
+House, Dembow, Dekadenz). SELECT cambia il kit (Wirfahrn, 707, 808, 909, Linn, 303, Eleganz). K1 Kick, K2 Snare, K3 Hi-hat,
+K4 Basso: a sinistra mute, a destra acceso e poi il suono successivo; sullo schermo compare il nome di ognuno. Tenuti
+entrambi 5 s: modalità di aggiornamento.
+
+## Tolto in questa versione
+
+GLO tenuto 1,5 s (ripristino della ricetta), la pagina Arc (Lead in, Bridge, Arc, Memory restano ai valori del brano),
+EDIT tenuto (accordo successivo), HOME premuto due volte (la pagina Key è ora sotto GLO).
+
+## Per sviluppare
+
+Prova rapida: `host/build_host.sh` e `build/host/amb_host` (script di comandi). Il pacchetto è `wirfahrn.fwsc`. Il buffer
+grande va nel pool (`EN_POOL`): un overflow della RAM si vede solo nella build su GitHub.

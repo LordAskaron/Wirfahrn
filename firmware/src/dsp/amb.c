@@ -314,17 +314,17 @@ static const struct {
     const char *name;
     int16_t v[10];
 } LEADS[EN_NLEADS] = {
-    {"Nebbia",    {60, 4, 35, 70, 30,  0,  18,  18,  10, 50}},
-    {"Rosso", {58, 3, 30, 55, 50, 0,  18,  18, 10, 50}},
-    {"Ausfahrt", {75, 2, 40, 25, 30, 0,  18,  18, 10, 50}},
-    {"Einfahrt", {54, 10, 30, 0, 10, 0,  18,  18, 0, 36}},
-    {"Benzin", {68, 11, 20, 20, 15, 0,  18,  18, 75, 46}},
-    {"Farbe", {62, 12, 12, 0, 15, 0,  30,  25, 80, 45}},
-    {"Die Sonne", {60, 16, 55, 25, 35, -1,  18,  18, 10, 50}},
-    {"Comet", {64, 13, 12, 0, 25, 0,  28,  22, 30, 62}},
-    {"Wagen", {50, 14, 20, 30, 20, 0,  18,  18, 62, 60}},
-    {"Vangelis", {65, 15, 30, 50, 45, 0,  18,  18, 65, 48}},
-    {"Crockett", {66, 18, 25, 45, 35, -1,  18,  18, 12, 45}},
+    {"Nebbia",    {44, 4, 35, 70, 30,  0,  18,  18,  10, 50}},   /* (the levels lowered 2026-12-07: - is 8, -- is 16) */
+    {"Rosso", {50, 3, 30, 55, 50, 0,  18,  18, 10, 50}},
+    {"Ausfahrt", {59, 2, 40, 25, 30, 0,  18,  18, 10, 50}},
+    {"Einfahrt", {46, 10, 30, 0, 10, 0,  18,  18, 0, 36}},
+    {"Benzin", {52, 11, 20, 20, 15, 0,  18,  18, 75, 46}},
+    {"Farbe", {54, 12, 12, 0, 15, 0,  30,  25, 80, 45}},
+    {"Die Sonne", {44, 16, 55, 25, 35, -1,  18,  18, 10, 50}},
+    {"Comet", {56, 13, 12, 0, 25, 0,  28,  22, 30, 62}},
+    {"Wagen", {42, 14, 20, 30, 20, 0,  18,  18, 62, 60}},
+    {"Vangelis", {57, 15, 30, 50, 45, 0,  18,  18, 65, 48}},
+    {"Crockett", {50, 18, 25, 45, 35, -1,  18,  18, 12, 45}},
     {"Jungle", {70, 17, 15, 60, 20, 0,  18,  18, 100, 38}},
 };
 /* each piece's Lead (the pieces without their own: picked at random, for now) */
@@ -1330,35 +1330,39 @@ static void am_step(float d, float rise)        /* rise: the arc's long rise, 0.
             macro(i, r);
     }
 }
-/* the LFO (the layer's brightness, in octaves, on top of the filter motion): a wave per layer, in seconds, not in bars.
- * Per layer: Shape (Sine, Triangle, Ramp up, Ramp down, Square, Random), Rate (0..100: a cycle from 0.5 s to about 90 s),
- * Depth (0..100: up to 3 octaves), Polarity (Bipolar, Up, Down). Not saved with a piece (the project's sector is full):
-the UI keeps its own copy and does not reset it when a piece is loaded */
+/* the LFO (the layer's brightness, in octaves, on top of the filter motion): a wave per layer, locked to the tempo.
+ * Per layer: Shape (Sine, Triangle, Ramp up, Ramp down, Square, Random), Rate (0..3: a cycle of 2/4, 1/4, 1/8, 1/16;
+ * the right is faster), Depth (0..100: up to 3 octaves), Polarity (Bipolar, Up, Down). The phase comes from one clock in
+ * sixteenths (from the top when played, on the tempo when stopped), so every cycle starts on a beat. Not saved with a
+ * piece (the project's sector is full): the UI keeps its own copy and does not reset it when a piece is loaded */
 static uint8_t lfo_set[NFO][4];
-static float lfo_ph[NFO], lfo_rv[NFO];
-float en_lfo_period(int r) { return 0.5f * fm_exp2f((float)(r < 0 ? 0 : r > 100 ? 100 : r) * 0.075f); }
+static float lfo_rv[NFO], lfo_clk;               /* (lfo_clk: sixteenths, wrapped at 64: a whole number of every cycle) */
+static int16_t lfo_cy[NFO];
+int en_lfo_div(int r) { static const uint8_t D[4] = {8, 4, 2, 1}; return D[(unsigned)r < 4u ? r : 0]; }   /* a cycle, in sixteenths */
 void en_lfo(int layer, int kind, int v)
 {
     if ((unsigned)layer < NFO && (unsigned)kind < 4u)
         post(C_LFO, layer * 4 + kind, v < 0 ? 0 : v);
 }
-static float lfo_wave(int l, float dt)
+static float lfo_wave(int l)
 {
     const int dp = lfo_set[l][2];
+    const float x = lfo_clk / (float)en_lfo_div(lfo_set[l][1]);
+    const int cy = (int)x;
+    const float ph = x - (float)cy;
     float w;
     if (!dp)
         return 0.0f;
-    lfo_ph[l] += dt / en_lfo_period(lfo_set[l][1]);
-    if (lfo_ph[l] >= 1.0f) {
-        lfo_ph[l] -= (float)(int)lfo_ph[l];
+    if (cy != lfo_cy[l]) {
+        lfo_cy[l] = (int16_t)cy;
         lfo_rv[l] = 2.0f * fo_u(l) - 1.0f;       /* (Random: a new value each cycle) */
     }
     switch (lfo_set[l][0]) {
-    case 0: w = fm_sinf(6.2831853f * lfo_ph[l]); break;
-    case 1: w = lfo_ph[l] < 0.5f ? 4.0f * lfo_ph[l] - 1.0f : 3.0f - 4.0f * lfo_ph[l]; break;
-    case 2: w = 2.0f * lfo_ph[l] - 1.0f; break;
-    case 3: w = 1.0f - 2.0f * lfo_ph[l]; break;
-    case 4: w = lfo_ph[l] < 0.5f ? 1.0f : -1.0f; break;
+    case 0: w = fm_sinf(6.2831853f * ph); break;
+    case 1: w = ph < 0.5f ? 4.0f * ph - 1.0f : 3.0f - 4.0f * ph; break;
+    case 2: w = 2.0f * ph - 1.0f; break;
+    case 3: w = 1.0f - 2.0f * ph; break;
+    case 4: w = ph < 0.5f ? 1.0f : -1.0f; break;
     default: w = lfo_rv[l]; break;
     }
     if (lfo_set[l][3] == 1)
@@ -1370,7 +1374,6 @@ static float lfo_wave(int l, float dt)
 static void fo_step(uint32_t n)                  /* once a chunk: the clock on, each layer's offset */
 {
     float d = 0.0f, rise = 0.0f, be;
-    const float dtl = (float)n / EN_SR;          /* (the LFO's time: seconds, running while stopped too) */
     int l;
     if (fo_pulses != fo_pp) {                    /* pulses since: to the start of the last one */
         d = (float)(fo_pulses - fo_pp) - fo_f;
@@ -1383,6 +1386,10 @@ static void fo_step(uint32_t n)                  /* once a chunk: the clock on, 
         fo_f += a;
     }
     d = fm_maxf(d, 0.0f) * (1.0f / 96.0f);       /* (bars) */
+    lfo_clk += en_playing ? d * 16.0f : step_len > 0.0f ? (float)n / step_len : 0.0f;   /* (the LFO's clock: the pulses
+                                                  * when playing, the tempo when stopped; sixteenths) */
+    if (lfo_clk >= 64.0f)
+        lfo_clk -= 64.0f * (float)(int)(lfo_clk * (1.0f / 64.0f));
     if (fo_ib < 4096.0f)
         fo_ib += d;
     if (ar_len()) {                              /* the Sequence's long rise: up to a peak at 80%, back, again */
@@ -1435,7 +1442,7 @@ static void fo_step(uint32_t n)                  /* once a chunk: the clock on, 
             const float x = fo_ib / (float)in;
             o -= 5.0f * (1.0f - x * x);
         }
-        o += lfo_wave(l, dtl);
+        o += lfo_wave(l);
         if (d > 0.0f) {
             const float v = (o - fo[l]) / d;     /* (octaves a bar) */
             en_fo_dir[l] = (int8_t)(v > 0.02f ? 1 : v < -0.02f ? -1 : 0);
@@ -4440,6 +4447,7 @@ static void play_start(int from_top)
         bar = 0;
         fo_pulses = fo_pp = 0;                   /* (the filter motion's clock from the top) */
         fo_f = 1.0f;
+        lfo_clk = 0.0f;                          /* (the LFO's too: its cycles start on the downbeat) */
         ar_start();                              /* (the arc from its start; the first bar line already counted) */
         ar_first = 1;
         for (i = 0; i < 2; i++) {                /* the sequences from their first step */
@@ -4557,7 +4565,7 @@ static void drain(void)
         case C_LCHORD: ld_chord = (unsigned)a <= EN_NLCHORDS ? a : 0; break;
         case C_LFO:
             if (a < NFO * 4) {                   /* (layer * 4 + kind; Shape 0..5, Polarity 0..2, the others 0..100) */
-                const int kind = a & 3, hi = kind == 0 ? 5 : kind == 3 ? 2 : 100;
+                const int kind = a & 3, hi = kind == 0 ? 5 : kind == 3 ? 2 : kind == 1 ? 3 : 100;
                 lfo_set[a >> 2][kind] = (uint8_t)(b > hi ? hi : b < 0 ? 0 : b);
             }
             break;

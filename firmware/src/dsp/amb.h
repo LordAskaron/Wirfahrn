@@ -298,8 +298,9 @@ extern volatile uint8_t en_swell;               /* the arc's swell into Flow (th
  * offset from its brightness knob now, in octaves, and which way it moves (-1 darker, 0 still, +1 brighter) */
 extern volatile float en_fo[5];
 void en_lfo(int layer, int kind, int v);       /* a layer's LFO (0 Drone, 1 Seq, 2 Lead, 3 Seq 2, 4 Atmos): kind 0 Shape (0..5),
-                                                * 1 Rate, 2 Depth (0 = off), 3 Polarity (0 Bipolar, 1 Up, 2 Down); not saved */
-float en_lfo_period(int rate);                 /* the LFO's cycle for a Rate (0..100), in seconds */
+                                                * 1 Rate (0..3: 2/4, 1/4, 1/8, 1/16), 2 Depth (0 = off), 3 Polarity (0 Bipolar, 1 Up,
+                                                * 2 Down); not saved */
+int en_lfo_div(int rate);                      /* the LFO's cycle for a Rate (0..3), in sixteenths: 8, 4, 2, 1 */
 extern volatile int8_t en_dd_dir;               /* (and which way it is going: +1 further from the knob's value, -1 back towards it, 0 settled) */
 extern volatile int8_t en_dd_shift;             /* (2026-11-01) Density's slow drift now, in its units (+ denser, - sparser): the panel's dot
                                                  * and its said text; the Sequence's Density as heard is the knob's plus this */

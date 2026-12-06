@@ -20,6 +20,10 @@ tenuto = griglia effetti; Zahlen vale per Seq e Seq 2; pattern rinominati (Motor
 Metropolitan, Love); Einfahrt e Wagen più bassi, Wagen con rilascio più lungo; nome del basso sulla schermata dei kit;
 curva del filtro su HOME per 3 s.
 
+Dopo (2026-12-07): Rate dell'LFO ora sul tempo (2/4, 1/4, 1/8, 1/16; ciclo che riparte dal primo battere; fermo segue il
+tempo interno); livelli Lead abbassati (- è 8, -- è 16): Nebbia 44, Rosso 50, Ausfahrt 59, Einfahrt 46, Benzin 52, Farbe 54,
+Die Sonne 44, Comet 56, Wagen 42, Vangelis 57, Crockett 50. Da fare: grafica LFO sul modello di Frasil (allegato non arrivato).
+
 Aperto: giudicare sull'FM-1 tutto quanto sopra, più i pad, il kit Eleganz, Dekadenz, i pattern con nome, lo snare 808, gli
 hi-hat, il pan di Tankstelle, la fluidità dell'intro. Non ho lanciato la suite di test dopo aver mutato le sequenze
 all'avvio e quantizzato lo smute: gli script che le aspettano udibili potrebbero fallire. La flash dei nuovi FM-1

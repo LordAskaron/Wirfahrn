@@ -182,7 +182,7 @@ static const char *const KNOB_HELP[NVIEWS][4] = {   /* (BERLIN's, a row a view, 
     {"How far its filter wanders", "How long one move takes", "How often a new move starts", "Bars its filter takes to open"},
     {"How far its filter wanders", "How long one move takes", "How often a new move starts", "Bars its filter takes to open"},
     {"The Drone: start or stop, on a bar", "The Sequence: start or stop", "Sequence 2: start or stop", "The Lead: start or stop"},
-    {"The wave: sine to random", "Seconds a cycle (SELECT: layer)", "How far it moves the filter", "Both ways, up only, down only"},
+    {"The wave: sine to random", "Cycle on the tempo (SELECT: layer)", "How far it moves the filter", "Both ways, up only, down only"},
 };
 
 /* (BERLIN) the screen's colours: Cosmic, on black (spec 15): lavender text, a cyan accent; the layers in their own
@@ -409,6 +409,7 @@ static void line_set(int layer, int on);
 static const uint8_t LINE_LAYER[4] = {0, 1, 3, 2};   /* (the Lines page's knobs: Drone, Seq, Seq 2, Lead, by layer) */
 static const char *const LFO_SHAPE[6] = {"Sine", "Triangle", "Ramp up", "Ramp down", "Square", "Random"};
 static const char *const LFO_POL[3] = {"Bipolar", "Up", "Down"};
+static const char *const LFO_RATE[4] = {"2/4", "1/4", "1/8", "1/16"};   /* (the LFO's cycle, on the tempo: the right is faster) */
 static const char *const LFO_LAYER[5] = {"DRONE", "SEQ", "LEAD", "SEQ 2", "ATMOS"};
 static int knob_get(int k)
 {
@@ -456,7 +457,7 @@ static void knob_range(int k, int *lo, int *hi)
         *hi = 50;
     } else if (k >= K_LSH && k <= K_LN3) {       /* (the LFO page, the Lines page) */
         *lo = 0;
-        *hi = k == K_LSH ? 5 : k == K_LPL ? 2 : k >= K_LN0 ? 1 : 100;
+        *hi = k == K_LSH ? 5 : k == K_LPL ? 2 : k == K_LRT ? 3 : k >= K_LN0 ? 1 : 100;
     } else if (k < P_NPARAMS) {
         *lo = en_param_info(k)->lo;
         *hi = en_param_info(k)->hi;
@@ -492,20 +493,10 @@ static void knob_text(int k, char *b)
         const char *n = k == K_LSH ? LFO_SHAPE[(unsigned)v < 6u ? v : 0] : LFO_POL[(unsigned)v < 3u ? v : 0];
         while ((*b++ = *n++))
             ;
-    } else if (k == K_LRT) {                     /* the cycle, in seconds: 0.5 .. 90 */
-        const int t = (int)(en_lfo_period(v) * 10.0f + 0.5f);
-        if (t < 100) {
-            itoa_u((uint32_t)(t / 10), b);
-            while (*b)
-                b++;
-            *b++ = '.';
-            *b++ = (char)('0' + t % 10);
-        } else {
-            itoa_u((uint32_t)(t / 10), b);
-            while (*b)
-                b++;
-        }
-        *b++ = ' ', *b++ = 's', *b = 0;
+    } else if (k == K_LRT) {                     /* the cycle, on the tempo */
+        const char *n = LFO_RATE[(unsigned)v < 4u ? v : 0];
+        while ((*b++ = *n++))
+            ;
     } else if (k == K_LDP) {
         if (!v) {
             b[0] = 'O', b[1] = 'f', b[2] = 'f', b[3] = 0;

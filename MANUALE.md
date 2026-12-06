@@ -35,7 +35,7 @@ che chiude (Shut) o apre (Open) il suono. OCT+ tenuto 2 s: generazione automatic
 Repeat B, B time); Move della Sequence.
 
 **LFO** — Prima pagina, **LFO**: SELECT sceglie lo strato (Drone, Seq, Lead, Seq 2, Atmos). K1 Shape (Sine, Triangle,
-Ramp up, Ramp down, Square, Random), K2 Rate (un ciclo da 0,5 s a 90 s), K3 Depth (0 = spento), K4 Polarity
+Ramp up, Ramp down, Square, Random), K2 Rate (un ciclo sul tempo: 2/4, 1/4, 1/8, 1/16, a destra più veloce; riparte dal primo battere), K3 Depth (0 = spento), K4 Polarity
 (Bipolar, Up, Down). Muove la luminosità dello strato, in aggiunta al suo Move. Non si salva. Premuto ancora: il Lead
 (Phrases, Octave, Glide, Vibrato), poi il suo suono, poi il suo Move, poi di nuovo l'LFO.
 

@@ -3,8 +3,8 @@
  * simulator includes it too.
  *
  *   keys           the scale: each key adds or removes its note from the pool (the root stays)
- *   PLAY           plays / rests                   EDIT  tapped: the CHORDS page (eight slots: KNOB 1 the slot, the
- *                  keys its root, KNOB 2 its kind, KNOB 3 its type, KNOB 4 Play: Endless or Loop); held: the next chord
+ *   PLAY           plays / rests                   EDIT  the CHORDS page (eight slots: KNOB 1 the slot, the
+ *                  keys its root, KNOB 2 its kind, KNOB 3 its type, KNOB 4 Play: Endless or Loop)
  *   REC            tapped: DUB HOLD (the echo repeats what it holds, the chord holds); held: the EFFECTS grid, played
  *                  on the white keys while they're held
  *   OCT- / OCT+    on the Sequence's, the Lead's and Sequence 2's pages: its octave, a step a press (both held 5 s:
@@ -15,8 +15,7 @@
  *                  (Chords), the noise's character                    PRESETS the piece
  *   FX ENV LFO GLO / HOME SAVE ARP SEQ   the pages: SPACE, CHORD, BASS, SETUP / DUB, NOISE, PINGS, DRUMS
  *   KNOB 1-4       the page's four values
- *   GLO held       saves (it also saves by itself a few seconds after a change, while resting);
- *                  held on 1.5 s: the piece back to its recipe */
+ *   GLO held       saves (it also saves by itself a few seconds after a change, while resting) */
 #include "../dsp/fastmath.h"
 
 /* the pages, one a layer (a button each, NPAGES; the Noise page, V_NSND, SAVE's); the header's dots show them in the
@@ -108,7 +107,7 @@ static const uint16_t VIEW_KNOB[NVIEWS][4] = {
     {P_NGRAIN, P_NWIDTH, P_NDRIFT, P_NROOM},       /* the Atmosphere */
     {P_EBLUR, P_ETONE, P_EWIDTH, P_SIZE},
     {P_NCOL, P_NTUNE, P_NPLATE, P_NECHO},      /* its space */
-    {P_LDIN, P_BRIDGE, P_ARC, P_LMEM},         /* the Arc (GLO again): how the piece builds (the intros are each
+    {P_LDIN, P_BRIDGE, P_ARC, P_LMEM},         /* the Arc (retired: no button reaches it now, the piece's own values stand): how the piece builds (the intros are each
                                                   * layer's, on its Move page), and how much the Lead keeps its ideas */
     {P_MW1, P_MT1, P_MR1, P_MI1},                /* the Sequence's Move (ARP, a fourth time; its Width is Sweep) */
     {P_MW3, P_MT3, P_MR3, P_MI3},                /* Sequence 2's Move (SEQ, a fourth time) */
@@ -231,7 +230,6 @@ static struct {
     uint8_t enc_run[NE];               /* detents in the current quick run, per knob (accel) */
     uint32_t down_t[NB];               /* when each button went down */
     uint32_t turn_t;                   /* the last knob turn */
-    uint8_t reset_done;                /* SAVE held: the piece went back to its recipe this hold */
     uint8_t dirty;                     /* the project changed since the last save */
     uint32_t act_t, saved_t;
     char msg[2][24];
@@ -928,7 +926,6 @@ static int fx_key(uint32_t key, int down)        /* 1: the key was an effect's *
  * Endless (slot 1 playing; on, all move up and the walk writes slot 8) or Loop (the slots in turn, to the last
  * that isn't a gap). The engine holds them (it writes the walk's): prog_take mirrors them into the project.
  * EDIT again, or any page's button: back. EDIT held: the next chord */
-#define NEXT_HOLD 500u
 static int prog_count(void)                      /* how far the slots run (Loop): to the last that isn't a gap */
 {
     int i, n = 0;
@@ -972,16 +969,9 @@ static void slot_key(uint32_t key)               /* the Chords page: a key, the 
         knob_set(K_CQ, EN_CQ_MINOR);
     say(slot_label(ui.slot, nm), 0);
 }
-static uint8_t edit_new;                         /* EDIT held on: the new progression made this hold */
-static void edit_released(uint32_t held)
+static void edit_released(void)
 {
-    if (edit_new) {                              /* (held on: done already) */
-        edit_new = 0;
-    } else if (held >= NEXT_HOLD) {              /* held: the next chord */
-        en_next();
-        say("NEXT CHORD", en_playing ? "ON THE BAR" : 0);
-        card_show("NEXT CHORD", en_playing ? "on the bar" : "", K_PULSE, 0);
-    } else if (ui.view == V_CHORDS) {            /* tapped: the Chords page (one page: again stays) */
+    if (ui.view == V_CHORDS) {                   /* EDIT: the Chords page (one page: again stays) */
         ;
     } else {
         if (ui.perf) {                           /* (a page's button leaves PERFORM: the keys the scale again) */
@@ -1121,11 +1111,6 @@ static void button(int b)
     }
     if (b == B_FX && (ui.view == V_SPACE || ui.view == V_ESND)) {   /* FX again: the Echo page; again: back */
         set_view(ui.view == V_SPACE ? V_ESND : V_SPACE);
-        return;
-    }
-    if (b == B_GLO && (ui.view == V_SETUP || ui.view == V_ARC)) {   /* GLO again: the Arc (how the piece builds);
-                                                                       * again: back */
-        set_view(ui.view == V_SETUP ? V_ARC : V_SETUP);
         return;
     }
     if (b == B_HOME && ui.view == V_DUB) {       /* HOME again: the Key page (the key and the tempo); again: back */
@@ -1356,7 +1341,6 @@ static void midi_in(void)
 }
 
 
-#define RESET_HOLD 1500u                 /* SAVE held: the piece back to its recipe */
 
 /* NUDGE: a layer's button held (ENV the Drone, ARP the Sequence, LFO the Lead, SEQ Sequence 2): its sound a small step
  * further, a few of its values each a few units, a walk pulled back to the piece's recipe (the further a value has
@@ -1515,18 +1499,16 @@ static void input(void)
         if (btn & m) {
             ui.btn_used &= ~m;
             ui.down_t[i] = plat_ms();
-            if (i == B_GLO)
-                ui.reset_done = 0;
             if (i == B_PLAY)                   /* transport on the press */
                 button((int)i);
             if (i == B_OCTDN || i == B_OCTUP)
                 oct_press((int)i);
         } else if (i == B_OCTDN || i == B_OCTUP) {
             oct_release((int)i);
-        } else if (i == B_EDIT) {               /* EDIT: the Chords page (a tap), the next chord (held) */
-            edit_released(plat_ms() - ui.down_t[B_EDIT]);
+        } else if (i == B_EDIT) {               /* EDIT: the Chords page */
+            edit_released();
         } else if (i == B_GLO && !(ui.btn_used & m) && plat_ms() - ui.down_t[B_GLO] >= NUDGE_HOLD) {
-            do_save();                           /* GLO held and let go: saved (held on: the reset, below, unsaved) */
+            do_save();                           /* GLO held and let go: saved */
             if (!ui.dirty)
                 card_show("SAVED", "all eight pieces", K_ACC, 0);
         } else if (i == B_SEL && !(ui.btn_used & m) && plat_ms() - ui.down_t[B_SEL] >= NUDGE_HOLD) {
@@ -1560,14 +1542,6 @@ static void input(void)
             say("AUTO", en_auto ? "ON" : "OFF");
             card_show("AUTO", en_auto ? "ON" : "OFF", K_FROST, 1);
         }
-    }
-    if ((btn >> B_EDIT & 1u) && !edit_new && plat_ms() - ui.down_t[B_EDIT] >= SHAKE_HOLD &&
-        (int32_t)(ui.turn_t - ui.down_t[B_EDIT]) <= 0) {   /* EDIT held on: a new progression, the walk's chords
-                                                  * all walked again (yours, the gaps and the one playing kept) */
-        edit_new = 1;
-        en_prog_rewalk();
-        say("NEW CHORDS", EN_WALK_NAME[(proj.par[P_PMODE] & 3) % EN_NWALK]);
-        card_show("NEW CHORDS", EN_WALK_NAME[(proj.par[P_PMODE] & 3) % EN_NWALK], K_FROST, 1);
     }
     ch = keys ^ ui.keys;
     ui.keys = keys;
@@ -1664,19 +1638,6 @@ static void input(void)
     if ((e = plat_enc(EN_PRESET)) != 0) {
         set_piece(proj.piece + (int)e);
         ui.turn_t = plat_ms();
-    }
-    if ((btn >> B_GLO & 1u) && !ui.reset_done && plat_ms() - ui.down_t[B_GLO] > RESET_HOLD) {
-        ui.reset_done = 1;                     /* held on: the piece back to its recipe (not saved) */
-        ui.btn_used |= 1u << B_GLO;
-        project_piece_reset();
-        seqs_rest();
-        project_apply();
-        oct_home_take();
-        mac_home();
-        en_regrow();
-        say("RESET", piece_name(proj.piece));
-        card_show("RESET", piece_name(proj.piece), K_FROST, 1);
-        mark_dirty();
     }
     for (i = 0; i < 4; i++)
         if ((e = plat_enc(EN_K1 + (int)i)) != 0) {

@@ -57,7 +57,7 @@ static const en_param_t PARAMS[P_NPARAMS] = {
     {"Octaves 2", -32768, 32767, 0},  {"Skips", -32768, 32767, 0},
     {"Accents", -32768, 32767, 0},   {"Accents 2", -32768, 32767, 0},   {"Seq2 intro", 0, 64, 0},
     {"Lead intro", 0, 64, 0},    {"Seq2 width", 0, 100, 20},
-    {"Chance", 0, 100, 100}, {"Chance 2", 0, 100, 100}, {"Lead in", 0, EN_LDIN_OFF, 16}, {"Seq2 time", 0, 100, 50},
+    {"Gate", 0, 100, 0}, {"Gate 2", 0, 100, 0}, {"Lead in", 0, EN_LDIN_OFF, 16}, {"Seq2 time", 0, 100, 50},
     {"Seq2 rate", 0, 100, 30},
     {"Accent", 0, 100, 50}, {"Seq play", 0, 1, 0},
     {"Noise tone", -50, 50, 0}, {"Noise density", -50, 50, 0}, {"Air", -50, 50, 0}, {"Noise drift", -50, 50, 0},
@@ -346,7 +346,7 @@ void en_piece(int i, int16_t *par, uint16_t *pool)
         par[s[0]] = s[1];
     if (par[P_SEQOCT] <= -2)                     /* (a piece's bass doesn't start by itself: the bass is the drum */
         par[P_SEQ] = 0;                          /* machine's; the layer's level brings it back) */
-    if (par[P_SEQ2OCT] <= -2)
+    if (par[P_SEQ2OCT] <= -2 && PIECES[i].set != PC_CASELLO)   /* (Casello's Sequence 2 is its own, two octaves down) */
         par[P_SEQ2] = 0;
     for (p = 0; p < 10; p++)
         par[LP_PAR[p]] = LEADS[LEAD_OF[i]].v[p];
@@ -1607,6 +1607,7 @@ static int sq_pos[2];
 static uint8_t sq_wrap[2], sq_bars[2], sq_written[2], sq_prio[2][SEQ_MAX];
 static uint32_t sq_rng = 0x2545F491u;
 static float seq_vol, seq2_vol, sq_cut = 600.0f, sq_edec = 0.9995f, sq_adec = 0.9997f;
+static uint8_t gt_trig;                          /* a Sequence has just played a step: the Drone's gates (Gate, Gate 2) open */
 static volatile float sq_pan;                    /* the Sequence's notes panned this far left and right in turn (0: its own pan) */
 static uint32_t sq_side;
 void en_seq_pan(int pct) { sq_pan = (float)pct * 0.01f; }
@@ -1947,7 +1948,7 @@ static void seq_tick(void)                       /* a sixteenth: the sequences' 
         int played = -1, vel = 0, n, v;
         if (on_grid) {
             seq_t q = sq[l];                     /* (Pattern: the lanes' steps, octaves, skips, accents, its length) */
-            const int pat = par[P_SMODE] != 0, ch = par[l ? P_SCH1 : P_SCH0];
+            const int pat = par[P_SMODE] != 0;
             int st;
             if (pat) {
                 q.gate = (uint16_t)par[l ? P_SGATE1 : P_SGATE0];
@@ -1958,12 +1959,13 @@ static void seq_tick(void)                       /* a sixteenth: the sequences' 
             }
             st = sq_pos[l] < q.len ? sq_pos[l] : 0;
             if ((q.gate >> st & 1u) && !(q.skip >> st & 1u) &&
-                (sq_written[l] || pat || sq_prio[l][st] < 25 + 3 * pe(P_DENSITY) / 4) && (ch >= 100 || irand(100) < ch)) {
+                (sq_written[l] || pat || sq_prio[l][st] < 25 + 3 * pe(P_DENSITY) / 4)) {
                 played = seq_note(&q, l, st) + (!l && fxm >> EN_FX_OCTAVE & 1u ? 12 : 0);   /* (the grid's Octave) */
                 vel = q.acc >> st & 1u ? 120 : 120 - 86 * par[P_SACCENT] / 100;   /* the root accented (Accent 50: 77,
                                                                                * as Synth Seeker's 121 and 77); nothing
                                                                                * more (no hidden level: spec 3) */
                 pluck_voice(l, played, vel, 0);
+                gt_trig |= (uint8_t)(1u << l);       /* (the Drone's gate opens on the note) */
             }
             sq_pos[l] = seq_next(&q, st);
             if (fxm >> EN_FX_RETURN & 1u && sq_pos[l] >= 4)   /* (the grid's Return: round its first four steps) */
@@ -6209,6 +6211,25 @@ static void render_drone(uint32_t n)
         ph_lfo += (float)n * (0.07f / EN_SR);     /* (a turn in ~14 s) */
         if (ph_lfo >= 1.0f)
             ph_lfo -= 1.0f;
+    }
+    {   /* the Gate: the Drone held and let through in pulses, one for each note of a Sequence (a click into a gate that
+         * opens and closes by itself): it shuts down to 1 - depth and opens in ~1 ms, then falls back over ~75 ms */
+        static float gopen[2], gg[2];
+        const float gd[2] = {(float)par[P_SCH0] * 0.01f, (float)par[P_SCH1] * 0.01f};
+        int q;
+        if (gt_trig & 1u) gopen[0] = 1.0f;
+        if (gt_trig & 2u) gopen[1] = 1.0f;
+        gt_trig = 0;
+        for (j = 0; j < n; j++) {
+            float m = 1.0f;
+            for (q = 0; q < 2; q++) {
+                gopen[q] *= 0.9997f;
+                gg[q] += (1.0f - gd[q] * (1.0f - gopen[q]) - gg[q]) * 0.03f;
+                m *= gg[q];
+            }
+            drl[j] *= m;
+            drr[j] *= m;
+        }
     }
     for (j = 0; j < n; j++) {
         mixl[j] += drl[j];

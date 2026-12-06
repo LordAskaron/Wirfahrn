@@ -119,7 +119,7 @@ static const char *const KNOB_LABEL[NVIEWS][4] = {
     {"Pedal", "Reso", "Phaser", "Attack"},
     {"Density", "Octave", "Length", "Grid"},
     {"Phrases", "Octave", "Glide", "Vibrato"},
-    {"Chance", "Octave", "Length", "Level"},
+    {"Gate", "Octave", "Length", "Level"},
     {"Echo", "Echo time", "Feedback", "Reverb"},
     {"Tune", "MIDI out", "Lights", "Save"},
     {"Drone", "Seq", "Lead", "Seq 2"},
@@ -131,7 +131,7 @@ static const char *const KNOB_LABEL[NVIEWS][4] = {
     {"Repeat A", "A time", "Repeat B", "B time"},
     {"Width", "Time", "Rate", "Intro"},
     {"Slot", "Chord", "Type", "Play"},
-    {"Lane", "Accent", "Chance", "Play"},
+    {"Lane", "Accent", "Gate", "Play"},
     {"Filter", "Wet", "Close", "Sweep"},
     {"Tempo", "Root", "Mode", "Transpose"},
     {"Density", "Width", "Drift", "Air"},
@@ -444,7 +444,7 @@ static const char *knob_name(int k)
     if (k < P_NPARAMS)
         return en_param_info(k)->name;
     return k == K_LEDS ? "Lights" : k == K_CPU ? "CPU" : k == K_SLOT ? "Slot" : k == K_CQ ? "Chord" : k == K_CX ? "Type"
-         : k == K_LANE ? "Lane" : k == K_LCH ? "Chance" : k == K_FILTER ? "Filter" : k == K_DUB ? "Wet"
+         : k == K_LANE ? "Lane" : k == K_LCH ? "Gate" : k == K_FILTER ? "Filter" : k == K_DUB ? "Wet"
          : k == K_ENERGY ? "Energy" : k == K_SPACE ? "Duck" : k == K_MODE ? "Mode" : k == K_PLAY ? "Play" : k == K_SAVE ? "Save" : "";
 }
 static void knob_text(int k, char *b)
@@ -2574,7 +2574,7 @@ static void draw_pattern(void)
     for (l = 0; l < EN_NDRUM; l++) {
         uint32_t p = lane_steps(l), a = proj.par[P_SMODE] ? (uint32_t)(uint16_t)proj.par[P_SACC0 + lane_seq(l)] : 0u;
         int32_t y = 17 + l * 17, sel = l == ui.lane;
-        int maybe = proj.par[P_SMODE] && proj.par[P_SCH0 + lane_seq(l)] < 50;   /* (a chance under half: rings) */
+        int maybe = 0;
         if (sel)
             cv_round(2, y - 2, 236, 17, 4, mix(K_BG, K_PANEL, 10));
         cv_text(5, y + 1, &FONT_XS, SH[l], sel ? K_TEXT : K_DIM);
@@ -3830,29 +3830,31 @@ static void sp_hill(int32_t cx, int32_t top, int32_t half, int32_t oy, uint16_t 
         cv_rect(cx + dx, y - oy, 1, 134 - y > 0 ? 134 - y : 1, c);
     }
 }
-static void sp_fir(int32_t cx, int32_t y, int32_t oy)          /* a fir by the road; y: its foot. Seven tiers of
-                                                              * drooping boughs, lit from the right (the sun) */
+static void sp_fir(int32_t cx, int32_t y, int32_t oy, int32_t k)   /* a fir by the road; y: its foot; k: its size,
+                                                              * /64. Seven tiers of drooping boughs, lit from the
+                                                              * right (the sun) */
 {
     const uint16_t lit = RGB(52, 128, 74), mid = RGB(28, 96, 60), deep = RGB(12, 58, 42);
     int32_t i, j;
+#define Q(v) ((v) * k / 64)
     y -= oy;
-    cv_rect(cx - 3, y - 12, 7, 13, RGB(104, 72, 46));
-    cv_rect(cx - 3, y - 12, 3, 13, RGB(70, 48, 34));
-    cv_rect(cx, y - 86, 1, 8, mid);                             /* the tip */
+    cv_rect(cx - Q(3), y - Q(18), Q(7) + 1, Q(19) + 1, RGB(104, 72, 46));
+    cv_rect(cx - Q(3), y - Q(18), Q(3), Q(19) + 1, RGB(70, 48, 34));
+    cv_rect(cx, y - Q(86), 1, Q(8) + 1, mid);                   /* the tip */
     for (j = 0; j < 7; j++) {
-        const int32_t top = y - 81 + j * 10, wmax = 6 + j * 5 / 2;
-        for (i = 0; i < 13; i++) {
-            const int32_t w = 1 + i * wmax / 12;
+        const int32_t top = y - Q(81 - j * 10), wmax = Q(6 + j * 5 / 2), th = Q(13) + 1;
+        for (i = 0; i < th; i++) {
+            const int32_t w = 1 + i * wmax / th;
             cv_rect(cx - w, top + i, w, 1, mid);
             cv_rect(cx, top + i, w + 1, 1, lit);
-            if (i < 3 && j)                                     /* the shade under the tier above */
+            if (i < Q(3) && j)                                  /* the shade under the tier above */
                 cv_rect(cx - w, top + i, 2 * w + 1, 1, deep);
         }
         for (i = -wmax; i <= wmax; i += 4)                      /* the ragged ends of the boughs */
-            cv_rect(cx + i - 1, top + 13, 2, 1 + (i == -wmax || i + 4 > wmax), i < 0 ? deep : mid);
+            cv_rect(cx + i - 1, top + th, 2, 1 + (i == -wmax || i + 4 > wmax), i < 0 ? deep : mid);
     }
+#undef Q
 }
-
 static void sp_rays(int32_t oy, uint16_t sky)    /* the sun's rays in watercolour: soft wedges all over the sky, of
                                                   * uneven width, strength and length, their edges bleeding, the paper's
                                                   * grain in them */
@@ -3995,7 +3997,17 @@ static void splash_band(int f, int32_t oy)
             sp_oncoming(t, oy);
     }
 
-    sp_fir(216, 174, oy);                                       /* beside our right-hand lane */
+    {                                                           /* firs beside our right-hand lane, coming on and
+                                                                  * passed: one goes by, the next draws near */
+        float t = 0.17f, u = 0.36f;
+        int i;
+        for (i = 0; i < f && i < UI_SPLASH_N; i++)
+            t *= 1.027f, u *= 1.027f;
+        sp_fir((int32_t)sp_x(212.0f, t), SP_HZ + (int32_t)(128.0f * t), oy, (int32_t)(132.0f * t));
+        if (u < 1.2f)
+            sp_fir((int32_t)sp_x(212.0f, u), SP_HZ + (int32_t)(128.0f * u), oy, (int32_t)(132.0f * u));
+    }
+
 
     /* the white one ahead in the right-hand lane; ours, grey, in the overtaking lane, still behind, gaining on it */
     {

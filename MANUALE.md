@@ -48,7 +48,7 @@ i tasti bianchi sono i passi). **Zahlen (K3) vale per Seq e Seq 2 insieme.**
 
 **SAVE** — Atmosphere (Density, Width, Drift, Air). Ancora: suono.
 
-**GLO** — **Linee**: quattro manopole K1 Drone, K2 Seq, K3 Seq 2, K4 Lead, ognuna Play o Stop (sulla battuta). Ancora:
+**GLO** — **Linee**: quattro manopole K1 Drone, K2 Seq, K3 Seq 2, K4 Lead: il volume, 0-100. Uno strato fermo segna 0; alzandolo entra sulla battuta. Ancora:
 Setup (Tune, MIDI out, Lights, Save). Ancora: Key (Memory, Root, Mode, Transpose). GLO tenuto: salva (salva anche da solo
 dopo qualche secondo).
 

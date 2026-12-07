@@ -55,3 +55,5 @@ LFO e Move; galleria su HOME al cambio brano (road_tunnel). La suite di test non
 La voce "Da fare" su Move, Echo in Space e Key qui sopra è chiusa.
 
 La galleria non piaceva ed è stata tolta: al cambio brano passa il Rheingold 1965 (ui.c road_rheingold, RG_MS 8 s).
+
+Rheingold a terra (RG_BASE 103). GLO Linee: ora volumi 0-100 (strato fermo = 0, alzandolo entra sulla battuta).

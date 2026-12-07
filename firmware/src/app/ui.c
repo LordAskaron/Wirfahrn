@@ -181,7 +181,7 @@ static const char *const KNOB_HELP[NVIEWS][4] = {   /* (BERLIN's, a row a view, 
     {"How far its filter wanders", "How long one move takes", "How often a new move starts", "Bars its filter takes to open"},
     {"How far its filter wanders", "How long one move takes", "How often a new move starts", "Bars its filter takes to open"},
     {"How far its filter wanders", "How long one move takes", "How often a new move starts", "Bars its filter takes to open"},
-    {"The Drone: start or stop, on a bar", "The Sequence: start or stop", "Sequence 2: start or stop", "The Lead: start or stop"},
+    {"The Drone's level", "The Sequence's level", "Sequence 2's level", "The Lead's level"},
     {"The wave: sine to random", "Cycle on the tempo (SELECT: layer)", "How far it moves the filter", "Both ways, up only, down only"},
 };
 
@@ -407,6 +407,7 @@ static int s2_shift(void) { return ui.s2_hand ? 0 : en_s2oct_shift; }   /* (Moti
 static int line_on(int layer);                   /* (the Lines page: a layer heard, not muted) */
 static void line_set(int layer, int on);
 static const uint8_t LINE_LAYER[4] = {0, 1, 3, 2};   /* (the Lines page's knobs: Drone, Seq, Seq 2, Lead, by layer) */
+static const uint8_t LINE_LEVEL[4] = {P_CHORD, P_SEQ, P_SEQ2, P_LEAD};   /* (and their levels) */
 static const char *const LFO_SHAPE[6] = {"Sine", "Triangle", "Ramp up", "Ramp down", "Square", "Random"};
 static const char *const LFO_POL[3] = {"Bipolar", "Up", "Down"};
 static const char *const LFO_RATE[8] = {"4 bars", "2 bars", "1 bar", "2/4", "3/8", "1/4", "1/8", "1/8 T"};   /* (the LFO's cycle, on the tempo: the right is faster) */
@@ -418,7 +419,7 @@ static int knob_get(int k)
     if (k >= K_LSH && k <= K_LPL)
         return ui.lfo[ui.lfo_layer][k - K_LSH];
     if (k >= K_LN0 && k <= K_LN3)
-        return line_on(LINE_LAYER[k - K_LN0]);
+        return line_on(LINE_LAYER[k - K_LN0]) ? proj.par[LINE_LEVEL[k - K_LN0]] : 0;   /* (stopped: 0) */
     if (k < P_NPARAMS)                           /* (Sequence 2's Octave: its home and Motion's shift, as it plays;
                                                   * the project keeps home) */
         return proj.par[k] + (k == P_SEQ2OCT ? s2_shift() : 0);
@@ -457,7 +458,7 @@ static void knob_range(int k, int *lo, int *hi)
         *hi = 50;
     } else if (k >= K_LSH && k <= K_LN3) {       /* (the LFO page, the Lines page) */
         *lo = 0;
-        *hi = k == K_LSH ? 5 : k == K_LPL ? 2 : k == K_LRT ? 7 : k >= K_LN0 ? 1 : 100;
+        *hi = k == K_LSH ? 5 : k == K_LPL ? 2 : k == K_LRT ? 7 : 100;
     } else if (k < P_NPARAMS) {
         *lo = en_param_info(k)->lo;
         *hi = en_param_info(k)->hi;
@@ -503,9 +504,7 @@ static void knob_text(int k, char *b)
         } else
             itoa_u((uint32_t)v, b);
     } else if (k >= K_LN0 && k <= K_LN3) {
-        const char *n = v ? "Play" : "Stop";
-        while ((*b++ = *n++))
-            ;
+        itoa_u((uint32_t)v, b);
     } else if (k < P_NPARAMS) {
         en_param_text(k, v, b);
     } else if (k == K_LEDS) {                    /* On: the keys, and the unlit buttons glow; Keys: no glow */
@@ -593,9 +592,15 @@ static void knob_set(int k, int v)
         en_lfo(ui.lfo_layer, k - K_LSH, v);
         return;
     }
-    if (k >= K_LN0 && k <= K_LN3) {              /* the Lines: a layer started or stopped (on a bar line) */
-        line_set(LINE_LAYER[k - K_LN0], v);
-        return;
+    if (k >= K_LN0 && k <= K_LN3) {              /* the Lines: a layer's level; a stopped one turned up is let in (on
+                                                  * the next bar line) */
+        const int l = LINE_LAYER[k - K_LN0];
+        if (!line_on(l)) {
+            if (v <= 0)
+                return;
+            line_set(l, 1);
+        }
+        k = LINE_LEVEL[k - K_LN0];
     }
     if (k < P_NPARAMS) {
         int was = proj.par[k];
@@ -2625,7 +2630,7 @@ static void road_tree(int32_t x, int32_t base, int32_t h, int32_t w, uint16_t le
  * its creased nose, cream coaches with a wine red window band, the dome car among them. RG_MS from edge to edge, longer
  * than the wait for the piece at all but the slowest tempos */
 #define RG_MS 8000u
-#define RG_BASE 97                               /* (above the road's horizon, 104: farther is higher and smaller) */
+#define RG_BASE 103                              /* (its line on the ground, at the road's horizon, 104) */
 #define RG_COACH 38
 #define RG_LEN (30 + 5 * RG_COACH)
 static void road_rheingold(uint32_t now)

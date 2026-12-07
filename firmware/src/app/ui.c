@@ -2587,6 +2587,16 @@ static void draw_duck(int day_hi)                /* (BERLIN) right: the echo's l
             day_hi ? RGB(24, 34, 52) : K_DIM);
 }
 
+static void cv_veil(int32_t x, int32_t y, int32_t w, int32_t h, uint16_t c, int f)   /* c over what's drawn, f of 16 */
+{
+    int32_t i, j;
+    for (j = y + cv_oy; j < y + cv_oy + h; j++)
+        for (i = x; i < x + w; i++)
+            if ((uint32_t)i < cv_w && j >= cv_y0 && j < cv_y1) {
+                uint16_t *p = &cv_px[(uint32_t)j * cv_w + (uint32_t)i];
+                *p = swap16(mix(swap16(*p), c, f));
+            }
+}
 static void road_rect(int32_t x, int32_t y, int32_t w, int32_t h, uint16_t c)   /* clipped to the screen's width */
 {
     if (x < 0) w += x, x = 0;
@@ -2633,6 +2643,17 @@ static void road_tree(int32_t x, int32_t base, int32_t h, int32_t w, uint16_t le
 #define RG_BASE 103                              /* (its line on the ground, at the road's horizon, 104) */
 #define RG_COACH 38
 #define RG_LEN (30 + 5 * RG_COACH)
+static void road_catenary(uint32_t px)           /* the line's wires and masts, so far off they're barely there */
+{
+    int32_t x;
+    cv_veil(0, RG_BASE - 17, 240, 1, K_BG, 5);                       /* the contact wire (the pantograph's height) */
+    cv_veil(0, RG_BASE - 21, 240, 1, K_BG, 3);                       /* its carrier */
+    for (x = -(int32_t)(px / 6u % 48u); x < 240; x += 48) {
+        cv_veil(x, RG_BASE - 23, 1, 23, K_BG, 5);
+        cv_veil(x + 1, RG_BASE - 21, 3, 1, K_BG, 5);
+        cv_veil(x + 24, RG_BASE - 20, 1, 3, K_BG, 3);
+    }
+}
 static void road_rheingold(uint32_t now)
 {
     const uint16_t cream = RGB(236, 220, 178), wine = RGB(128, 24, 52), roof = RGB(150, 146, 152), dark = RGB(40, 30, 40),
@@ -2666,6 +2687,17 @@ static void road_rheingold(uint32_t now)
         road_rect(x + 19 - k, top - 3 - k, 1, 1, roof);
     }
     road_rect(x + 13, top - 7, 8, 1, roof);
+    {   /* now and then a little spark where it meets the wire */
+        const uint32_t r = (now / 70u) * 2654435761u >> 16;
+        if (r % 7u == 0) {
+            const int32_t sx = x + 14 + (int32_t)(r >> 3 & 3u), sy = top - 7;
+            const uint16_t hot = RGB(225, 245, 255);
+            road_rect(sx, sy - 1, 2, 2, hot);
+            road_rect(sx - 2 - (int32_t)(r >> 5 & 1u), sy - 3, 1, 1, K_ACC);
+            road_rect(sx + 3, sy - 2 - (int32_t)(r >> 6 & 1u), 1, 1, hot);
+            road_rect(sx + 2 + (int32_t)(r >> 7 & 3u), sy + 2, 1, 1, K_ACC);
+        }
+    }
     for (k = 3; k < 25; k += 6)
         road_rect(x + k, top + 9, 4, 1, dark);
     for (c = 0; c < 5; c++) {                                        /* the coaches */
@@ -2712,6 +2744,7 @@ static void draw_road(uint32_t now)              /* HOME, below: the motorway ac
     }
     px = road >> 8;
     bob = en_playing ? (int32_t)(road >> 12 & 1u) : 0;
+    road_catenary(px);
     road_rheingold(now);                                             /* (before the trees: they pass in front) */
     for (i = 0; i < 7; i++) {                                        /* the far trees, small and slow */
         static const uint8_t AT[7] = {5, 38, 66, 121, 150, 197, 236}, TALL[7] = {16, 12, 19, 14, 18, 11, 15};
@@ -3149,7 +3182,9 @@ static void draw_filter_curve(uint32_t now)      /* HOME: the Filter's curve, fo
     const uint32_t age = now - ui.filt_t;
     const uint16_t col = age > FILT_SHOW - 500u ? K_DIM : K_ACC;   /* (it dims as it goes) */
     int x, y_prev = -1;
-    cv_round(x0 - 8, y0 - 8, w + 16, h + 22, 6, K_PANEL);
+    cv_veil(x0 - 6, y0 - 8, w + 12, 1, K_PANEL, 8);                 /* a pane of glass: the road seen through it */
+    cv_veil(x0 - 8, y0 - 7, w + 16, h + 20, K_PANEL, 8);
+    cv_veil(x0 - 6, y0 + h + 13, w + 12, 1, K_PANEL, 8);
     cv_rect(x0, y0 + h, w, 1, K_LINE);
     for (x = 0; x < w; x++) {
         const float f = fm_exp2f(4.32f + 9.97f * (float)x / (float)w);   /* 20 Hz .. 20 kHz */
@@ -3157,7 +3192,7 @@ static void draw_filter_curve(uint32_t now)      /* HOME: the Filter's curve, fo
         const float r = v < 0 ? f / fc : fc / f, r2 = r * r, m = v ? 1.0f / (1.0f + r2 * r2) : 1.0f;   /* (power, two poles) */
         const int y = y0 + (int)((1.0f - m) * (float)h);
         int yy;
-        cv_rect(x0 + x, y, 1, y0 + h - y, v ? K_PAD_T : K_LINE);
+        cv_veil(x0 + x, y, 1, y0 + h - y, v ? K_PAD : K_DIM, 5);
         for (yy = y_prev < 0 ? y : (y_prev < y ? y_prev : y); yy <= (y_prev < 0 ? y : (y_prev > y ? y_prev : y)); yy++)
             cv_pset(x0 + x, yy, col);
         y_prev = y;

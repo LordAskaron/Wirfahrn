@@ -419,6 +419,8 @@ const char *en_prog_text(int p, char *buf);
 const char *en_degree(const char *name, int root, uint32_t scale, char *buf);
 void en_lead_chord(int i);
 #define EN_KEY_RAW 100                   /* en_lead_key(EN_KEY_RAW + k): key k itself, chromatic (the black keys) */
+void en_set_bar(int p, int v);                 /* a parameter at the next bar line (playing) */
+void en_auto_q(int on);                        /* en_auto, at the next bar line (playing) */
 extern volatile uint8_t en_auto;         /* the Lead's own phrases and answers (off at power on) */
 extern volatile int8_t en_openclose;     /* PERFORM's Close knob: -50 shut .. 0 .. 50 open */               /* the white keys play chord i; -1: single notes */
 #define EN_NLPAR 10                      /* what each sets */

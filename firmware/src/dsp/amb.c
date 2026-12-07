@@ -607,7 +607,7 @@ const char *en_chord_name(const int *pcs, int n, char *buf)
 }
 
 /* ------------------------------------------------------------ commands --- */
-enum { C_SET, C_POOL, C_PLAY, C_NEXT, C_FREEZE, C_SEED, C_PANIC, C_CLOCK, C_REGROW, C_MUTE, C_PERF, C_FX, C_SEQ, C_MACRO, C_PROT, C_REWALK, C_LOCK, C_SEQSET, C_LKEY, C_MOVE, C_LFORGET, C_THEME, C_LMIDI, C_LCHORD, C_LFO, C_KQ, C_SETQ, C_POOLQ, C_BAR };
+enum { C_SET, C_POOL, C_PLAY, C_NEXT, C_FREEZE, C_SEED, C_PANIC, C_CLOCK, C_REGROW, C_MUTE, C_PERF, C_FX, C_SEQ, C_MACRO, C_PROT, C_REWALK, C_LOCK, C_SEQSET, C_LKEY, C_MOVE, C_LFORGET, C_THEME, C_LMIDI, C_LCHORD, C_LFO, C_KQ, C_SETQ, C_POOLQ, C_BAR, C_SETB, C_AUTO };
 static void kq_post(int w, int v);
 static int pq_defer(uint32_t c);
 static void cmd_exec(uint32_t c);
@@ -626,6 +626,8 @@ static void post(uint32_t c, int a, int b)
 }
 void en_set(int p, int v) { post(C_SET, p, v); }
 void en_bar_hold(void) { post(C_BAR, 0, 0); }   /* what the UI posts after this waits for the next bar line (a new piece) */
+void en_set_bar(int p, int v) { post(C_SETB, p, v); }   /* (a named pattern: whole, at the bar line) */
+void en_auto_q(int on) { post(C_AUTO, on, 0); }
 void en_set_q(int p, int v) { post(C_SETQ, p, v); }   /* (the hand's: some wait for the music, pq_when) */
 void en_pool(uint32_t pool) { post(C_POOL, 0, (int)(pool & 0xFFFu)); }
 void en_pool_q(uint32_t pool) { post(C_POOLQ, 0, (int)(pool & 0xFFFu)); }
@@ -4541,6 +4543,9 @@ static int pq_when(uint32_t c)
     if (!en_playing)
         return -1;
     switch (c >> 24) {
+    case C_SETB:
+    case C_AUTO:
+        return PQ_BAR;
     case C_SETQ:
         if (a == P_CVOICE || a == P_SVOICE || a == P_LVOICE || a == P_S2VOICE)
             return PQ_BEAT;
@@ -4571,7 +4576,8 @@ static int pq_defer(uint32_t c)
     int i, j = 0;
     for (i = 0; i < pq_n; i++) {                 /* (a change made now, or a newer of the same: the waiting one is gone) */
         const int o = (int)(pq_c[i] >> 24), oa = (int)(pq_c[i] >> 16 & 0xFFu);
-        const int same = (o == C_SETQ && (op == C_SET || op == C_SETQ) && oa == a) ||
+        const int same = ((o == C_SETQ || o == C_SETB) && (op == C_SET || op == C_SETQ || op == C_SETB) && oa == a) ||
+                         (o == C_AUTO && op == C_AUTO) ||
                          (o == C_POOLQ && (op == C_POOL || op == C_POOLQ)) || (o == C_LFORGET && op == C_LFORGET) ||
                          (o == C_LFO && op == C_LFO && oa == a);
         if (!same) {
@@ -4607,7 +4613,7 @@ static void pq_tick(uint32_t n)                  /* each chunk: what waits goes 
     seen = sixteenth;
     if (q_hold) {
         q_hold_n += n;
-        if (!en_playing || (fresh && q == 0) || q_hold_n > (uint32_t)(33.0f * step_len) + (uint32_t)EN_SR) {
+        if (!en_playing || (fresh && q == 0 && q_hold_n > (uint32_t)(8.0f * step_len)) ||   /* (half a bar at least: room to fade) */ q_hold_n > (uint32_t)(33.0f * step_len) + (uint32_t)EN_SR) {
             q_hold = 0;                          /* (the bar line, or stopped, or too long: all of it, the newest last) */
             q_nohold = 1;
             drain();
@@ -4658,6 +4664,7 @@ static void cmd_exec(uint32_t c)
         switch (c >> 24) {
         case C_SET:
         case C_SETQ:
+        case C_SETB:
             if (a < P_NPARAMS)
                 apply(a, b);
             break;
@@ -4675,6 +4682,7 @@ static void cmd_exec(uint32_t c)
             else
                 chord_change();
             break;
+        case C_AUTO: en_auto = (uint8_t)(a != 0); break;
         case C_FREEZE: en_frozen = (uint8_t)(a != 0); break;
         case C_SEED:
             rng ^= (uint32_t)(b & 0xFFFF) * 2654435761u;
@@ -7255,6 +7263,18 @@ static void intro_horn_render(int32_t *out, uint32_t k, float gain)
     }
 }
 
+/* a new piece, mixed in: while it waits for the bar line the old one sinks, the synths first, the drums and bass from half a
+ * bar on; after it the new one rises in the same order. Never to silence */
+#define XF_LOW 0.08f
+static float xf_syn = 1.0f, xf_drm = 1.0f;
+static void xf_move(float *g, float to, float d) { *g = *g < to ? (*g + d < to ? *g + d : to) : (*g - d > to ? *g - d : to); }
+static void xf_tick(uint32_t k)
+{
+    const float d = en_playing && step_len > 1.0f ? (float)k / (10.0f * step_len) : 1.0f;
+    xf_move(&xf_syn, q_hold ? XF_LOW : 1.0f, d);
+    xf_move(&xf_drm, q_hold ? (q_hold_n > (uint32_t)(8.0f * step_len) ? XF_LOW : xf_drm) : (xf_syn > 0.6f ? 1.0f : xf_drm), d);
+}
+
 void en_render(int32_t *out, uint32_t n, uint32_t gain_q12)
 {
     const float gain = (float)gain_q12 * (1.0f / 4096.0f) * 2.0f;
@@ -7285,10 +7305,11 @@ void en_render(int32_t *out, uint32_t n, uint32_t gain_q12)
             pulse_left -= (float)k;
         pq_tick(k);
         control(k);
-        render_chunk(out, k, gain);
+        xf_tick(k);
+        render_chunk(out, k, gain * xf_syn);
         kq_tick();
-        kit_render(out, k, gain);
-        bass_render(out, k, gain);
+        kit_render(out, k, gain * xf_drm);
+        bass_render(out, k, gain * xf_drm);
         intro_horn_render(out, k, gain);
         if (tick_wait > 0 && (tick_wait -= (int32_t)k) <= 0) {
             tick_wait = 0;

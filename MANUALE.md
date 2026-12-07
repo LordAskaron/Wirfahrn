@@ -76,9 +76,11 @@ partono al prossimo primo o terzo quarto; il nome in attesa lampeggia e in alto 
   e il suo Depth da spento.
 - **Inizio battuta**: i livelli lasciati rientrare (Linee e PERFORM, con "Drone starting" ecc. in bianco lampeggiante),
   Length, Grid e Octave della Sequence e di Seq 2, Root, Mode e Transpose, gli otto slot degli accordi, le note della scala
-  (progressioni su HOME) e il Lead che dimentica.
+  (progressioni su HOME), il Lead che dimentica, i pattern con nome e la generazione automatica.
 - **Prossimo ottavo**: la griglia effetti (REC tenuto) e il Dub Hold (REC doppio tocco), un cambio a battito, in ordine.
-- Immediati: mute messi, manopole continue (Filter, Wet, Energy, Duck, livelli), cambio brano, generazione automatica.
+- Immediati: mute messi, manopole continue (Filter, Wet, Energy, Duck, livelli).
+- **Cambio brano**: il brano vecchio sfuma (prima i synth, poi drum e basso) fino a un inizio battuta, almeno mezza battuta
+  dopo; lì entra il nuovo e risale nello stesso ordine.
 
 ## Tolto in questa versione
 

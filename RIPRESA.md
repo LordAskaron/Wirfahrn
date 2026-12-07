@@ -44,3 +44,7 @@ all'avvio e quantizzato lo smute: gli script che le aspettano udibili potrebbero
 (UC25HQ80, ID B36014) non è provata. octsel.amb si fermava su un valore di Sequence (70 contro 55), non indagato.
 Da fare: unire le cinque pagine Move in una sola (SELECT sceglie lo strato, come la pagina LFO); integrare Echo in Space
 (servono 4 parametri in meno); decidere la pagina Key (Root e Transpose non hanno altra manopola).
+
+Poi (2026-12-07 sera): cambio brano sfumato (amb.c xf_*: scende fino alla battuta, almeno mezza battuta dopo, poi risale;
+synth prima, drum e basso dopo; non è una sovrapposizione dei due brani); pattern con nome e generazione automatica
+sull'inizio battuta (en_set_bar, en_auto_q). Menù drum che gira in tondo: va bene così. Da giudicare sull'FM-1.

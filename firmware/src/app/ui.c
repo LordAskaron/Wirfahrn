@@ -1123,19 +1123,25 @@ static const struct { const char *name; uint8_t len1, len2; uint16_t g1, o1, a1,
     {"RADIO", 12, 16, 0x0DB6u, 0x0000u, 0x0001u, 0x8421u, 0x0000u, 0x0001u},        /* three against four */
     {"METROPOLITAN", 16, 16, 0xB6DBu, 0x2492u, 0x0001u, 0x2222u, 0x0200u, 0x0001u}};  /* a city's grid: syncopated, climbing */
 static uint8_t bank_i;
+static void bank_set(int p, int v)               /* (as knob_set, but all of the pattern at the bar line) */
+{
+    proj.par[p] = (int16_t)v;
+    en_set_bar(p, v);
+    mark_dirty();
+}
 static void bank_apply(void)
 {
     const int i = bank_i % NBANK;
-    knob_set(P_SGATE0, (int)(int16_t)SEQ_BANK[i].g1);
-    knob_set(P_SOCT0, (int)(int16_t)SEQ_BANK[i].o1);
-    knob_set(P_SACC0, (int)(int16_t)SEQ_BANK[i].a1);
-    knob_set(P_SSKIP0, 0);
-    knob_set(P_SEQLEN, SEQ_BANK[i].len1);
-    knob_set(P_SGATE1, (int)(int16_t)SEQ_BANK[i].g2);
-    knob_set(P_SOCT1, (int)(int16_t)SEQ_BANK[i].o2);
-    knob_set(P_SACC1, (int)(int16_t)SEQ_BANK[i].a2);
-    knob_set(P_SEQ2LEN, SEQ_BANK[i].len2);
-    knob_set(P_SMODE, 1);
+    bank_set(P_SGATE0, (int)(int16_t)SEQ_BANK[i].g1);
+    bank_set(P_SOCT0, (int)(int16_t)SEQ_BANK[i].o1);
+    bank_set(P_SACC0, (int)(int16_t)SEQ_BANK[i].a1);
+    bank_set(P_SSKIP0, 0);
+    bank_set(P_SEQLEN, SEQ_BANK[i].len1);
+    bank_set(P_SGATE1, (int)(int16_t)SEQ_BANK[i].g2);
+    bank_set(P_SOCT1, (int)(int16_t)SEQ_BANK[i].o2);
+    bank_set(P_SACC1, (int)(int16_t)SEQ_BANK[i].a2);
+    bank_set(P_SEQ2LEN, SEQ_BANK[i].len2);
+    bank_set(P_SMODE, 1);
     say("PATTERN", SEQ_BANK[i].name);
 }
 static uint32_t lane_steps(int d)
@@ -1733,9 +1739,11 @@ static void input(void)
         if ((btn & m) && ui.view == V_DUB && !ui.perf && !(ui.btn_used & m) &&
             plat_ms() - ui.down_t[B_OCTUP] >= AUTO_HOLD) {
             ui.btn_used |= m;                    /* (its release no tap) */
-            en_auto = !en_auto;
-            say("AUTO", en_auto ? "ON" : "OFF");
-            card_show("AUTO", en_auto ? "ON" : "OFF", K_FROST, 1);
+            static uint8_t want;                 /* (what was asked: en_auto follows at the bar line) */
+            want = !want;
+            en_auto_q(want);
+            say("AUTO", want ? "ON" : "OFF");
+            card_show("AUTO", want ? "ON" : "OFF", K_FROST, 1);
         }
     }
     ch = keys ^ ui.keys;

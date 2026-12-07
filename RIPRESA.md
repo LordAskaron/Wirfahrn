@@ -53,3 +53,5 @@ Poi ancora (2026-12-07 sera): Move unica sotto LFO (SELECT lo strato, move_view/
 Memory al posto di Tempo; barra sotto "starting" (en_wait_pct); tacche del battito (en_beat); colori degli strati su
 LFO e Move; galleria su HOME al cambio brano (road_tunnel). La suite di test non è stata aggiornata a queste pagine.
 La voce "Da fare" su Move, Echo in Space e Key qui sopra è chiusa.
+
+La galleria non piaceva ed è stata tolta: al cambio brano passa il Rheingold 1965 (ui.c road_rheingold, RG_MS 8 s).

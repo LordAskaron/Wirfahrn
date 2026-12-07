@@ -80,7 +80,7 @@ partono al prossimo primo o terzo quarto; il nome in attesa lampeggia e in alto 
 - **Prossimo ottavo**: la griglia effetti (REC tenuto) e il Dub Hold (REC doppio tocco), un cambio a battito, in ordine.
 - Immediati: mute messi, manopole continue (Filter, Wet, Energy, Duck, livelli).
 - **Cambio brano**: il brano vecchio sfuma (prima i synth, poi drum e basso) fino a un inizio battuta, almeno mezza battuta
-  dopo; lì entra il nuovo e risale nello stesso ordine. Su HOME la macchina entra in galleria e ne esce a brano cambiato.
+  dopo; lì entra il nuovo e risale nello stesso ordine. Su HOME, oltre gli alberi, passa il Rheingold in senso opposto (8 s).
   Sotto ogni "starting" una barra si riempie fino al momento; in alto, quattro tacche segnano il quarto.
 
 ## Tolto in questa versione

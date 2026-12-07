@@ -2621,49 +2621,66 @@ static void road_tree(int32_t x, int32_t base, int32_t h, int32_t w, uint16_t le
     road_rect(x, top + 2 + h / 4, w, h / 3, leaf);
     road_rect(x + 2, top + 2 + h / 4 + h / 3, w - 4, 3, leaf);
 }
-/* a new piece while playing: the motorway goes into a tunnel, and comes out when the piece has changed. The mouth comes
- * from the right over the car; the way out follows once the engine has let the piece in */
-#define TUN_MS 900u
-static void tun_wall(int32_t a, int32_t b, uint32_t px)
+/* a new piece while playing: far off, beyond the trees, the Rheingold of 1965 goes by against our way: the E 10.12 with
+ * its creased nose, cream coaches with a wine red window band, the dome car among them. RG_MS from edge to edge, longer
+ * than the wait for the piece at all but the slowest tempos */
+#define RG_MS 8000u
+#define RG_BASE 97                               /* (above the road's horizon, 104: farther is higher and smaller) */
+#define RG_COACH 38
+#define RG_LEN (30 + 5 * RG_COACH)
+static void road_rheingold(uint32_t now)
 {
-    int32_t x;
-    if (b <= a)
+    const uint16_t cream = RGB(236, 220, 178), wine = RGB(128, 24, 52), roof = RGB(150, 146, 152), dark = RGB(40, 30, 40),
+                   glass = RGB(170, 214, 232);
+    static uint32_t t0;
+    static uint8_t was;
+    const int wait = en_hold_waiting();
+    const int32_t top = RG_BASE - 10;
+    int32_t x, c, k;
+    if (wait && !was && !t0)
+        t0 = now | 1u;
+    was = (uint8_t)wait;
+    if (!t0)
         return;
-    road_rect(a, 52, b - a, 53, RGB(34, 30, 44));                    /* the vault */
-    road_rect(a, 52, b - a, 3, K_LINE);
-    for (x = 40 - (int32_t)(px % 60u); x < 240; x += 60)             /* its lamps, going by */
-        if (x >= a && x + 8 <= b)
-            road_rect(x, 62, 8, 3, K_BASS);
-    road_rect(a, 105, b - a, 37, RGB(10, 9, 14));
-    for (x = -(int32_t)(px % 36u); x < 240; x += 36) {
-        const int32_t l = x < a ? a : x, r = x + 17 > b ? b : x + 17;
-        if (r > l)
-            road_rect(l, 123, r - l, 2, K_LINE);
+    if (now - t0 >= RG_MS) {
+        t0 = 0;
+        return;
     }
-}
-static void road_tunnel(uint32_t now, uint32_t px)
-{
-    static uint32_t in_t, out_t;
-    int32_t a, b = 240;
-    if (en_hold_waiting() && (!in_t || out_t))
-        in_t = now | 1u, out_t = 0;
-    if (!in_t)
-        return;
-    a = now - in_t >= TUN_MS ? 0 : 240 - (int32_t)((now - in_t) * 240u / TUN_MS);
-    if (!en_hold_waiting() && !out_t && a == 0)
-        out_t = now | 1u;
-    if (out_t) {
-        if (now - out_t >= TUN_MS) {
-            in_t = out_t = 0;
-            return;
+    x = 240 - (int32_t)((now - t0) * (240u + RG_LEN) / RG_MS);       /* (the nose: right to left) */
+    road_rect(0, RG_BASE, 240, 1, dark);                             /* its line */
+    road_rect(x + 5, top + 1, 22, 1, roof);                          /* the locomotive */
+    road_rect(x + 3, top + 2, 25, 2, cream);
+    road_rect(x + 1, top + 4, 27, 2, wine);
+    road_rect(x, top + 6, 28, 2, cream);
+    road_rect(x + 1, top + 8, 27, 1, dark);
+    road_rect(x + 3, top + 4, 3, 1, glass);
+    road_rect(x + 11, top + 3, 3, 1, dark);
+    road_rect(x + 18, top + 3, 3, 1, dark);
+    for (k = 0; k < 4; k++) {                                        /* its pantograph */
+        road_rect(x + 16 + k, top - k, 1, 1, roof);
+        road_rect(x + 19 - k, top - 3 - k, 1, 1, roof);
+    }
+    road_rect(x + 13, top - 7, 8, 1, roof);
+    for (k = 3; k < 25; k += 6)
+        road_rect(x + k, top + 9, 4, 1, dark);
+    for (c = 0; c < 5; c++) {                                        /* the coaches */
+        const int32_t a = x + 30 + c * RG_COACH;
+        road_rect(a - 2, top + 3, 2, 5, dark);
+        road_rect(a + 1, top + 1, RG_COACH - 4, 1, roof);
+        road_rect(a, top + 2, RG_COACH - 2, 6, cream);
+        road_rect(a, top + 3, RG_COACH - 2, 3, wine);
+        for (k = 3; k < RG_COACH - 5; k += 4)
+            road_rect(a + k, top + 3, 2, 2, glass);
+        road_rect(a, top + 8, RG_COACH - 2, 1, dark);
+        road_rect(a + 3, top + 9, 7, 1, dark);
+        road_rect(a + RG_COACH - 12, top + 9, 7, 1, dark);
+        if (c == 2) {                                                /* the dome car */
+            road_rect(a + 11, top - 3, 14, 1, cream);
+            road_rect(a + 9, top - 2, 18, 3, glass);
+            for (k = 12; k < 27; k += 4)
+                road_rect(a + k, top - 2, 1, 3, cream);
         }
-        b = 240 - (int32_t)((now - out_t) * 240u / TUN_MS);
     }
-    tun_wall(a, b, px);
-    if (a > 0)
-        road_rect(a, 48, 5, 94, K_DIM);                              /* the mouths' stone */
-    if (b < 240)
-        road_rect(b - 5, 48, 5, 94, K_DIM);
 }
 static void draw_road(uint32_t now)              /* HOME, below: the motorway across the screen: a little grey car of the
                                                   * 1970s, two rows of trees, traffic passing and passed; all at
@@ -2690,6 +2707,7 @@ static void draw_road(uint32_t now)              /* HOME, below: the motorway ac
     }
     px = road >> 8;
     bob = en_playing ? (int32_t)(road >> 12 & 1u) : 0;
+    road_rheingold(now);                                             /* (before the trees: they pass in front) */
     for (i = 0; i < 7; i++) {                                        /* the far trees, small and slow */
         static const uint8_t AT[7] = {5, 38, 66, 121, 150, 197, 236}, TALL[7] = {16, 12, 19, 14, 18, 11, 15};
         road_tree((int32_t)((AT[i] + 280u - (px / 4u) % 280u) % 280u) - 20, 104, TALL[i], 9,
@@ -2746,7 +2764,6 @@ static void draw_road(uint32_t now)              /* HOME, below: the motorway ac
     }
     for (i = 0; i < 2; i++)                                          /* the wheels, turning */
         road_wheel(x + 9 + i * 39, y + 17, 14, (int32_t)(road >> 10 & 3u));
-    road_tunnel(now, px);
 }
 static void draw_progress(uint16_t sky, int bright) /* HOME: the chord's progress, a line of dots under the sequences */
 {

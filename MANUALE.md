@@ -65,7 +65,8 @@ Lock.
 **OCT- / OCT+** — Sulle pagine Sequence, Lead, Seq 2: l'ottava, un passo a pressione. Altrove, la drum machine: OCT+
 accende/spegne, OCT- passa al pattern successivo (12, dal meno al più aggressivo: Boom Bap, House, Cassa, New Wave, Dekadenz, Dritto,
 Motorik, Dembow, Amen, Electro, Italo, Love). SELECT cambia il kit (Wirfahrn, 707, 808, 909, Linn, 303, Eleganz). K1 Kick, K2 Snare, K3 Hi-hat,
-K4 Basso: a sinistra mute, a destra acceso e poi il suono successivo; sullo schermo compare il nome di ognuno. Tenuti
+K4 Basso: girando apri il **menù** della linea (None, poi i suoi suoni; il basso: le sue linee), la manopola scorre la
+lista, fermo 1,5 s si sceglie e la linea parte sul prossimo 1 o 3 (None: subito). Tenuti
 entrambi 5 s: modalità di aggiornamento. **Quantizzato** (da fermi, tutto subito): pattern, kit, suoni, linea del basso, mute tolti e accensione dei drum
 partono al prossimo primo o terzo quarto; il nome in attesa lampeggia e in alto compare "Drums starting".
 

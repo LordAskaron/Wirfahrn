@@ -196,11 +196,17 @@ void project_apply(void)                         /* (then en_regrow keeps the pi
                 {15, 5},                           /* Eisen: dritto */
             };
             unsigned k;
+            int on = 0, pat = 0;
             last = proj.piece;
-            en_kit = 0;
             for (k = 0; k < sizeof KIT / sizeof KIT[0]; k++)
                 if (KIT[k].piece == proj.piece)
-                    en_kit = 1, en_kit_pat = KIT[k].pat;
+                    on = 1, pat = KIT[k].pat;
+            if (on) {                              /* (through the engine's queue: with a new piece, at its bar line) */
+                en_kit_queue(3, pat);
+                en_kit_queue(8, 1);
+            } else {
+                en_kit_queue(10, 0);
+            }
         }
     }
     en_seq(s->pings_ok ? s->pings : 0);

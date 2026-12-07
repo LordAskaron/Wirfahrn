@@ -204,6 +204,8 @@ extern volatile uint8_t en_bass_on, en_bass_pat; /* the bass line: heard (with t
 uint16_t en_bass_row(int pat);                   /* its bar, a bit a sixteenth */
 #define EN_NSND 7                                /* the drum machine's sounds (its own, five kits) */
 extern volatile uint8_t en_kit_snd, en_kit_v[3];
+void en_bar_hold(void);                        /* what is posted after this waits for the next bar line (playing): a new piece, whole */
+int en_hold_waiting(void);                     /* 1 while it waits */
 void en_set_q(int p, int v);                   /* en_set from the hand: some changes wait for the music (the engine's pq_when) */
 void en_pool_q(uint32_t pool);                 /* en_pool from the hand: on the next bar line */
 uint32_t en_mute_starting(void);               /* the layers (mute bits) let in and waiting for the bar line */

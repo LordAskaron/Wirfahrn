@@ -32,6 +32,12 @@ Length/Grid/Octave/Root/Mode/Transpose/slot accordi/scala/Lead forget/LFO sul 1 
 sull'ottavo; i nuovi caricamenti di brano restano immediati (en_set). "Drone/Sequence/Lead/Drums starting" lampeggia in
 bianco (draw_starting in ui.c). Idea aperta: transizione tra brani (PRESETS) quantizzata sulla battuta con code di eco/riverbero.
 
+Ancora dopo: cambio brano (PRESETS) mentre suona = il brano nuovo entra intero al prossimo inizio battuta (en_bar_hold,
+C_BAR: la coda comandi resta ferma fino alla battuta; project.c accoda i drum con en_kit_queue; scritta "<Brano> starting");
+menù delle linee drum (ui.c km_*): girare K1-K4 apre la lista (None + suoni, basso: None + linee), fermo 1,5 s sceglie, la
+linea parte sul 1 o 3. Non provati sull'FM-1 né con la suite di test. Da valutare: tempo del menù, transizione più "mix"
+(ora solo code di eco/riverbero che sfumano), scritta "starting" sulla HOME sopra la strada.
+
 Aperto: giudicare sull'FM-1 tutto quanto sopra, più i pad, il kit Eleganz, Dekadenz, i pattern con nome, lo snare 808, gli
 hi-hat, il pan di Tankstelle, la fluidità dell'intro. Non ho lanciato la suite di test dopo aver mutato le sequenze
 all'avvio e quantizzato lo smute: gli script che le aspettano udibili potrebbero fallire. La flash dei nuovi FM-1

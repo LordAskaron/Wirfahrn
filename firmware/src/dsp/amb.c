@@ -607,7 +607,7 @@ const char *en_chord_name(const int *pcs, int n, char *buf)
 }
 
 /* ------------------------------------------------------------ commands --- */
-enum { C_SET, C_POOL, C_PLAY, C_NEXT, C_FREEZE, C_SEED, C_PANIC, C_CLOCK, C_REGROW, C_MUTE, C_PERF, C_FX, C_SEQ, C_MACRO, C_PROT, C_REWALK, C_LOCK, C_SEQSET, C_LKEY, C_MOVE, C_LFORGET, C_THEME, C_LMIDI, C_LCHORD, C_LFO, C_KQ, C_SETQ, C_POOLQ };
+enum { C_SET, C_POOL, C_PLAY, C_NEXT, C_FREEZE, C_SEED, C_PANIC, C_CLOCK, C_REGROW, C_MUTE, C_PERF, C_FX, C_SEQ, C_MACRO, C_PROT, C_REWALK, C_LOCK, C_SEQSET, C_LKEY, C_MOVE, C_LFORGET, C_THEME, C_LMIDI, C_LCHORD, C_LFO, C_KQ, C_SETQ, C_POOLQ, C_BAR };
 static void kq_post(int w, int v);
 static int pq_defer(uint32_t c);
 static void cmd_exec(uint32_t c);
@@ -625,6 +625,7 @@ static void post(uint32_t c, int a, int b)
     q_w = w + 1;
 }
 void en_set(int p, int v) { post(C_SET, p, v); }
+void en_bar_hold(void) { post(C_BAR, 0, 0); }   /* what the UI posts after this waits for the next bar line (a new piece) */
 void en_set_q(int p, int v) { post(C_SETQ, p, v); }   /* (the hand's: some wait for the music, pq_when) */
 void en_pool(uint32_t pool) { post(C_POOL, 0, (int)(pool & 0xFFFu)); }
 void en_pool_q(uint32_t pool) { post(C_POOLQ, 0, (int)(pool & 0xFFFu)); }
@@ -4594,12 +4595,25 @@ static int pq_defer(uint32_t c)
     pq_w[pq_n++] = (uint8_t)w;
     return 1;
 }
-static void pq_tick(void)                        /* each chunk: what waits goes when its moment has come */
+static void drain(void);
+static uint8_t q_hold, q_nohold;                /* (a new piece waiting for the bar line: the queue stands; it comes in whole) */
+static uint32_t q_hold_n;
+int en_hold_waiting(void) { return q_hold; }
+static void pq_tick(uint32_t n)                  /* each chunk: what waits goes when its moment has come */
 {
     static uint32_t seen = ~0u;
     const int fresh = sixteenth != seen && sixteenth, q = (int)((sixteenth - 1u) & 15u);
     int i, j = 0, fx = 0;
     seen = sixteenth;
+    if (q_hold) {
+        q_hold_n += n;
+        if (!en_playing || (fresh && q == 0) || q_hold_n > (uint32_t)(33.0f * step_len) + (uint32_t)EN_SR) {
+            q_hold = 0;                          /* (the bar line, or stopped, or too long: all of it, the newest last) */
+            q_nohold = 1;
+            drain();
+            q_nohold = 0;
+        }
+    }
     for (i = 0; i < pq_n; i++) {
         const uint32_t c = pq_c[i];
         const int op = (int)(c >> 24), w = pq_w[i];
@@ -4622,10 +4636,17 @@ static void pq_tick(void)                        /* each chunk: what waits goes 
 uint32_t en_mute_starting(void) { return mutes & ~mute_want; }   /* the layers (as the mute bits) let in, waiting for the bar line */
 static void drain(void)
 {
-    while (q_r != q_w) {
+    while (q_r != q_w && !q_hold) {
         const uint32_t c = q[q_r % QN];
         BARRIER();
         q_r++;
+        if ((c >> 24) == C_BAR) {
+            if (en_playing && !q_nohold) {
+                q_hold = 1;
+                q_hold_n = 0;
+            }
+            continue;
+        }
         if (!pq_defer(c))
             cmd_exec(c);
     }
@@ -6952,8 +6973,13 @@ static void kq_apply(uint8_t allow)              /* the waiting fields in `allow
 }
 static void kq_post(int w, int v)
 {
-    if ((unsigned)w > 9u)
+    if ((unsigned)w > 10u)
         return;
+    if (w == 10) {                               /* (the drums off, as the engine takes it: a new piece's) */
+        kq_mask &= (uint8_t)~0x80u;
+        en_kit = 0;
+        return;
+    }
     if (w == 9) {                                /* (the drums off: at once, and no longer waiting to come in) */
         kq_mask &= (uint8_t)~0x80u;
         return;
@@ -7257,7 +7283,7 @@ void en_render(int32_t *out, uint32_t n, uint32_t gain_q12)
             k = (uint32_t)tick_wait;
         if (timed)
             pulse_left -= (float)k;
-        pq_tick();
+        pq_tick(k);
         control(k);
         render_chunk(out, k, gain);
         kq_tick();

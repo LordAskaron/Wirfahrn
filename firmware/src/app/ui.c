@@ -1397,28 +1397,73 @@ static void bass_knob(int32_t e)                 /* K4: left mutes; right on, an
         say("BASS", BASS_NAME[en_kit_next(5) % EN_NBASS]);
     }
 }
+/* the drum lines' menu: a turn of K1-K4 opens the list of that line (None, then its sounds; the bass: its lines); the knob
+ * cycles it; left alone for KM_HOLD the choice is made, and the engine brings it in on the next 1 or 3 (None: at once) */
+#define KM_HOLD 1500u
+static struct {
+    int8_t line;                                 /* -1: closed */
+    uint8_t sel;
+    uint32_t last;
+} km = {-1, 0, 0};
+static int km_count(int line) { return (line < 3 ? EN_NSND : EN_NBASS) + 1; }
+static const char *km_name(int line, int i)
+{
+    return i == 0 ? "NONE" : line < 3 ? SND_SHORT[(i - 1) % EN_NSND] : BASS_NAME[(i - 1) % EN_NBASS];
+}
+static int km_cur(int line)                      /* the line as it will be: 0 None, else its sound + 1 */
+{
+    if (line < 3)
+        return (en_kit_mute >> line & 1u) && !(en_kit_waiting(6) >> line & 1u) ? 0 : 1 + en_kit_next(line) % EN_NSND;
+    return !en_bass_on && !(en_kit_waiting(6) & 8) ? 0 : 1 + en_kit_next(5) % EN_NBASS;
+}
+static const char *const KM_WHAT[4] = {"KICK", "SNARE", "HI-HAT", "BASS"};
+static void km_commit(void)
+{
+    const int k = km.line, sel = km.sel;
+    km.line = -1;
+    if (k < 0 || sel == km_cur(k))
+        return;
+    if (sel == 0) {                              /* None: at once */
+        if (k < 3) {
+            en_kit_mute |= (uint8_t)(1u << k);
+            en_kit_queue(7, 1 << k);
+        } else {
+            en_bass_on = 0;
+            en_kit_queue(7, 8);
+        }
+        say(KM_WHAT[k], "NONE");
+        return;
+    }
+    if (k < 3) {
+        if (en_kit_next(k) % EN_NSND != sel - 1)
+            en_kit_queue(k, sel - 1);
+        if (en_kit_mute >> k & 1u)
+            en_kit_queue(6, 1 << k);
+    } else {
+        if (en_kit_next(5) % EN_NBASS != sel - 1)
+            en_kit_queue(5, sel - 1);
+        if (!en_bass_on)
+            en_kit_queue(6, 8);
+    }
+    say(KM_WHAT[k], km_name(k, sel));
+}
+static void km_poll(void)                        /* each frame: the choice made when the knob has rested */
+{
+    if (km.line >= 0 && (!kit_up() || plat_ms() - km.last >= KM_HOLD))
+        km_commit();
+}
 static void kit_knob(int k, int32_t e)
 {
-    static const char *const WHAT[3] = {"KICK", "SNARE", "HI-HAT"};     /* (K4: the bass) */
-    static uint32_t stepped[3];
-    const uint8_t bit = (uint8_t)(1u << k);
-    if (k == 3)
-        bass_knob(e);
-    else if (e < 0) {                            /* left: mute */
-        en_kit_mute |= bit;
-        en_kit_queue(7, bit);
-        say(WHAT[k], "MUTED");
-    } else {                                     /* right: on, and on again the next kit's sound */
-        const uint32_t now = plat_ms();
-        if (en_kit_mute & bit) {                 /* (the mute lifts on the next 1 or 3) */
-            en_kit_queue(6, bit);
-            stepped[k] = now;
-        } else if (now - stepped[k] >= 250u) {
-            en_kit_queue(k, (en_kit_next(k) + 1) % EN_NSND);
-            stepped[k] = now;
-        }
-        say(WHAT[k], SND_SHORT[en_kit_next(k) % EN_NSND]);
+    const int n = km_count(k);
+    if (km.line != k) {                          /* (another line: its list, from where it is) */
+        if (km.line >= 0)
+            km_commit();
+        km.line = (int8_t)k;
+        km.sel = (uint8_t)km_cur(k);
     }
+    km.sel = (uint8_t)((((int)km.sel + (int)e) % n + n) % n);
+    km.last = plat_ms();
+    say(KM_WHAT[k], km_name(k, km.sel));
     kit_open = 1;
     if (ui.btn >> B_OCTDN & 1u)
         ui.btn_used |= 1u << B_OCTDN;            /* (held and turned: its release no tap) */
@@ -1792,6 +1837,8 @@ static void input(void)
         ui.turn_t = plat_ms();
     }
     if ((e = plat_enc(EN_PRESET)) != 0) {
+        if (en_playing && !en_hold_waiting())
+            en_bar_hold();                       /* (playing: the new piece comes in at the next bar line, whole) */
         set_piece(proj.piece + (int)e);
         ui.turn_t = plat_ms();
     }
@@ -1808,6 +1855,7 @@ static void input(void)
             ui.touch_until = plat_ms() + 1200u;
             ui.act_t = ui.turn_t = plat_ms();
         }
+    km_poll();
 }
 
 /* ------------------------------------------------------------- screen --- */
@@ -2883,6 +2931,12 @@ static int starting_text(char *t, int layers, int drums)
     const uint32_t m = en_mute_starting();
     char *q = t;
     int l, n = 0;
+    if (layers && en_hold_waiting()) {           /* (a new piece: its name, the bar line it waits for) */
+        const char *w = piece_name(proj.piece);
+        while (*w)
+            *q++ = *w++;
+        n++;
+    }
     for (l = 0; l < NLAYER && layers; l++)
         if (m & LAYER_MUTE[l]) {
             const char *w = (l == 2 ? N[2] : l == 3 ? N[3] : N[l]);
@@ -2970,7 +3024,32 @@ static void draw_kit(void)                       /* the drum machine's bar: a ro
         }
     }
     text_c(120, 119, &FONT_XS, SND_NAME[en_kit_next(4) % EN_NSND], en_kit_waiting(4) && !blink ? K_DIM : K_TEXT);
-    text_c(120, 131, &FONT_XS, "K1-K4: MUTE / ON    SEL: KIT", K_DIM);
+    text_c(120, 131, &FONT_XS, "K1-K4: PICK A LINE    SEL: KIT", K_DIM);
+    if (km.line >= 0) {                          /* the menu over it: the list round the choice, the time left under it */
+        const int32_t x = 52, y = 10, w = 136, h = 124;
+        const int n = km_count(km.line), cur = km_cur(km.line);
+        const uint32_t el = plat_ms() - km.last;
+        int r;
+        cv_round(x - 1, y - 1, w + 2, h + 2, 6, K_ACC);
+        cv_round(x, y, w, h, 6, RGB(28, 22, 52));
+        cv_text(x + 8, y + 5, &FONT_B, KM_WHAT[(int)km.line], K_ACC);
+        {
+            char kk[3] = {'K', (char)('1' + km.line), 0};
+            cv_text(x + w - 8 - text_w(&FONT_XS, kk), y + 8, &FONT_XS, kk, K_DIM);
+        }
+        for (r = 0; r < 5; r++) {
+            const int i = (((int)km.sel + r - 2) % n + n) % n, d = r < 2 ? 2 - r : r - 2;
+            const int32_t ry = y + 26 + r * 15;
+            if (d == 0)
+                cv_round(x + 6, ry - 2, w - 12, 14, 4, K_PAD);
+            cv_text(x + 14, ry, &FONT_XS, km_name(km.line, i), d == 0 ? K_BG : d == 1 ? K_TEXT : K_DIM);
+            if (i == cur)                        /* (the one playing, or about to) */
+                cv_round(x + w - 18, ry + 2, 5, 5, 2, d == 0 ? K_BG : K_ACC);
+        }
+        cv_rect(x + 8, y + h - 10, w - 16, 3, K_LINE);
+        if (el < KM_HOLD)
+            cv_rect(x + 8, y + h - 10, (int32_t)((uint32_t)(w - 16) * (KM_HOLD - el) / KM_HOLD), 3, K_ACC);
+    }
 }
 #define FILT_SHOW 3000u
 static void draw_filter_curve(uint32_t now)      /* HOME: the Filter's curve, for FILT_SHOW after its knob: Shut (down) a low-pass
@@ -3153,7 +3232,7 @@ static void draw_main(void)
         h = hash(h, filt ? 1u + (now - ui.filt_t) / 250u + (uint32_t)(ui.mac[0] + 60) * 64u : 0u);   /* (the filter's curve, shown) */
     }
     {   /* (a layer or the drums starting: its words blink) */
-        const uint32_t stv = (en_mute_starting() & 0xFFFFu) | (uint32_t)en_kit_waiting(8) << 16;
+        const uint32_t stv = (en_mute_starting() & 0xFFFFu) | (uint32_t)en_kit_waiting(8) << 16 | (uint32_t)en_hold_waiting() << 17;
         h = hash(h, stv ? stv * 2u + (now >> 8 & 1u) + 1u : 0u);
     }
     h = hash(h, (uint32_t)card_on(now));

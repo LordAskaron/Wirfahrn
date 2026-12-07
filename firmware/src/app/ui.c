@@ -409,7 +409,7 @@ static void line_set(int layer, int on);
 static const uint8_t LINE_LAYER[4] = {0, 1, 3, 2};   /* (the Lines page's knobs: Drone, Seq, Seq 2, Lead, by layer) */
 static const char *const LFO_SHAPE[6] = {"Sine", "Triangle", "Ramp up", "Ramp down", "Square", "Random"};
 static const char *const LFO_POL[3] = {"Bipolar", "Up", "Down"};
-static const char *const LFO_RATE[4] = {"2/4", "1/4", "1/8", "1/16"};   /* (the LFO's cycle, on the tempo: the right is faster) */
+static const char *const LFO_RATE[8] = {"4 bars", "2 bars", "1 bar", "2/4", "3/8", "1/4", "1/8", "1/8 T"};   /* (the LFO's cycle, on the tempo: the right is faster) */
 static const char *const LFO_LAYER[5] = {"DRONE", "SEQ", "LEAD", "SEQ 2", "ATMOS"};
 static int knob_get(int k)
 {
@@ -457,7 +457,7 @@ static void knob_range(int k, int *lo, int *hi)
         *hi = 50;
     } else if (k >= K_LSH && k <= K_LN3) {       /* (the LFO page, the Lines page) */
         *lo = 0;
-        *hi = k == K_LSH ? 5 : k == K_LPL ? 2 : k == K_LRT ? 3 : k >= K_LN0 ? 1 : 100;
+        *hi = k == K_LSH ? 5 : k == K_LPL ? 2 : k == K_LRT ? 7 : k >= K_LN0 ? 1 : 100;
     } else if (k < P_NPARAMS) {
         *lo = en_param_info(k)->lo;
         *hi = en_param_info(k)->hi;
@@ -494,7 +494,7 @@ static void knob_text(int k, char *b)
         while ((*b++ = *n++))
             ;
     } else if (k == K_LRT) {                     /* the cycle, on the tempo */
-        const char *n = LFO_RATE[(unsigned)v < 4u ? v : 0];
+        const char *n = LFO_RATE[(unsigned)v < 8u ? v : 0];
         while ((*b++ = *n++))
             ;
     } else if (k == K_LDP) {
@@ -1384,16 +1384,17 @@ static void bass_knob(int32_t e)                 /* K4: left mutes; right on, an
     const uint32_t now = plat_ms();
     if (e < 0) {
         en_bass_on = 0;
+        en_kit_queue(7, 8);
         say("BASS", "MUTED");
     } else {
-        if (!en_bass_on) {
-            en_bass_on = 1;
+        if (!en_bass_on) {                       /* (back on the next 1 or 3) */
+            en_kit_queue(6, 8);
             stepped = now;
         } else if (now - stepped >= 250u) {      /* (one line a turn, not one a detent) */
-            en_bass_pat = (uint8_t)((en_bass_pat + 1u) % EN_NBASS);
+            en_kit_queue(5, (en_kit_next(5) + 1) % EN_NBASS);
             stepped = now;
         }
-        say("BASS", BASS_NAME[en_bass_pat % EN_NBASS]);
+        say("BASS", BASS_NAME[en_kit_next(5) % EN_NBASS]);
     }
 }
 static void kit_knob(int k, int32_t e)
@@ -1405,17 +1406,18 @@ static void kit_knob(int k, int32_t e)
         bass_knob(e);
     else if (e < 0) {                            /* left: mute */
         en_kit_mute |= bit;
+        en_kit_queue(7, bit);
         say(WHAT[k], "MUTED");
     } else {                                     /* right: on, and on again the next kit's sound */
         const uint32_t now = plat_ms();
-        if (en_kit_mute & bit) {
-            en_kit_mute &= (uint8_t)~bit;
+        if (en_kit_mute & bit) {                 /* (the mute lifts on the next 1 or 3) */
+            en_kit_queue(6, bit);
             stepped[k] = now;
         } else if (now - stepped[k] >= 250u) {
-            en_kit_v[k] = (uint8_t)((en_kit_v[k] + 1u) % EN_NSND);
+            en_kit_queue(k, (en_kit_next(k) + 1) % EN_NSND);
             stepped[k] = now;
         }
-        say(WHAT[k], SND_SHORT[en_kit_v[k] % EN_NSND]);
+        say(WHAT[k], SND_SHORT[en_kit_next(k) % EN_NSND]);
     }
     kit_open = 1;
     if (ui.btn >> B_OCTDN & 1u)
@@ -1426,18 +1428,19 @@ static void oct_step(int b)
     int l = oct_layer(ui.view), k;
     char t[12];
     if (l < 0 || LAYER_OCT[l] == NO_OCT) {       /* elsewhere: the drum machine (OCT+ on / off, OCT- its pattern) */
-        static const char *const PAT[EN_NKIT] = {"NEW WAVE", "DRITTO", "MOTORIK", "CASSA", "ITALO", "BOOM BAP",
-                                                "AMEN", "LOVE", "ELECTRO", "HOUSE", "DEMBOW", "DEKADENZ"};
+        static const char *const PAT[EN_NKIT] = {"BOOM BAP", "HOUSE", "CASSA", "NEW WAVE", "DEKADENZ",
+                                                "DRITTO", "MOTORIK", "DEMBOW", "AMEN", "ELECTRO", "ITALO", "LOVE"};
         if (b == B_OCTUP) {
             en_kit = !en_kit;
             say("DRUMS", en_kit ? "ON" : "OFF");
         } else if (kit_open) {                   /* (the view open: the next pattern; else only shown) */
-            en_kit_pat = (uint8_t)((en_kit_pat + 1u) % EN_NKIT);
-            if (en_kit_pat == 7)                 /* (Love: with its bass line) */
-                en_bass_pat = EN_NBASS - 1;
-            else if (en_kit_pat == 11)           /* (Dekadenz: with Krafto) */
-                en_bass_pat = 2;
-            say("DRUMS", PAT[en_kit_pat]);
+            const int np = (en_kit_next(3) + 1) % EN_NKIT;   /* (on the next 1 or 3, with its bass line) */
+            en_kit_queue(3, np);
+            if (np == 11)                        /* (Love: with its bass line) */
+                en_kit_queue(5, EN_NBASS - 1);
+            else if (np == 4)                    /* (Dekadenz: with Krafto) */
+                en_kit_queue(5, 2);
+            say("DRUMS", PAT[np]);
         }
         kit_open = 1;
         return;
@@ -1732,9 +1735,9 @@ static void input(void)
         ui.act_t = plat_ms();
     midi_in();
     if (kit_up() && (e = plat_enc(EN_SELECT)) != 0) {   /* the drum machine's page: its sounds, round */
-        en_kit_snd = (uint8_t)((en_kit_snd + EN_NSND + (e > 0 ? 1 : -1)) % EN_NSND);
-        en_kit_v[0] = en_kit_v[1] = en_kit_v[2] = en_kit_snd;     /* (the whole kit; K1-K3 then mix them) */
-        say("DRUMS", SND_NAME[en_kit_snd]);
+        const int ks = (en_kit_next(4) + EN_NSND + (e > 0 ? 1 : -1)) % EN_NSND;
+        en_kit_queue(4, ks);                     /* (the whole kit, on the next 1 or 3; K1-K3 then mix them) */
+        say("DRUMS", SND_NAME[ks]);
         kit_open = 1;
         if (ui.btn >> B_OCTDN & 1u)
             ui.btn_used |= 1u << B_OCTDN;
@@ -2862,24 +2865,27 @@ static void draw_card(uint32_t now)
 #define BERLIN_BY "alb:bis"                   /* (the user's name, on the main screen and the launch screen) */
 static void draw_kit(void)                       /* the drum machine's bar: a row an instrument, sixteen steps */
 {
-    static const char *const PAT[EN_NKIT] = {"NEW WAVE", "DRITTO", "MOTORIK", "CASSA", "ITALO", "BOOM BAP",
-                                                "AMEN", "LOVE", "ELECTRO", "HOUSE", "DEMBOW", "DEKADENZ"};
+    static const char *const PAT[EN_NKIT] = {"BOOM BAP", "HOUSE", "CASSA", "NEW WAVE", "DEKADENZ",
+                                                "DRITTO", "MOTORIK", "DEMBOW", "AMEN", "ELECTRO", "ITALO", "LOVE"};
     static const char *const ROW[3] = {"KICK", "SNARE", "HAT"};
     const uint16_t C[3] = {K_BELL, K_BASS, K_PULSE};
     const int at = en_playing ? en_kit_step : 255;
     uint16_t r[4];
     int k, i;
+    const int blink = (int)(plat_ms() >> 8 & 1u);        /* (a change waiting for the next 1 or 3: its name blinks) */
     en_kit_rows(en_kit_pat, r);
-    cv_text(8, 4, &FONT_B, PAT[en_kit_pat % EN_NKIT], K_TEXT);
+    cv_text(8, 4, &FONT_B, PAT[en_kit_next(3) % EN_NKIT], en_kit_waiting(3) && !blink ? K_DIM : K_TEXT);
     cv_text(232 - text_w(&FONT_B, en_kit ? "ON" : "OFF"), 4, &FONT_B, en_kit ? "ON" : "OFF", en_kit ? K_ACC : K_DIM);
     for (k = 0; k < 3; k++) {
         const int32_t y = 30 + k * 23;
         const int mute = en_kit_mute >> k & 1;
         cv_text(6, y, &FONT_XS, ROW[k], mute ? K_FROST : K_DIM);
-        if (mute)
+        if (mute && (en_kit_waiting(6) >> k & 1))            /* (the mute lifts on the next 1 or 3) */
+            cv_text(6, y + 11, &FONT_XS, "on", blink ? K_ACC : K_FROST);
+        else if (mute)
             cv_text(6, y + 11, &FONT_XS, "mute", K_FROST);
-        else if (k < 3 && en_kit_v[k] != en_kit_snd)         /* (a sound of another kit) */
-            cv_text(6, y + 11, &FONT_XS, SND_SHORT[en_kit_v[k] % EN_NSND], K_ACC);
+        else if (k < 3 && (en_kit_next(k) != en_kit_next(4) || en_kit_waiting(k)))   /* (a sound of another kit, or waiting) */
+            cv_text(6, y + 11, &FONT_XS, SND_SHORT[en_kit_next(k) % EN_NSND], en_kit_waiting(k) && !blink ? K_DIM : K_ACC);
         for (i = 0; i < 16; i++) {
             const int32_t x = 60 + i * 10 + i / 4 * 5;
             const int on = r[k] >> i & 1, open = k == 2 && (r[3] >> i & 1);
@@ -2894,7 +2900,11 @@ static void draw_kit(void)                       /* the drum machine's bar: a ro
         const int32_t y = 99;
         const uint16_t row = en_bass_row(en_bass_pat);
         cv_text(6, y, &FONT_XS, "BASS", en_bass_on ? K_DIM : K_FROST);
-        cv_text(6, y + 11, &FONT_XS, en_bass_on ? BASS_NAME[en_bass_pat % EN_NBASS] : "mute", en_bass_on ? K_ACC : K_FROST);
+        if (!en_bass_on && (en_kit_waiting(6) & 8))
+            cv_text(6, y + 11, &FONT_XS, "on", blink ? K_ACC : K_FROST);
+        else
+            cv_text(6, y + 11, &FONT_XS, en_bass_on ? BASS_NAME[en_kit_next(5) % EN_NBASS] : "mute",
+                    en_bass_on ? (en_kit_waiting(5) && !blink ? K_DIM : K_ACC) : K_FROST);
         for (i = 0; i < 16; i++) {
             const int32_t x = 60 + i * 10 + i / 4 * 5;
             cv_rect(x, y, 8, 16, row >> i & 1 ? (en_bass_on ? K_ACC : K_LINE) : K_PANEL);
@@ -2902,7 +2912,7 @@ static void draw_kit(void)                       /* the drum machine's bar: a ro
                 cv_rect(x, y + 17, 8, 3, K_TEXT);
         }
     }
-    text_c(120, 119, &FONT_XS, SND_NAME[en_kit_snd % EN_NSND], K_TEXT);
+    text_c(120, 119, &FONT_XS, SND_NAME[en_kit_next(4) % EN_NSND], en_kit_waiting(4) && !blink ? K_DIM : K_TEXT);
     text_c(120, 131, &FONT_XS, "K1-K4: MUTE / ON    SEL: KIT", K_DIM);
 }
 #define FILT_SHOW 3000u
@@ -2929,6 +2939,66 @@ static void draw_filter_curve(uint32_t now)      /* HOME: the Filter's curve, fo
         y_prev = y;
     }
     text_c(120, y0 + h + 3, &FONT_XS, v ? (v < 0 ? "SHUT" : "OPEN") : "FILTER OFF", K_TEXT);
+}
+/* the LFO page's top: its wave scrolling under a fixed cursor (two cycles across), the cursor's dot on the curve; the
+ * Random wave is drawn with its own steps, not the engine's */
+static float lfo_unit(int shape, float ph, int cyc, int layer)
+{
+    switch (shape) {
+    case 0: return fm_sinf(6.2831853f * ph);
+    case 1: return ph < 0.5f ? 4.0f * ph - 1.0f : 3.0f - 4.0f * ph;
+    case 2: return 2.0f * ph - 1.0f;
+    case 3: return 1.0f - 2.0f * ph;
+    case 4: return ph < 0.5f ? 1.0f : -1.0f;
+    default: {
+        const uint32_t h = ((uint32_t)cyc * 2654435761u ^ (uint32_t)layer * 40503u) * 2246822519u;
+        return (float)(int32_t)(h >> 8 & 0xFFFFu) * (2.0f / 65535.0f) - 1.0f;
+    }
+    }
+}
+static void draw_lfo(void)
+{
+    const int l = ui.lfo_layer % 5, sh = ui.lfo[l][0], rt = ui.lfo[l][1], dp = ui.lfo[l][2], pol = ui.lfo[l][3];
+    const float pos = en_lfo_pos(l), amp = 42.0f * (float)dp * 0.01f;
+    const int32_t cy = 78, cx = 120;
+    const uint16_t fill = mix(K_BG, K_ACC, 3);
+    int32_t px, prev = cy, ycur = cy;
+    int b;
+    cv_text(8, 4, &FONT_B, "LFO", K_TEXT);
+    cv_text(8 + text_w(&FONT_B, "LFO ") + 2, 4, &FONT_B, LFO_LAYER[l], K_DIM);
+    cv_text(232 - text_w(&FONT_B, LFO_RATE[(unsigned)rt < 8u ? rt : 0]), 4, &FONT_B, LFO_RATE[(unsigned)rt < 8u ? rt : 0], K_ACC);
+    for (b = (int)pos - 1; b <= (int)pos + 2; b++) {     /* (each cycle's start) */
+        const int32_t x = cx + (int32_t)(((float)b - pos) * 120.0f);
+        if (x >= 0 && x < 240)
+            cv_rect(x, 22, 1, 112, K_LINE);
+    }
+    cv_rect(0, cy, 240, 1, K_LINE);
+    for (px = 0; px < 240; px++) {
+        const float u = pos + (float)(px - cx) * (1.0f / 120.0f);
+        const int ci = (int)u - (u < 0.0f ? 1 : 0);
+        float w = lfo_unit(sh, u - (float)ci, ci, l);
+        int32_t y, a, c;
+        if (pol == 1)
+            w = 0.5f * (w + 1.0f);
+        else if (pol == 2)
+            w = 0.5f * (w - 1.0f);
+        y = cy - (int32_t)(w * amp + (w < 0 ? -0.5f : 0.5f));
+        a = y < cy ? y : cy;
+        c = y < cy ? cy : y;
+        if (c > a)
+            cv_rect(px, a, 1, c - a, fill);
+        a = y < prev ? y : prev;
+        c = y < prev ? prev : y;
+        cv_rect(px, a, 1, c - a + 2, dp ? K_ACC : K_DIM);
+        prev = y;
+        if (px == cx)
+            ycur = y;
+    }
+    cv_rect(cx, 22, 1, 112, K_DIM);
+    cv_round(cx - 5, ycur - 4, 11, 11, 5, K_BG);
+    cv_round(cx - 3, ycur - 2, 7, 7, 3, K_TEXT);
+    if (!dp)
+        text_c(cx, 100, &FONT_XS, "DEPTH OFF", K_DIM);
 }
 static void draw_main(void)
 {
@@ -2960,6 +3030,13 @@ static void draw_main(void)
         draw_kit();
         cv_blit(0, MAIN_Y);
         ui.sig[1] = 0;                           /* (the page drawn again after it) */
+        return;
+    }
+    if (ui.view == V_LFO) {                      /* the LFO page: its wave */
+        cv_begin(240, MAIN_H, K_BG);
+        draw_lfo();
+        cv_blit(0, MAIN_Y);
+        ui.sig[1] = 0;
         return;
     }
     if (ui.view == V_PAT) {                      /* the Pattern page: the steps */

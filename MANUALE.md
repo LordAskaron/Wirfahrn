@@ -35,8 +35,8 @@ che chiude (Shut) o apre (Open) il suono. OCT+ tenuto 2 s: generazione automatic
 Repeat B, B time); Move della Sequence.
 
 **LFO** — Prima pagina, **LFO**: SELECT sceglie lo strato (Drone, Seq, Lead, Seq 2, Atmos). K1 Shape (Sine, Triangle,
-Ramp up, Ramp down, Square, Random), K2 Rate (un ciclo sul tempo: 2/4, 1/4, 1/8, 1/16, a destra più veloce; riparte dal primo battere), K3 Depth (0 = spento), K4 Polarity
-(Bipolar, Up, Down). Muove la luminosità dello strato, in aggiunta al suo Move. Non si salva. Premuto ancora: il Lead
+Ramp up, Ramp down, Square, Random), K2 Rate (un ciclo sul tempo: 4 bars, 2 bars, 1 bar, 2/4, 3/8, 1/4, 1/8, 1/8 T, a destra più veloce; riparte dal primo battere), K3 Depth (0 = spento), K4 Polarity
+(Bipolar, Up, Down). Muove la luminosità dello strato, in aggiunta al suo Move. Non si salva. In alto, l'onda scorre sotto un cursore fisso. Premuto ancora: il Lead
 (Phrases, Octave, Glide, Vibrato), poi il suo suono, poi il suo Move, poi di nuovo l'LFO.
 
 **EDIT** — Pagina Chords (otto slot): K1 slot, i tasti la radice, K2 tipo, K3 voicing, K4 Endless o Loop.
@@ -63,10 +63,11 @@ manopole sono Filter, Wet, Energy, Duck; con il bianco 6 tenuto, il mix. Il tast
 Lock.
 
 **OCT- / OCT+** — Sulle pagine Sequence, Lead, Seq 2: l'ottava, un passo a pressione. Altrove, la drum machine: OCT+
-accende/spegne, OCT- passa al pattern successivo (12: New Wave, Dritto, Motorik, Cassa, Italo, Boom Bap, Amen, Love, Electro,
-House, Dembow, Dekadenz). SELECT cambia il kit (Wirfahrn, 707, 808, 909, Linn, 303, Eleganz). K1 Kick, K2 Snare, K3 Hi-hat,
+accende/spegne, OCT- passa al pattern successivo (12, dal meno al più aggressivo: Boom Bap, House, Cassa, New Wave, Dekadenz, Dritto,
+Motorik, Dembow, Amen, Electro, Italo, Love). SELECT cambia il kit (Wirfahrn, 707, 808, 909, Linn, 303, Eleganz). K1 Kick, K2 Snare, K3 Hi-hat,
 K4 Basso: a sinistra mute, a destra acceso e poi il suono successivo; sullo schermo compare il nome di ognuno. Tenuti
-entrambi 5 s: modalità di aggiornamento.
+entrambi 5 s: modalità di aggiornamento. **Quantizzato**: pattern, kit, suoni, linea del basso e mute tolti partono al
+prossimo primo o terzo quarto della battuta (da fermi, subito); il nome in attesa lampeggia. Un mute messo è subito.
 
 ## Tolto in questa versione
 

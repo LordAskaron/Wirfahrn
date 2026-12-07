@@ -22,7 +22,10 @@ curva del filtro su HOME per 3 s.
 
 Dopo (2026-12-07): Rate dell'LFO ora sul tempo (2/4, 1/4, 1/8, 1/16; ciclo che riparte dal primo battere; fermo segue il
 tempo interno); livelli Lead abbassati (- è 8, -- è 16): Nebbia 44, Rosso 50, Ausfahrt 59, Einfahrt 46, Benzin 52, Farbe 54,
-Die Sonne 44, Comet 56, Wagen 42, Vangelis 57, Crockett 50. Da fare: grafica LFO sul modello di Frasil (allegato non arrivato).
+Die Sonne 44, Comet 56, Wagen 42, Vangelis 57, Crockett 50. Poi: Rate LFO a 8 valori (4 bars .. 1/8 T); pagina LFO con l'onda
+che scorre sotto un cursore (modello Frasil); cambi drum quantizzati sul 1 e 3 (en_kit_queue, nome lampeggiante);
+pattern OCT- riordinati dal meno al più aggressivo (project.c KIT aggiornato); drone: Casello 63, Riviera 58, Tankstelle 43,
+Lights 63, Ossigeno 78, Colori 83, Autostrada 61, Eisen 53, Frost 58, Schwebung 82, Scheinen 53.
 
 Aperto: giudicare sull'FM-1 tutto quanto sopra, più i pad, il kit Eleganz, Dekadenz, i pattern con nome, lo snare 808, gli
 hi-hat, il pan di Tankstelle, la fluidità dell'intro. Non ho lanciato la suite di test dopo aver mutato le sequenze

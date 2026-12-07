@@ -185,15 +185,15 @@ void project_apply(void)                         /* (then en_regrow keeps the pi
         static int last = -1;
         if (proj.piece != last) {                  /* a new piece: its own drums: on or off, and the pattern */
             static const struct { uint8_t piece, pat; } KIT[] = {
-                {0, 4},                            /* Casello: Italo */
-                {2, 0},                            /* Rosso: new wave */
-                {3, 4},                            /* Riviera: Italo */
-                {4, 2},                            /* Tankstelle: motorik */
-                {5, 2},                            /* Brenner: motorik */
-                {7, 5},                            /* Sosta: boom bap */
-                {8, 3},                            /* Lights: cassa */
-                {14, 0},                           /* Frost */
-                {15, 1},                           /* Eisen: dritto */
+                {0, 10},                           /* Casello: Italo */
+                {2, 3},                            /* Rosso: new wave */
+                {3, 10},                           /* Riviera: Italo */
+                {4, 6},                            /* Tankstelle: motorik */
+                {5, 6},                            /* Brenner: motorik */
+                {7, 0},                            /* Sosta: boom bap */
+                {8, 2},                            /* Lights: cassa */
+                {14, 3},                           /* Frost */
+                {15, 5},                           /* Eisen: dritto */
             };
             unsigned k;
             last = proj.piece;

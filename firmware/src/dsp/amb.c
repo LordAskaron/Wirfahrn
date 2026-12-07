@@ -102,7 +102,7 @@ static const int16_t PC_CASELLO[] = {      /* Italy, late-1970s disco of the mac
     P_TEMPO, 124, P_ROOT, 9, P_MODE, MODE_AEOLIAN, P_EVOLVE, 15,
     P_SEQ, 70, P_SVOICE, 1, P_SEQOCT, -2, P_SEQLEN, 8, P_SEQGRID, 1, P_DENSITY, 100, P_CUTOFF, 48, P_SWEEP, 60,
     P_SEQ2, 35, P_S2VOICE, 3, P_SEQ2OCT, -2, P_SEQ2LEN, 16, P_MI3, 8,
-    P_CHORD, 55, P_CVOICE, 1, P_PEDAL, 60, P_DRIFT, 2, P_PMODE, EN_WALK_HOME,
+    P_CHORD, 63, P_CVOICE, 1, P_PEDAL, 60, P_DRIFT, 2, P_PMODE, EN_WALK_HOME,
     P_LDIN, 16, 
     P_ECHO, 40, P_ETIME, 1, P_REVERB, 30,
     P_ARC, 20, P_MOTION, 45,
@@ -121,7 +121,7 @@ static const int16_t PC_LIGHTS[] = {       /* America, the early-1980s film synt
     P_TEMPO, 120, P_ROOT, 6, P_MODE, MODE_AEOLIAN, P_EVOLVE, 0,
     P_SEQ, 70, P_SVOICE, 1, P_SEQOCT, -2, P_SEQLEN, 10, P_SEQGRID, 1, P_DENSITY, 90, P_CUTOFF, 38, P_SWEEP, 30,
     P_SEQ2, 35, P_S2VOICE, 0, P_SEQ2OCT, 0, P_SEQ2LEN, 16, P_MI3, 16,
-    P_CHORD, 55, P_CVOICE, 3, P_CCOL, -35, P_PEDAL, 85, P_DRIFT, 3, P_PMODE, EN_WALK_HOME,
+    P_CHORD, 63, P_CVOICE, 3, P_CCOL, -35, P_PEDAL, 85, P_DRIFT, 3, P_PMODE, EN_WALK_HOME,
     P_LDIN, 24,
     P_REVERB, 40, P_SIZE, 70, P_ECHO, 25,
     P_ARC, 20, P_MOTION, 35,
@@ -140,7 +140,7 @@ static const int16_t PC_RIVIERA[] = {   /* Italy, a melancholy early-1980s dance
     P_TEMPO, 118, P_ROOT, 5, P_MODE, MODE_AEOLIAN, P_EVOLVE, 15,
     P_SEQ, 65, P_SVOICE, 1, P_SEQOCT, -2, P_SEQLEN, 8, P_SEQGRID, 1, P_DENSITY, 90, P_CUTOFF, 50, P_SWEEP, 25,
     P_SEQ2, 40, P_S2VOICE, 3, P_SEQ2OCT, 0, P_SEQ2LEN, 12, P_MI3, 8,
-    P_CHORD, 50, P_CVOICE, 1, P_DRIFT, 1, P_PMODE, EN_WALK_HOME,
+    P_CHORD, 58, P_CVOICE, 1, P_DRIFT, 1, P_PMODE, EN_WALK_HOME,
     P_LDIN, 8,
     P_REVERB, 35, P_ECHO, 35, P_ETIME, 1,
     P_ARC, 15, P_MOTION, 30, P_LMEM, 90,
@@ -149,7 +149,7 @@ static const int16_t PC_TANKSTELLE[] = {   /* Germany, the mid-1970s toy machine
     P_TEMPO, 96, P_ROOT, 7, P_MODE, MODE_MIXOLYDIAN, P_EVOLVE, 20,
     P_SEQ, 65, P_SVOICE, 3, P_SEQOCT, -1, P_SEQLEN, 7, P_SEQGRID, 1, P_DENSITY, 70, P_CUTOFF, 55, P_SWEEP, 35,
     P_SEQ2, 50, P_S2VOICE, 2, P_SEQ2OCT, 0, P_SEQ2LEN, 12, P_MI3, 4,
-    P_CHORD, 35, P_CVOICE, 0, P_PEDAL, 85, P_DRIFT, 4, P_PMODE, EN_WALK_HOME,
+    P_CHORD, 43, P_CVOICE, 0, P_PEDAL, 85, P_DRIFT, 4, P_PMODE, EN_WALK_HOME,
     P_LDIN, 16,
     P_REVERB, 20, P_ECHO, 25,
     P_ARC, 20, P_MOTION, 40, P_LMEM, 80,
@@ -197,7 +197,7 @@ static const int16_t PC_OSSIGENO[] = {        /* the eleventh: after the pulsing
     P_SEQ, 55, P_SVOICE, 3, P_SEQOCT, -1, P_SEQLEN, 16, P_DENSITY, 70, P_CUTOFF, 48, P_SWEEP, 45,
     P_SEQ2, 40, P_S2VOICE, 4, P_SEQ2OCT, 0, P_SEQ2LEN, 12, P_MI3, 8,
     P_TAPB, 45, P_TAPBT, 3, P_ECHO, 60, P_FEEDBACK, 65,
-    P_CHORD, 70, P_CVOICE, 1, P_PHASER, 85, P_DRIFT, 2, P_PMODE, EN_WALK_HOME,
+    P_CHORD, 78, P_CVOICE, 1, P_PHASER, 85, P_DRIFT, 2, P_PMODE, EN_WALK_HOME,
     P_LDIN, 8,
     P_REVERB, 55, P_SIZE, 80,
     P_NCHAR, 1, P_CRACKLE, 7,
@@ -216,7 +216,7 @@ static const int16_t PC_COLORI[] = {        /* a wistful film theme manner: pian
     P_TEMPO, 84, P_ROOT, 1, P_MODE, MODE_LYDIAN,
     P_SEQ, 55, P_SVOICE, 8, P_SEQOCT, 0, P_SEQLEN, 12, P_DENSITY, 45, P_SWEEP, 15,
     P_SEQ2, 25, P_S2VOICE, 4, P_SEQ2OCT, 0, P_SEQ2LEN, 16, P_MI3, 0,
-    P_CHORD, 75, P_CVOICE, 1, P_DRIFT, 2, P_PMODE, EN_WALK_WANDER,
+    P_CHORD, 83, P_CVOICE, 1, P_DRIFT, 2, P_PMODE, EN_WALK_WANDER,
     P_LEAD, 55, P_LVOICE, 2, P_LDENS, 50, P_LDIN, 8, P_VIB, 45,
     P_REVERB, 55, P_SIZE, 75,
     P_ARC, 20, P_MOTION, 30,
@@ -225,7 +225,7 @@ static const int16_t PC_AUTOSTRADA[] = {        /* a motorway pulse: a bright ba
     P_TEMPO, 105, P_ROOT, 7, P_MODE, MODE_MIXOLYDIAN,
     P_SEQ, 70, P_SVOICE, 1, P_SEQOCT, -2, P_SEQLEN, 8, P_DENSITY, 90, P_CUTOFF, 50, P_SWEEP, 25,
     P_SEQ2, 40, P_S2VOICE, 3, P_SEQ2OCT, 0, P_SEQ2LEN, 16, P_MI3, 0,
-    P_CHORD, 45, P_CVOICE, 3, P_DRIFT, 4, P_PMODE, EN_WALK_HOME,
+    P_CHORD, 61, P_CVOICE, 3, P_DRIFT, 4, P_PMODE, EN_WALK_HOME,
     P_LDIN, 8,
     P_REVERB, 25, P_ECHO, 35,
     P_NCHAR, 5, P_CRACKLE, 10,
@@ -235,7 +235,7 @@ static const int16_t PC_FROST[] = {        /* cold early-1980s Swiss new wave, t
     P_TEMPO, 136, P_ROOT, 4, P_MODE, MODE_PHRYGIAN,
     P_SEQ, 70, P_SVOICE, 14, P_SACCENT, 90, P_SEQOCT, -2, P_SEQLEN, 8, P_DENSITY, 95, P_CUTOFF, 45, P_SWEEP, 20,
     P_SEQ2, 35, P_S2VOICE, 14, P_SEQ2OCT, 0, P_SEQ2LEN, 6, P_MI3, 32,
-    P_CHORD, 50, P_CVOICE, 3, P_CCOL, -40, P_PEDAL, 85, P_DRIFT, 4, P_PMODE, EN_WALK_HOME,
+    P_CHORD, 58, P_CVOICE, 3, P_CCOL, -40, P_PEDAL, 85, P_DRIFT, 4, P_PMODE, EN_WALK_HOME,
     P_LDIN, 12, 
     P_REVERB, 45, P_SIZE, 70, P_ECHO, 40,
     P_NCHAR, 1, P_CRACKLE, 7,
@@ -246,7 +246,7 @@ static const int16_t PC_EISEN[] = {        /* early-1980s Duesseldorf body music
     P_TEMPO, 124, P_ROOT, 4, P_MODE, MODE_PHRYGIAN, P_EVOLVE, 0,
     P_SEQ, 70, P_SVOICE, 1, P_SACCENT, 80, P_SEQOCT, -2, P_SEQLEN, 16, P_SEQGRID, 1, P_DENSITY, 90, P_CUTOFF, 42, P_SWEEP, 40,
     P_SEQ2, 30, P_S2VOICE, 1, P_SEQ2OCT, -1, P_SEQ2LEN, 8, P_MI3, 16,
-    P_CHORD, 45, P_CVOICE, 3, P_CCOL, -45, P_PEDAL, 85, P_DRIFT, 4, P_PMODE, EN_WALK_HOME,
+    P_CHORD, 53, P_CVOICE, 3, P_CCOL, -45, P_PEDAL, 85, P_DRIFT, 4, P_PMODE, EN_WALK_HOME,
     P_LDIN, 16,
     P_REVERB, 15, P_ECHO, 10,
     P_ARC, 15, P_MOTION, 30,
@@ -273,7 +273,7 @@ static const int16_t PC_SCHWEBUNG[] = {        /* early-1970s Berlin psychedelia
     P_TEMPO, 98, P_ROOT, 9, P_MODE, MODE_DORIAN,
     P_SEQ, 15, P_SVOICE, 2, P_SEQLEN, 16, P_DENSITY, 25,
     P_SEQ2, 0,
-    P_CHORD, 90, P_CVOICE, 0, P_PEDAL, 55, P_PHASER, 90, P_CRES, 20, P_DRIFT, 1, P_PMODE, EN_WALK_WANDER,
+    P_CHORD, 82, P_CVOICE, 0, P_PEDAL, 55, P_PHASER, 90, P_CRES, 20, P_DRIFT, 1, P_PMODE, EN_WALK_WANDER,
     P_LDIN, 16,
     P_REVERB, 65, P_SIZE, 85, P_ECHO, 70, P_FEEDBACK, 75,
     P_NCHAR, 3, P_CRACKLE, 10,
@@ -283,7 +283,7 @@ static const int16_t PC_SOLE[] = {        /* a looping, warping electronic dance
     P_TEMPO, 122, P_ROOT, 11, P_MODE, MODE_AEOLIAN,
     P_SEQ, 65, P_SVOICE, 8, P_SEQOCT, 0, P_SEQLEN, 6, P_DENSITY, 75, P_CUTOFF, 35, P_SWEEP, 95,
     P_SEQ2, 55, P_S2VOICE, 15, P_SEQ2OCT, -2, P_SEQ2LEN, 16, P_MI3, 0,
-    P_CHORD, 45, P_CVOICE, 3, P_DRIFT, 3, P_PMODE, EN_WALK_HOME,
+    P_CHORD, 53, P_CVOICE, 3, P_DRIFT, 3, P_PMODE, EN_WALK_HOME,
     P_LEAD, 30, P_LVOICE, 5, P_LDENS, 20, P_LDIN, 24,
     P_REVERB, 40, P_PHASER, 55,
     P_ARC, 15, P_MOTION, 25,
@@ -607,7 +607,8 @@ const char *en_chord_name(const int *pcs, int n, char *buf)
 }
 
 /* ------------------------------------------------------------ commands --- */
-enum { C_SET, C_POOL, C_PLAY, C_NEXT, C_FREEZE, C_SEED, C_PANIC, C_CLOCK, C_REGROW, C_MUTE, C_PERF, C_FX, C_SEQ, C_MACRO, C_PROT, C_REWALK, C_LOCK, C_SEQSET, C_LKEY, C_MOVE, C_LFORGET, C_THEME, C_LMIDI, C_LCHORD, C_LFO };
+enum { C_SET, C_POOL, C_PLAY, C_NEXT, C_FREEZE, C_SEED, C_PANIC, C_CLOCK, C_REGROW, C_MUTE, C_PERF, C_FX, C_SEQ, C_MACRO, C_PROT, C_REWALK, C_LOCK, C_SEQSET, C_LKEY, C_MOVE, C_LFORGET, C_THEME, C_LMIDI, C_LCHORD, C_LFO, C_KQ };
+static void kq_post(int w, int v);
 #define QN 512u                                 /* (a piece is every parameter at once: room for twice over and more) */
 _Static_assert(QN >= 2u * (P_NPARAMS + 8), "the command queue can't hold a piece's parameters twice over");
 static uint32_t q[QN];
@@ -1331,14 +1332,20 @@ static void am_step(float d, float rise)        /* rise: the arc's long rise, 0.
     }
 }
 /* the LFO (the layer's brightness, in octaves, on top of the filter motion): a wave per layer, locked to the tempo.
- * Per layer: Shape (Sine, Triangle, Ramp up, Ramp down, Square, Random), Rate (0..3: a cycle of 2/4, 1/4, 1/8, 1/16;
- * the right is faster), Depth (0..100: up to 3 octaves), Polarity (Bipolar, Up, Down). The phase comes from one clock in
- * sixteenths (from the top when played, on the tempo when stopped), so every cycle starts on a beat. Not saved with a
- * piece (the project's sector is full): the UI keeps its own copy and does not reset it when a piece is loaded */
+ * Per layer: Shape (Sine, Triangle, Ramp up, Ramp down, Square, Random), Rate (0..7: a cycle of 4 bars, 2 bars, 1 bar,
+ * 2/4, 3/8, 1/4, 1/8, an eighth's triplet; the right is faster), Depth (0..100: up to 3 octaves), Polarity (Bipolar, Up,
+ * Down). The phase comes from one clock in sixteenths (from the top when played, on the tempo when stopped), so every cycle
+ * starts on a beat. Not saved with a piece (the project's sector is full): the UI keeps its own copy and does not reset it
+ * when a piece is loaded */
 static uint8_t lfo_set[NFO][4];
-static float lfo_rv[NFO], lfo_clk;               /* (lfo_clk: sixteenths, wrapped at 64: a whole number of every cycle) */
+static float lfo_rv[NFO], lfo_clk;               /* (lfo_clk: sixteenths, wrapped at 192: a whole number of every cycle) */
 static int16_t lfo_cy[NFO];
-int en_lfo_div(int r) { static const uint8_t D[4] = {8, 4, 2, 1}; return D[(unsigned)r < 4u ? r : 0]; }   /* a cycle, in sixteenths */
+float en_lfo_div(int r)                          /* a cycle, in sixteenths: 4, 2, 1 bars, 2/4, 3/8, 1/4, 1/8, an eighth's triplet */
+{
+    static const float D[8] = {64.0f, 32.0f, 16.0f, 8.0f, 6.0f, 4.0f, 2.0f, 4.0f / 3.0f};
+    return D[(unsigned)r < 8u ? r : 0];
+}
+float en_lfo_pos(int l) { return (unsigned)l < NFO ? lfo_clk / en_lfo_div(lfo_set[l][1]) : 0.0f; }   /* the cycles run, as the screen shows */
 void en_lfo(int layer, int kind, int v)
 {
     if ((unsigned)layer < NFO && (unsigned)kind < 4u)
@@ -1347,7 +1354,7 @@ void en_lfo(int layer, int kind, int v)
 static float lfo_wave(int l)
 {
     const int dp = lfo_set[l][2];
-    const float x = lfo_clk / (float)en_lfo_div(lfo_set[l][1]);
+    const float x = lfo_clk / en_lfo_div(lfo_set[l][1]);
     const int cy = (int)x;
     const float ph = x - (float)cy;
     float w;
@@ -1388,8 +1395,8 @@ static void fo_step(uint32_t n)                  /* once a chunk: the clock on, 
     d = fm_maxf(d, 0.0f) * (1.0f / 96.0f);       /* (bars) */
     lfo_clk += en_playing ? d * 16.0f : step_len > 0.0f ? (float)n / step_len : 0.0f;   /* (the LFO's clock: the pulses
                                                   * when playing, the tempo when stopped; sixteenths) */
-    if (lfo_clk >= 64.0f)
-        lfo_clk -= 64.0f * (float)(int)(lfo_clk * (1.0f / 64.0f));
+    if (lfo_clk >= 192.0f)
+        lfo_clk -= 192.0f * (float)(int)(lfo_clk * (1.0f / 192.0f));
     if (fo_ib < 4096.0f)
         fo_ib += d;
     if (ar_len()) {                              /* the Sequence's long rise: up to a peak at 80%, back, again */
@@ -4563,9 +4570,10 @@ static void drain(void)
             break;
         case C_PANIC: quiet(); break;
         case C_LCHORD: ld_chord = (unsigned)a <= EN_NLCHORDS ? a : 0; break;
+        case C_KQ: kq_post(a, b); break;
         case C_LFO:
             if (a < NFO * 4) {                   /* (layer * 4 + kind; Shape 0..5, Polarity 0..2, the others 0..100) */
-                const int kind = a & 3, hi = kind == 0 ? 5 : kind == 3 ? 2 : kind == 1 ? 3 : 100;
+                const int kind = a & 3, hi = kind == 0 ? 5 : kind == 3 ? 2 : kind == 1 ? 7 : 100;
                 lfo_set[a >> 2][kind] = (uint8_t)(b > hi ? hi : b < 0 ? 0 : b);
             }
             break;
@@ -6744,13 +6752,15 @@ static void control(uint32_t n)                 /* once a chunk: the slow things
 volatile uint8_t en_kit, en_kit_pat, en_kit_mute, en_kit_step = 255;
 void en_kit_rows(int pat, uint16_t r[4])
 {
-    /* new wave, dritto, motorik, cassa, Italo (open hats off the beat), boom bap */
-    static const uint16_t R[EN_NKIT][4] = {{0x0501u, 0x1010u, 0xD555u, 0}, {0x1111u, 0x1010u, 0xD555u, 0},
-        {0x0505u, 0x1010u, 0xD555u, 0}, {0x1111u, 0x1010u, 0x5555u, 0}, {0x1111u, 0x1010u, 0xFFFFu, 0x4444u},
-        {0x0481u, 0x1010u, 0xDD55u, 0},
-        {0x0C05u, 0x9290u, 0x5555u, 0}, {0x1111u, 0x1010u, 0xFFFFu, 0xCCCCu}, {0x0409u, 0x1010u, 0xFFFFu, 0},
-        {0x1111u, 0x1010u, 0x4444u, 0x4444u}, {0x1111u, 0x4848u, 0x5555u, 0},
-        {0x1141u, 0x1010u, 0xAAAAu, 0x0200u}};      /* Dekadenz: Trans Europa Express, dry and steady */
+    /* from the calmest to the most aggressive (the right of OCT-'s turn is busier): boom bap, house, cassa, new wave,
+     * Dekadenz (Trans Europa Express, dry and steady), dritto, motorik, dembow, amen, electro, Italo (open hats off the beat),
+     * Love */
+    static const uint16_t R[EN_NKIT][4] = {{0x0481u, 0x1010u, 0xDD55u, 0}, {0x1111u, 0x1010u, 0x4444u, 0x4444u},
+        {0x1111u, 0x1010u, 0x5555u, 0}, {0x0501u, 0x1010u, 0xD555u, 0},
+        {0x1141u, 0x1010u, 0xAAAAu, 0x0200u}, {0x1111u, 0x1010u, 0xD555u, 0},
+        {0x0505u, 0x1010u, 0xD555u, 0}, {0x1111u, 0x4848u, 0x5555u, 0},
+        {0x0C05u, 0x9290u, 0x5555u, 0}, {0x0409u, 0x1010u, 0xFFFFu, 0},
+        {0x1111u, 0x1010u, 0xFFFFu, 0x4444u}, {0x1111u, 0x1010u, 0xFFFFu, 0xCCCCu}};
     int k;
     for (k = 0; k < 4; k++)
         r[k] = R[(unsigned)pat % EN_NKIT][k];
@@ -6806,6 +6816,72 @@ static float snare80(int m, int t, float w)      /* m: 0 Linn, 1 808; t: samples
     lp = fm_flush(lp), bp = fm_flush(bp);
     return 1.4f * (1.41f * tone * kit_sine(ph) + gate * (2.2f * bp + 0.5f * hp));
 }
+/* the drum machine's changes (a row's sound, the kit, the pattern, the bass line, a mute lifted) wait for the next first or
+ * third quarter of the bar; stopped, or with the drums off, they are at once. A mute put on is at once (and cancels its lift).
+ * Fields: 0..2 a row's sound, 3 pattern, 4 the whole kit, 5 bass line, 6 mutes lifted (1 kick, 2 snare, 4 hats, 8 bass) */
+static volatile uint8_t kq_mask, kq_val[7];
+static void kq_apply(void)
+{
+    int k;
+    if (kq_mask & 0x10u)
+        en_kit_snd = kq_val[4], en_kit_v[0] = en_kit_v[1] = en_kit_v[2] = kq_val[4];
+    for (k = 0; k < 3; k++)
+        if (kq_mask >> k & 1u)
+            en_kit_v[k] = kq_val[k];
+    if (kq_mask & 8u)
+        en_kit_pat = kq_val[3];
+    if (kq_mask & 0x20u)
+        en_bass_pat = kq_val[5];
+    if (kq_mask & 0x40u) {
+        en_kit_mute &= (uint8_t)~(kq_val[6] & 7u);
+        if (kq_val[6] & 8u)
+            en_bass_on = 1;
+        kq_val[6] = 0;
+    }
+    kq_mask = 0;
+}
+static void kq_post(int w, int v)
+{
+    if ((unsigned)w > 7u)
+        return;
+    if (w == 7) {                                /* (a mute put on: no longer waiting to be lifted) */
+        kq_val[6] &= (uint8_t)~v;
+        if (!kq_val[6])
+            kq_mask &= (uint8_t)~0x40u;
+        return;
+    }
+    if (w == 6)
+        kq_val[6] |= (uint8_t)v;
+    else
+        kq_val[w] = (uint8_t)v;
+    if (w == 4)
+        kq_mask &= (uint8_t)~7u;                 /* (the whole kit takes the rows' own sounds with it) */
+    kq_mask |= (uint8_t)(1u << w);
+    if (!en_playing || !en_kit)
+        kq_apply();
+}
+static void kq_tick(void)                        /* before the drums: the first or third quarter has just begun */
+{
+    static uint32_t seen = ~0u;
+    if (kq_mask && (!en_playing || !en_kit || (sixteenth != seen && sixteenth && !((sixteenth - 1u) & 7u))))
+        kq_apply();
+    seen = sixteenth;
+}
+void en_kit_queue(int what, int val) { post(C_KQ, what, val); }
+int en_kit_next(int w)                           /* a field as it will be */
+{
+    if (w < 3)
+        return kq_mask >> w & 1u ? kq_val[w] : kq_mask & 0x10u ? kq_val[4] : en_kit_v[w];
+    return w == 3 ? (kq_mask & 8u ? kq_val[3] : en_kit_pat) : w == 4 ? (kq_mask & 0x10u ? kq_val[4] : en_kit_snd)
+                                                                      : (kq_mask & 0x20u ? kq_val[5] : en_bass_pat);
+}
+int en_kit_waiting(int w)                        /* 1 while it waits (6: the mutes about to lift, as bits) */
+{
+    if (w == 6)
+        return kq_mask & 0x40u ? kq_val[6] : 0;
+    return w < 3 ? (kq_mask >> w & 1u || kq_mask & 0x10u) : w == 3 ? kq_mask >> 3 & 1u : w == 4 ? kq_mask >> 4 & 1u
+                                                                                           : kq_mask >> 5 & 1u;
+}
 static void kit_render(int32_t *out, uint32_t n, float gain)
 {
     const int kd = en_kit_v[0] % EN_NSND, sd = en_kit_v[1] % EN_NSND, hs = en_kit_v[2] % EN_NSND;
@@ -6839,7 +6915,7 @@ static void kit_render(int32_t *out, uint32_t n, float gain)
         uint16_t r[4];
         int k;
         en_kit_rows(p, r);
-        wait = p == 5 && (q & 1) ? (int)(0.33f * step_len) : 0;   /* (boom bap: the off sixteenths late) */
+        wait = p == 0 && (q & 1) ? (int)(0.33f * step_len) : 0;   /* (boom bap: the off sixteenths late) */
         hit = 0;
         for (k = 0; k < 4; k++)
             hit = (uint8_t)(hit | (r[k] >> q & 1u) << k);
@@ -7059,6 +7135,7 @@ void en_render(int32_t *out, uint32_t n, uint32_t gain_q12)
             pulse_left -= (float)k;
         control(k);
         render_chunk(out, k, gain);
+        kq_tick();
         kit_render(out, k, gain);
         bass_render(out, k, gain);
         intro_horn_render(out, k, gain);

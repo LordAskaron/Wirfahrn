@@ -204,6 +204,11 @@ extern volatile uint8_t en_bass_on, en_bass_pat; /* the bass line: heard (with t
 uint16_t en_bass_row(int pat);                   /* its bar, a bit a sixteenth */
 #define EN_NSND 7                                /* the drum machine's sounds (its own, five kits) */
 extern volatile uint8_t en_kit_snd, en_kit_v[3];
+void en_kit_queue(int what, int val);          /* a drum change on the next first or third quarter (at once when stopped): what 0..2 a
+                                                * row's sound, 3 pattern, 4 the whole kit, 5 bass line, 6 lift mutes (bits 1 kick, 2 snare,
+                                                * 4 hats, 8 bass), 7 a mute put on (cancels its lift) */
+int en_kit_next(int what);                      /* 3 pattern, 4 kit, 5 bass line, 0..2 a row's sound: as it will be */
+int en_kit_waiting(int what);                   /* 1 while it waits; 6: the mutes about to lift, as bits */
 extern volatile uint8_t en_kit, en_kit_pat;   /* the drum machine: on; its pattern (0..EN_NKIT - 1) */
 extern const char *const EN_SV_NAME[EN_NS2V];   /* all eighteen: 2600 .. Glass, Sub, Pluck, the FM voices, Piano (the engine's
                                                  * own numbers) */
@@ -298,9 +303,10 @@ extern volatile uint8_t en_swell;               /* the arc's swell into Flow (th
  * offset from its brightness knob now, in octaves, and which way it moves (-1 darker, 0 still, +1 brighter) */
 extern volatile float en_fo[5];
 void en_lfo(int layer, int kind, int v);       /* a layer's LFO (0 Drone, 1 Seq, 2 Lead, 3 Seq 2, 4 Atmos): kind 0 Shape (0..5),
-                                                * 1 Rate (0..3: 2/4, 1/4, 1/8, 1/16), 2 Depth (0 = off), 3 Polarity (0 Bipolar, 1 Up,
-                                                * 2 Down); not saved */
-int en_lfo_div(int rate);                      /* the LFO's cycle for a Rate (0..3), in sixteenths: 8, 4, 2, 1 */
+                                                * 1 Rate (0..7: 4 bars, 2, 1, 2/4, 3/8, 1/4, 1/8, 1/8 triplet), 2 Depth (0 = off),
+                                                * 3 Polarity (0 Bipolar, 1 Up, 2 Down); not saved */
+float en_lfo_pos(int layer);                   /* a layer's LFO: the cycles run (the whole part: which, the rest: the phase) */
+float en_lfo_div(int rate);                    /* the LFO's cycle for a Rate (0..7), in sixteenths: 64 .. 4/3 */
 extern volatile int8_t en_dd_dir;               /* (and which way it is going: +1 further from the knob's value, -1 back towards it, 0 settled) */
 extern volatile int8_t en_dd_shift;             /* (2026-11-01) Density's slow drift now, in its units (+ denser, - sparser): the panel's dot
                                                  * and its said text; the Sequence's Density as heard is the knob's plus this */

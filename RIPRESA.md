@@ -48,3 +48,8 @@ Da fare: unire le cinque pagine Move in una sola (SELECT sceglie lo strato, come
 Poi (2026-12-07 sera): cambio brano sfumato (amb.c xf_*: scende fino alla battuta, almeno mezza battuta dopo, poi risale;
 synth prima, drum e basso dopo; non è una sovrapposizione dei due brani); pattern con nome e generazione automatica
 sull'inizio battuta (en_set_bar, en_auto_q). Menù drum che gira in tondo: va bene così. Da giudicare sull'FM-1.
+
+Poi ancora (2026-12-07 sera): Move unica sotto LFO (SELECT lo strato, move_view/MOVE_VIEW); FX una sola pagina; Key ha
+Memory al posto di Tempo; barra sotto "starting" (en_wait_pct); tacche del battito (en_beat); colori degli strati su
+LFO e Move; galleria su HOME al cambio brano (road_tunnel). La suite di test non è stata aggiornata a queste pagine.
+La voce "Da fare" su Move, Echo in Space e Key qui sopra è chiusa.

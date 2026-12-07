@@ -49,20 +49,20 @@ static int next_page(int v)                      /* (BERLIN) a layer's button ag
                                                   * first (the Move page, the filter motion's, last) */
 {
     switch (v) {
-    case V_CSND: return V_CFM;
     case V_PSND: return V_PFM;
-    case V_PFM: return V_SMOVE;
-    case V_BSND: return V_BFM;
+    case V_BSND: return V_LFO;
     case V_DSND: return V_PAT;
-    case V_PAT: return V_S2MOVE;
-    case V_BFM: return V_LFO;                    /* (the LFO button: its LFO page, the Lead's, its sound, its move, round) */
-    case V_LFO: return V_BASS;
     default: return parent_of(v);
     }
 }
 static int atm_view(int v) { return v == V_NSND || v == V_NSND2 || v == V_AMOVE; }   /* (the Atmosphere's pages) */
+/* the one Move page (the LFO button's second): the layer's, SELECT's choice (these five views, one a layer) */
+static const uint8_t MOVE_VIEW[5] = {V_CFM, V_SMOVE, V_BFM, V_S2MOVE, V_AMOVE};
+static int move_view(int v) { return v == V_CFM || v == V_SMOVE || v == V_BFM || v == V_S2MOVE || v == V_AMOVE; }
 static int page_of(int v)                        /* a sound page: its layer's; the Echo page: Space's */
 {
+    if (move_view(v))
+        return V_BASS;
     return v == V_KEY || v == V_LINES ? V_SETUP : v == V_LFO ? V_BASS : v == V_ESND ? V_SPACE : v == V_NSND2 || v == V_AMOVE ? V_NSND : v == V_ARC ? V_SETUP
          : parent_of(v) >= 0 ? parent_of(v) : v;
 }
@@ -109,7 +109,7 @@ static const uint16_t VIEW_KNOB[NVIEWS][4] = {
     {K_SLOT, K_CQ, K_CX, K_PLAY},
     {K_LANE, P_SACCENT, K_LCH, P_SMODE},
     {K_FILTER, K_DUB, K_CLOSE, P_SWEEP},         /* (Wet, Energy: offsets for playing; Sweep the piece's own) */
-    {P_TEMPO, P_ROOT, K_MODE, P_TRANS},
+    {P_LMEM, P_ROOT, K_MODE, P_TRANS},
     {P_NGRAIN, P_NWIDTH, P_NDRIFT, P_NROOM},       /* the Atmosphere */
     {P_EBLUR, P_ETONE, P_EWIDTH, P_SIZE},
     {P_NCOL, P_NTUNE, P_NPLATE, P_NECHO},      /* its space */
@@ -140,7 +140,7 @@ static const char *const KNOB_LABEL[NVIEWS][4] = {
     {"Slot", "Chord", "Type", "Play"},
     {"Lane", "Accent", "Zahlen", "Play"},
     {"Filter", "Wet", "Close", "Sweep"},
-    {"Tempo", "Root", "Mode", "Transpose"},
+    {"Memory", "Root", "Mode", "Transpose"},
     {"Density", "Width", "Drift", "Air"},
     {"Blur", "Tone", "Width", "Size"},
     {"Colour", "Ring", "Reverb", "Echo"},
@@ -173,7 +173,7 @@ static const char *const KNOB_HELP[NVIEWS][4] = {   /* (BERLIN's, a row a view, 
     {"The slot you're writing", "Its kind (Empty: a gap)", "Triad, 6, 7, Maj7, 9, 11, Add9", "Endless, or the slots in a loop"},
     {"The lane you're writing", "How much quieter off the root", "How likely the lane's steps play", "Auto patterns, or your own"},
     {"Down shuts, up opens; Off mid", "The whole music dry, or drowned", "Left shuts, right opens", "How far the filter wanders"},
-    {"Beats a minute", "The key's root note", "The scale: Minor, Major, ...", "How the steps follow the chord"},
+    {"How much the Lead keeps its ideas", "The key's root note", "The scale: Minor, Major, ...", "How the steps follow the chord"},
     {"How busy it is", "Mono, to wide", "How quickly it changes", "The air under it"},
     {"Clean repeats, to a dissolving wash", "The repeats darker, or brighter", "The echo mono, to wide", "How long the plate rings"},
     {"Darker, or brighter", "How much it rings", "How much goes into the plate", "How much goes into the echo"},
@@ -783,7 +783,7 @@ static int dens_dot(void)                        /* the knob's value plus the dr
 
 static int view_voice(int v)
 {
-    if (v == V_LFO || v == V_LINES)              /* (these have no voice: ALGORITHM does nothing there) */
+    if (v == V_LFO || v == V_LINES || move_view(v))   /* (these have no voice: ALGORITHM does nothing there) */
         return -1;
     v = page_of(v);
     return v == V_CHORD ? P_CVOICE : v == V_TEXTURE ? P_SVOICE : v == V_BASS ? P_LVOICE : v == V_DRUMS ? P_S2VOICE : -1;
@@ -1225,6 +1225,10 @@ static void button(int b)
         if (b == B_HOME)
             return;
     }
+    if (b == B_LFO && (ui.view == V_LFO || move_view(ui.view))) {   /* LFO: its page, Move, the Lead's two, round */
+        set_view(ui.view == V_LFO ? MOVE_VIEW[ui.lfo_layer % 5] : V_BASS);
+        return;
+    }
     if (sound_of(ui.view) >= 0 && b == VIEW_BTN[ui.view]) {   /* the layer's button again: its sound page */
         set_view(sound_of(ui.view));
         return;
@@ -1234,19 +1238,11 @@ static void button(int b)
         set_view(next_page(ui.view));
         return;
     }
-    if (b == B_FX && (ui.view == V_SPACE || ui.view == V_ESND)) {   /* FX again: the Echo page; again: back */
-        set_view(ui.view == V_SPACE ? V_ESND : V_SPACE);
-        return;
-    }
     if (b == B_GLO) {                            /* GLO: the Lines, Setup, Key, round (the Key page was HOME's second) */
         set_view(ui.view == V_LINES ? V_SETUP : ui.view == V_SETUP ? V_KEY : V_LINES);
         return;
     }
-    if (b == B_LFO && ui.view == V_LFO) {        /* LFO again: the Lead's pages (then round to the LFO, next_page) */
-        set_view(V_BASS);
-        return;
-    }
-    if (b == B_LFO && !(ui.view == V_BASS || ui.view == V_BSND || ui.view == V_BFM)) {   /* LFO from elsewhere: its page */
+    if (b == B_LFO && !(ui.view == V_BASS || ui.view == V_BSND)) {   /* LFO from elsewhere: its page */
         set_view(V_LFO);
         return;
     }
@@ -1300,7 +1296,7 @@ static void button(int b)
     case B_SAVE:                                 /* the Noise page (one page: again stays; saving: GLO held, Setup's
                                                   * KNOB 4) */
         if (atm_view(ui.view)) {                 /* (SAVE again steps through: its sound, its Move page, back) */
-            set_view(ui.view == V_NSND ? V_NSND2 : ui.view == V_NSND2 ? V_AMOVE : V_NSND);
+            set_view(ui.view == V_NSND ? V_NSND2 : V_NSND);
         } else {
             ui.noise_from = (uint8_t)ui.view;
             set_view(V_NSND);
@@ -1810,6 +1806,10 @@ static void input(void)
         if (ui.view == V_LFO) {                  /* the LFO page: the layer it works on, round */
             ui.lfo_layer = (uint8_t)((ui.lfo_layer + 5 + (e > 0 ? 1 : -1)) % 5);
             say("LFO", LFO_LAYER[ui.lfo_layer]);
+        } else if (move_view(ui.view)) {         /* the Move page: the layer, round */
+            ui.lfo_layer = (uint8_t)((ui.lfo_layer + 5 + (e > 0 ? 1 : -1)) % 5);
+            set_view(MOVE_VIEW[ui.lfo_layer]);
+            say("MOVE", LFO_LAYER[ui.lfo_layer]);
         } else if (oct_layer(ui.view) >= 0)
             level_turn(oct_layer(ui.view), e);
         else if (ui.view == V_DUB)               /* (HOME: the Lead presets) */
@@ -2111,11 +2111,16 @@ static void draw_header(void)
     if (msg)
         h = hash(hash(h, (uint32_t)ui.msg[0][0] << 8 | ui.msg[0][1]), ui.msg_until);
     if (en_playing)
-        h = hash(h, (en_bars / 4u) & 1u);
+        h = hash(h, ((en_bars / 4u) & 1u) | (uint32_t)(en_beat() + 1) << 1);
     if (h == ui.sig[0])
         return;
     ui.sig[0] = h;
     cv_begin(240, HDR_H, K_BG);
+    if (en_beat() >= 0) {                        /* the four quarters, at the top edge: the one playing lit, the 1 white */
+        int b;
+        for (b = 0; b < 4; b++)
+            cv_rect(105 + b * 8, 0, 6, 2, b != en_beat() ? K_LINE : b ? K_ACC : K_TEXT);
+    }
     if (msg) {
         int32_t x = cv_text(10, 6, &FONT_B, ui.msg[0], K_TEXT);
         cv_text(x + 8, 6, &FONT_B, ui.msg[1], K_ACC);
@@ -2616,6 +2621,50 @@ static void road_tree(int32_t x, int32_t base, int32_t h, int32_t w, uint16_t le
     road_rect(x, top + 2 + h / 4, w, h / 3, leaf);
     road_rect(x + 2, top + 2 + h / 4 + h / 3, w - 4, 3, leaf);
 }
+/* a new piece while playing: the motorway goes into a tunnel, and comes out when the piece has changed. The mouth comes
+ * from the right over the car; the way out follows once the engine has let the piece in */
+#define TUN_MS 900u
+static void tun_wall(int32_t a, int32_t b, uint32_t px)
+{
+    int32_t x;
+    if (b <= a)
+        return;
+    road_rect(a, 52, b - a, 53, RGB(34, 30, 44));                    /* the vault */
+    road_rect(a, 52, b - a, 3, K_LINE);
+    for (x = 40 - (int32_t)(px % 60u); x < 240; x += 60)             /* its lamps, going by */
+        if (x >= a && x + 8 <= b)
+            road_rect(x, 62, 8, 3, K_BASS);
+    road_rect(a, 105, b - a, 37, RGB(10, 9, 14));
+    for (x = -(int32_t)(px % 36u); x < 240; x += 36) {
+        const int32_t l = x < a ? a : x, r = x + 17 > b ? b : x + 17;
+        if (r > l)
+            road_rect(l, 123, r - l, 2, K_LINE);
+    }
+}
+static void road_tunnel(uint32_t now, uint32_t px)
+{
+    static uint32_t in_t, out_t;
+    int32_t a, b = 240;
+    if (en_hold_waiting() && (!in_t || out_t))
+        in_t = now | 1u, out_t = 0;
+    if (!in_t)
+        return;
+    a = now - in_t >= TUN_MS ? 0 : 240 - (int32_t)((now - in_t) * 240u / TUN_MS);
+    if (!en_hold_waiting() && !out_t && a == 0)
+        out_t = now | 1u;
+    if (out_t) {
+        if (now - out_t >= TUN_MS) {
+            in_t = out_t = 0;
+            return;
+        }
+        b = 240 - (int32_t)((now - out_t) * 240u / TUN_MS);
+    }
+    tun_wall(a, b, px);
+    if (a > 0)
+        road_rect(a, 48, 5, 94, K_DIM);                              /* the mouths' stone */
+    if (b < 240)
+        road_rect(b - 5, 48, 5, 94, K_DIM);
+}
 static void draw_road(uint32_t now)              /* HOME, below: the motorway across the screen: a little grey car of the
                                                   * 1970s, two rows of trees, traffic passing and passed; all at
                                                   * Motion's speed, still at 0 and when paused; its lamp beats with the drums */
@@ -2697,6 +2746,7 @@ static void draw_road(uint32_t now)              /* HOME, below: the motorway ac
     }
     for (i = 0; i < 2; i++)                                          /* the wheels, turning */
         road_wheel(x + 9 + i * 39, y + 17, 14, (int32_t)(road >> 10 & 3u));
+    road_tunnel(now, px);
 }
 static void draw_progress(uint16_t sky, int bright) /* HOME: the chord's progress, a line of dots under the sequences */
 {
@@ -2972,12 +3022,20 @@ static void draw_starting(int32_t cx, int32_t y, int32_t maxw, int layers, int d
 {
     char t[64];
     const int n = starting_text(t, layers, drums);
-    if (!n || !(plat_ms() >> 8 & 1u))
+    if (!n)
         return;
     if (text_w(&FONT_XS, t) > maxw) {            /* (too wide for its gap: only how many) */
         t[0] = (char)('0' + n), t[1] = 0;
         starting_cat(t, " starting");
     }
+    {   /* under the words, a line filling up to the moment it comes in */
+        const int32_t w = text_w(&FONT_XS, t);
+        const int pct = en_wait_pct(!en_hold_waiting() && !(layers && en_mute_starting()));
+        cv_rect(cx - w / 2, y + 12, w, 2, K_LINE);
+        cv_rect(cx - w / 2, y + 12, w * pct / 100, 2, K_TEXT);
+    }
+    if (!(plat_ms() >> 8 & 1u))
+        return;
     cv_rect(cx - text_w(&FONT_XS, t) / 2 - 2, y, text_w(&FONT_XS, t) + 4, 10, K_BG);
     text_c(cx, y, &FONT_XS, t, K_TEXT);
 }
@@ -3109,7 +3167,7 @@ static void draw_lfo(void)
     int32_t px, prev = cy, ycur = cy;
     int b;
     cv_text(8, 4, &FONT_B, "LFO", K_TEXT);
-    cv_text(8 + text_w(&FONT_B, "LFO ") + 2, 4, &FONT_B, LFO_LAYER[l], K_DIM);
+    cv_text(8 + text_w(&FONT_B, "LFO ") + 2, 4, &FONT_B, LFO_LAYER[l], l == 0 ? K_PAD : l == 1 ? K_BELL : l == 2 ? K_BASS : l == 3 ? K_PULSE : K_DIM);
     cv_text(232 - text_w(&FONT_B, LFO_RATE[(unsigned)rt < 8u ? rt : 0]), 4, &FONT_B, LFO_RATE[(unsigned)rt < 8u ? rt : 0], K_ACC);
     draw_starting(114, 7, 100, 1, 0);            /* (a layer starting: in the gap of the header) */
     for (b = (int)pos - 1; b <= (int)pos + 2; b++) {     /* (each cycle's start) */
@@ -3230,7 +3288,7 @@ static void draw_main(void)
     for (i = 0; i < EN_NDRUM; i++)
         h = hash(h, (uint32_t)q16(en_drum_glow[i]));
     h = hash(h, ui.view | (uint32_t)oct_ring_on(now) << 8);
-    if (parent_of(ui.view) >= 0) {               /* a sound or FM page: redrawn as its values move */
+    if (parent_of(ui.view) >= 0 && view_voice(ui.view) >= 0) {   /* a sound or FM page: redrawn as its values move */
         for (i = 0; i < 4; i++)
             h = hash(h, (uint32_t)(proj.par[VIEW_KNOB[ui.view][i]] + 64));
         h = hash(h, (uint32_t)proj.par[view_voice(ui.view)] | (uint32_t)proj.par[P_DECAY] << 8 | (uint32_t)proj.par[P_SEQGRID] << 16);
@@ -3240,7 +3298,7 @@ static void draw_main(void)
         h = hash(h, filt ? 1u + (now - ui.filt_t) / 250u + (uint32_t)(ui.mac[0] + 60) * 64u : 0u);   /* (the filter's curve, shown) */
     }
     {   /* (a layer or the drums starting: its words blink) */
-        const uint32_t stv = (en_mute_starting() & 0xFFFFu) | (uint32_t)en_kit_waiting(8) << 16 | (uint32_t)en_hold_waiting() << 17;
+        const uint32_t stv = (en_mute_starting() & 0xFFFFu) | (uint32_t)en_kit_waiting(8) << 16 | (uint32_t)en_hold_waiting() << 17 | (uint32_t)(en_wait_pct(0) / 8) << 18;
         h = hash(h, stv ? stv * 2u + (now >> 8 & 1u) + 1u : 0u);
     }
     h = hash(h, (uint32_t)card_on(now));
@@ -3521,7 +3579,9 @@ static void draw_knobs(void)
         int32_t x = (int32_t)i * 60, cx = x + 30;
         char t[16];
         static const uint16_t MIXC[4] = {K_PAD, K_BELL, K_BASS, K_PULSE};   /* (the Mix page: the layers' colours) */
-        uint16_t bg = hot ? K_PANEL : K_BG, fill = moff ? K_LINE : ui.view == V_MIX ? MIXC[i] : hot ? K_ACC : K_PAD;
+        static const uint16_t LAYC[5] = {K_PAD, K_BELL, K_BASS, K_PULSE, K_DIM};
+        uint16_t bg = hot ? K_PANEL : K_BG, fill = moff ? K_LINE : ui.view == V_MIX ? MIXC[i]
+                    : ui.view == V_LFO || move_view(ui.view) ? LAYC[ui.lfo_layer % 5] : hot ? K_ACC : K_PAD;
         if (k == K_NONE)
             continue;
         if (i)
@@ -3766,7 +3826,7 @@ static void sp_page(int all)
     sp_cat(mode_name());
     if (en_ext) {
         sp_cat(", tempo EXT");
-    } else if (ui.view != V_KEY) {             /* (the Key page's first knob says it) */
+    } else {
         sp_cat(", tempo ");
         sp_int((uint32_t)proj.par[P_TEMPO]);
     }

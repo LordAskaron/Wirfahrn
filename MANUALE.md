@@ -27,29 +27,29 @@ Non è stato ascoltato né provato sull'FM-1 da chi l'ha scritto: ciò che segue
 **HOME** — pagina principale: K1 Filter, K2 Evolve, K3 Tempo, K4 Drift. Il Filter (K1) mostra per 3 secondi la curva
 che chiude (Shut) o apre (Open) il suono. OCT+ tenuto 2 s: generazione automatica on/off.
 
-**FX** — Space: Echo, Echo time, Feedback, Reverb. Premuto ancora: Echo (Blur, Tone, Width, Size).
+**FX** — Space: Echo, Echo time, Feedback, Reverb. Una sola pagina (Blur, Tone, Width, Size restano ai valori del brano).
 
-**ENV** — Drone: Pedal, Reso, Phaser, Attack. Ancora: suono del Drone (Colour, Release, Reverb, Echo). Ancora: Move del Drone.
+**ENV** — Drone: Pedal, Reso, Phaser, Attack. Ancora: suono del Drone (Colour, Release, Reverb, Echo)..
 
 **ARP** — Sequence: Density, Octave, Length, Grid. Ancora: suono (Cutoff, Decay, Reverb, Echo); Repeats (Repeat A, A time,
-Repeat B, B time); Move della Sequence.
+Repeat B, B time).
 
 **LFO** — Prima pagina, **LFO**: SELECT sceglie lo strato (Drone, Seq, Lead, Seq 2, Atmos). K1 Shape (Sine, Triangle,
 Ramp up, Ramp down, Square, Random), K2 Rate (un ciclo sul tempo: 4 bars, 2 bars, 1 bar, 2/4, 3/8, 1/4, 1/8, 1/8 T, a destra più veloce; riparte dal primo battere), K3 Depth (0 = spento), K4 Polarity
-(Bipolar, Up, Down). Muove la luminosità dello strato, in aggiunta al suo Move. Non si salva. In alto, l'onda scorre sotto un cursore fisso. Premuto ancora: il Lead
-(Phrases, Octave, Glide, Vibrato), poi il suo suono, poi il suo Move, poi di nuovo l'LFO.
+(Bipolar, Up, Down). Muove la luminosità dello strato, in aggiunta al suo Move. Non si salva. In alto, l'onda scorre sotto un cursore fisso. Premuto ancora: **Move** (SELECT lo strato; Width, Time, Rate, Intro), poi il Lead
+(Phrases, Octave, Glide, Vibrato), poi il suo suono, poi di nuovo l'LFO.
 
 **EDIT** — Pagina Chords (otto slot): K1 slot, i tasti la radice, K2 tipo, K3 voicing, K4 Endless o Loop.
 ALGORITHM cambia la camminata.
 
 **SEQ** — Sequence 2: Zahlen, Octave, Length, Level. Ancora: suono; **Pattern** (K1 la corsia, K2 Accent, K3 Zahlen, K4
 Auto o Pattern; SELECT gli 8 pattern con nome: Motorway, Nummern, Klang, Robotnik, Cosmolab, Europa, Radio, Metropolitan;
-i tasti bianchi sono i passi); poi Move della Seq 2. **Zahlen (K3) vale per Seq e Seq 2 insieme.**
+i tasti bianchi sono i passi). **Zahlen (K3) vale per Seq e Seq 2 insieme.**
 
-**SAVE** — Atmosphere (Density, Width, Drift, Air). Ancora: suono e Move.
+**SAVE** — Atmosphere (Density, Width, Drift, Air). Ancora: suono.
 
 **GLO** — **Linee**: quattro manopole K1 Drone, K2 Seq, K3 Seq 2, K4 Lead, ognuna Play o Stop (sulla battuta). Ancora:
-Setup (Tune, MIDI out, Lights, Save). Ancora: Key (Tempo, Root, Mode, Transpose). GLO tenuto: salva (salva anche da solo
+Setup (Tune, MIDI out, Lights, Save). Ancora: Key (Memory, Root, Mode, Transpose). GLO tenuto: salva (salva anche da solo
 dopo qualche secondo).
 
 **PLAY** — avvia e ferma.
@@ -80,7 +80,8 @@ partono al prossimo primo o terzo quarto; il nome in attesa lampeggia e in alto 
 - **Prossimo ottavo**: la griglia effetti (REC tenuto) e il Dub Hold (REC doppio tocco), un cambio a battito, in ordine.
 - Immediati: mute messi, manopole continue (Filter, Wet, Energy, Duck, livelli).
 - **Cambio brano**: il brano vecchio sfuma (prima i synth, poi drum e basso) fino a un inizio battuta, almeno mezza battuta
-  dopo; lì entra il nuovo e risale nello stesso ordine.
+  dopo; lì entra il nuovo e risale nello stesso ordine. Su HOME la macchina entra in galleria e ne esce a brano cambiato.
+  Sotto ogni "starting" una barra si riempie fino al momento; in alto, quattro tacche segnano il quarto.
 
 ## Tolto in questa versione
 

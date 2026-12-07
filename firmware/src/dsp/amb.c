@@ -4604,7 +4604,18 @@ static int pq_defer(uint32_t c)
 static void drain(void);
 static uint8_t q_hold, q_nohold;                /* (a new piece waiting for the bar line: the queue stands; it comes in whole) */
 static uint32_t q_hold_n;
+static uint32_t q_hold_len = 1;                  /* (how long the new piece will wait, in samples) */
 int en_hold_waiting(void) { return q_hold; }
+int en_beat(void) { return en_playing && sixteenth ? (int)((sixteenth - 1u) >> 2 & 3u) : -1; }
+int en_wait_pct(int drums)                       /* how far to what's waiting, 0..100 */
+{
+    const int q = (int)((sixteenth - 1u) & 15u);
+    if (q_hold) {
+        const uint32_t p = q_hold_n / (q_hold_len / 100u + 1u);
+        return p > 100u ? 100 : (int)p;
+    }
+    return !sixteenth ? 0 : drums ? (q & 7) * 100 / 8 : q * 100 / 16;
+}
 static void pq_tick(uint32_t n)                  /* each chunk: what waits goes when its moment has come */
 {
     static uint32_t seen = ~0u;
@@ -4648,8 +4659,10 @@ static void drain(void)
         q_r++;
         if ((c >> 24) == C_BAR) {
             if (en_playing && !q_nohold) {
+                int left = 16 - (int)((sixteenth - 1u) & 15u);
                 q_hold = 1;
                 q_hold_n = 0;
+                q_hold_len = (uint32_t)((float)(left < 8 ? left + 16 : left) * step_len);
             }
             continue;
         }

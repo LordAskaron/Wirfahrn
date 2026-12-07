@@ -602,7 +602,7 @@ static void knob_set(int k, int v)
         if (k == P_SEQ2OCT && en_s2oct_shift)
             ui.s2_hand = 1;
         proj.par[k] = (int16_t)v;
-        en_set(k, v);
+        en_set_q(k, v);                          /* (some wait for the music: the engine's pq_when) */
         if (k == P_PMODE && (was & EN_PLOOP) && !(v & EN_PLOOP))
             en_prog_rotate();                    /* (from Loop, by hand: the slot playing up to slot 1) */
     } else if (k == K_LEDS) {
@@ -710,7 +710,7 @@ static void toggle_note(int pc)                 /* a key: its note in or out of 
         return;
     }
     proj.pool = (uint16_t)p;
-    en_pool(p);
+    en_pool_q(p);
     say(p >> rel & 1u ? "ADDED" : "REMOVED", EN_NOTE_NAME[pc]);
     mark_dirty();
 }
@@ -720,8 +720,8 @@ static void set_mode(int m)
     m = (m % EN_NMODES + EN_NMODES) % EN_NMODES;
     proj.par[P_MODE] = (int16_t)m;
     proj.pool = EN_MODE_POOL[m];
-    en_set(P_MODE, m);
-    en_pool(proj.pool);
+    en_set_q(P_MODE, m);
+    en_pool_q(proj.pool);
     say("MODE", EN_MODE_NAME[m]);
     mark_dirty();
 }
@@ -795,7 +795,7 @@ static void set_voice(int p, int v)
     int n = pi->hi - pi->lo + 1;
     v = ((v - pi->lo) % n + n) % n + pi->lo;
     proj.par[p] = (int16_t)v;
-    en_set(p, v);
+    en_set_q(p, v);
     en_param_text(p, v, t);
     if (p == P_NCHAR)                            /* (a shake of the Atmosphere: its name whole, as ALGORITHM says it) */
         say("NOISE", EN_NCHAR_NAME[v % EN_NNCHAR]);
@@ -1431,8 +1431,14 @@ static void oct_step(int b)
         static const char *const PAT[EN_NKIT] = {"BOOM BAP", "HOUSE", "CASSA", "NEW WAVE", "DEKADENZ",
                                                 "DRITTO", "MOTORIK", "DEMBOW", "AMEN", "ELECTRO", "ITALO", "LOVE"};
         if (b == B_OCTUP) {
-            en_kit = !en_kit;
-            say("DRUMS", en_kit ? "ON" : "OFF");
+            const int on = !(en_kit || en_kit_waiting(8));
+            if (on) {                            /* (on at the next 1 or 3; off at once) */
+                en_kit_queue(8, 1);
+            } else {
+                en_kit = 0;
+                en_kit_queue(9, 0);
+            }
+            say("DRUMS", on ? "ON" : "OFF");
         } else if (kit_open) {                   /* (the view open: the next pattern; else only shown) */
             const int np = (en_kit_next(3) + 1) % EN_NKIT;   /* (on the next 1 or 3, with its bass line) */
             en_kit_queue(3, np);
@@ -2863,6 +2869,56 @@ static void draw_card(uint32_t now)
 }
 
 #define BERLIN_BY "alb:bis"                   /* (the user's name, on the main screen and the launch screen) */
+/* "Drone starting": the layers let in (and the drums) that wait for the bar line or the next 1 or 3, in white, blinking */
+static void starting_cat(char *t, const char *w)
+{
+    while (*t)
+        t++;
+    while ((*t++ = *w++))
+        ;
+}
+static int starting_text(char *t, int layers, int drums)
+{
+    static const char *const N[5] = {"Drone", "Sequence", "Lead", "Seq 2", "Atmosphere"};
+    const uint32_t m = en_mute_starting();
+    char *q = t;
+    int l, n = 0;
+    for (l = 0; l < NLAYER && layers; l++)
+        if (m & LAYER_MUTE[l]) {
+            const char *w = (l == 2 ? N[2] : l == 3 ? N[3] : N[l]);
+            if (n++)
+                *q++ = ' ', *q++ = '+', *q++ = ' ';
+            while (*w)
+                *q++ = *w++;
+        }
+    if (drums && en_kit_waiting(8)) {
+        const char *w = "Drums";
+        if (n++)
+            *q++ = ' ', *q++ = '+', *q++ = ' ';
+        while (*w)
+            *q++ = *w++;
+    }
+    if (n) {
+        const char *w = " starting";
+        while (*w)
+            *q++ = *w++;
+    }
+    *q = 0;
+    return n;
+}
+static void draw_starting(int32_t cx, int32_t y, int32_t maxw, int layers, int drums)
+{
+    char t[64];
+    const int n = starting_text(t, layers, drums);
+    if (!n || !(plat_ms() >> 8 & 1u))
+        return;
+    if (text_w(&FONT_XS, t) > maxw) {            /* (too wide for its gap: only how many) */
+        t[0] = (char)('0' + n), t[1] = 0;
+        starting_cat(t, " starting");
+    }
+    cv_rect(cx - text_w(&FONT_XS, t) / 2 - 2, y, text_w(&FONT_XS, t) + 4, 10, K_BG);
+    text_c(cx, y, &FONT_XS, t, K_TEXT);
+}
 static void draw_kit(void)                       /* the drum machine's bar: a row an instrument, sixteen steps */
 {
     static const char *const PAT[EN_NKIT] = {"BOOM BAP", "HOUSE", "CASSA", "NEW WAVE", "DEKADENZ",
@@ -2876,6 +2932,7 @@ static void draw_kit(void)                       /* the drum machine's bar: a ro
     en_kit_rows(en_kit_pat, r);
     cv_text(8, 4, &FONT_B, PAT[en_kit_next(3) % EN_NKIT], en_kit_waiting(3) && !blink ? K_DIM : K_TEXT);
     cv_text(232 - text_w(&FONT_B, en_kit ? "ON" : "OFF"), 4, &FONT_B, en_kit ? "ON" : "OFF", en_kit ? K_ACC : K_DIM);
+    draw_starting(125, 7, 130, 0, 1);            /* (Drums starting: in the gap of the title row) */
     for (k = 0; k < 3; k++) {
         const int32_t y = 30 + k * 23;
         const int mute = en_kit_mute >> k & 1;
@@ -2967,6 +3024,7 @@ static void draw_lfo(void)
     cv_text(8, 4, &FONT_B, "LFO", K_TEXT);
     cv_text(8 + text_w(&FONT_B, "LFO ") + 2, 4, &FONT_B, LFO_LAYER[l], K_DIM);
     cv_text(232 - text_w(&FONT_B, LFO_RATE[(unsigned)rt < 8u ? rt : 0]), 4, &FONT_B, LFO_RATE[(unsigned)rt < 8u ? rt : 0], K_ACC);
+    draw_starting(114, 7, 100, 1, 0);            /* (a layer starting: in the gap of the header) */
     for (b = (int)pos - 1; b <= (int)pos + 2; b++) {     /* (each cycle's start) */
         const int32_t x = cx + (int32_t)(((float)b - pos) * 120.0f);
         if (x >= 0 && x < 240)
@@ -3093,6 +3151,10 @@ static void draw_main(void)
     {
         const int filt = ui.view == V_DUB && ui.filt_t && now - ui.filt_t < FILT_SHOW;
         h = hash(h, filt ? 1u + (now - ui.filt_t) / 250u + (uint32_t)(ui.mac[0] + 60) * 64u : 0u);   /* (the filter's curve, shown) */
+    }
+    {   /* (a layer or the drums starting: its words blink) */
+        const uint32_t stv = (en_mute_starting() & 0xFFFFu) | (uint32_t)en_kit_waiting(8) << 16;
+        h = hash(h, stv ? stv * 2u + (now >> 8 & 1u) + 1u : 0u);
     }
     h = hash(h, (uint32_t)card_on(now));
     if (h == ui.sig[1] && !moving && !oct_ring_on(now) && !card_on(now))
@@ -3251,6 +3313,7 @@ static void draw_main(void)
     }
     draw_oct(now);
     draw_card(now);
+    draw_starting(120, 125, 230, 1, 1);          /* (Drone starting, Lead starting ...: the gap under the lanes) */
     cv_blit(0, MAIN_Y);
 }
 

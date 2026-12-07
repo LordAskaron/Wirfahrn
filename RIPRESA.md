@@ -27,6 +27,11 @@ che scorre sotto un cursore (modello Frasil); cambi drum quantizzati sul 1 e 3 (
 pattern OCT- riordinati dal meno al più aggressivo (project.c KIT aggiornato); drone: Casello 63, Riviera 58, Tankstelle 43,
 Lights 63, Ossigeno 78, Colori 83, Autostrada 61, Eisen 53, Frost 58, Schwebung 82, Scheinen 53.
 
+Poi ancora (2026-12-07): coda di quantizzazione nel motore (amb.c: pq_*, en_set_q, en_pool_q; kq_* per i drum): voci sul 1/3,
+Length/Grid/Octave/Root/Mode/Transpose/slot accordi/scala/Lead forget/LFO sul 1 o inizio battuta, effetti e Dub Hold
+sull'ottavo; i nuovi caricamenti di brano restano immediati (en_set). "Drone/Sequence/Lead/Drums starting" lampeggia in
+bianco (draw_starting in ui.c). Idea aperta: transizione tra brani (PRESETS) quantizzata sulla battuta con code di eco/riverbero.
+
 Aperto: giudicare sull'FM-1 tutto quanto sopra, più i pad, il kit Eleganz, Dekadenz, i pattern con nome, lo snare 808, gli
 hi-hat, il pan di Tankstelle, la fluidità dell'intro. Non ho lanciato la suite di test dopo aver mutato le sequenze
 all'avvio e quantizzato lo smute: gli script che le aspettano udibili potrebbero fallire. La flash dei nuovi FM-1

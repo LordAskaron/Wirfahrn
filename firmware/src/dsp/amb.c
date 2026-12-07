@@ -607,8 +607,10 @@ const char *en_chord_name(const int *pcs, int n, char *buf)
 }
 
 /* ------------------------------------------------------------ commands --- */
-enum { C_SET, C_POOL, C_PLAY, C_NEXT, C_FREEZE, C_SEED, C_PANIC, C_CLOCK, C_REGROW, C_MUTE, C_PERF, C_FX, C_SEQ, C_MACRO, C_PROT, C_REWALK, C_LOCK, C_SEQSET, C_LKEY, C_MOVE, C_LFORGET, C_THEME, C_LMIDI, C_LCHORD, C_LFO, C_KQ };
+enum { C_SET, C_POOL, C_PLAY, C_NEXT, C_FREEZE, C_SEED, C_PANIC, C_CLOCK, C_REGROW, C_MUTE, C_PERF, C_FX, C_SEQ, C_MACRO, C_PROT, C_REWALK, C_LOCK, C_SEQSET, C_LKEY, C_MOVE, C_LFORGET, C_THEME, C_LMIDI, C_LCHORD, C_LFO, C_KQ, C_SETQ, C_POOLQ };
 static void kq_post(int w, int v);
+static int pq_defer(uint32_t c);
+static void cmd_exec(uint32_t c);
 #define QN 512u                                 /* (a piece is every parameter at once: room for twice over and more) */
 _Static_assert(QN >= 2u * (P_NPARAMS + 8), "the command queue can't hold a piece's parameters twice over");
 static uint32_t q[QN];
@@ -623,7 +625,9 @@ static void post(uint32_t c, int a, int b)
     q_w = w + 1;
 }
 void en_set(int p, int v) { post(C_SET, p, v); }
+void en_set_q(int p, int v) { post(C_SETQ, p, v); }   /* (the hand's: some wait for the music, pq_when) */
 void en_pool(uint32_t pool) { post(C_POOL, 0, (int)(pool & 0xFFFu)); }
+void en_pool_q(uint32_t pool) { post(C_POOLQ, 0, (int)(pool & 0xFFFu)); }
 void en_play(int on) { post(C_PLAY, on, 0); }
 void en_next(void) { post(C_NEXT, 0, 0); }
 void en_freeze(int on) { post(C_FREEZE, on, 0); }
@@ -4522,19 +4526,122 @@ static void macro(int i, int v)
         }
 }
 
+/* what the hand changes waits for the music while it plays (stopped: at once): a voice for the next first or third quarter;
+ * the sequences' length, grid and octave, the key, the chords, the notes of the scale, the Lead forgetting, the LFO's
+ * wave, rate and polarity (and its Depth from off) for the next bar line; the effects and dub hold for the next eighth. A
+ * newer change of the same thing replaces the one waiting (the effects and dub hold, one a boundary, in order) */
+enum { PQ_BEAT, PQ_BAR, PQ_EIGHTH };
+#define PQN 24
+static uint32_t pq_c[PQN];
+static uint8_t pq_w[PQN], pq_n;
+static int pq_when(uint32_t c)
+{
+    const int a = (int)(c >> 16 & 0xFFu);
+    if (!en_playing)
+        return -1;
+    switch (c >> 24) {
+    case C_SETQ:
+        if (a == P_CVOICE || a == P_SVOICE || a == P_LVOICE || a == P_S2VOICE)
+            return PQ_BEAT;
+        if (a == P_SEQLEN || a == P_SEQ2LEN || a == P_SEQGRID || a == P_SEQOCT || a == P_SEQ2OCT || a == P_ROOT || a == P_MODE ||
+            a == P_TRANS || (a >= P_CR0 && a <= P_CX7))
+            return PQ_BAR;
+        return -1;
+    case C_POOLQ:
+    case C_LFORGET:
+        return PQ_BAR;
+    case C_LFO: {
+        const int kind = a & 3, l = a >> 2;
+        const int v = (int)(int16_t)(c & 0xFFFFu);
+        if (l >= NFO)
+            return -1;
+        return kind != 2 ? PQ_BEAT : lfo_set[l][2] == 0 && v > 0 ? PQ_BEAT : -1;
+    }
+    case C_FX:
+    case C_FREEZE:
+        return PQ_EIGHTH;
+    default:
+        return -1;
+    }
+}
+static int pq_defer(uint32_t c)
+{
+    const int w = pq_when(c), op = (int)(c >> 24), a = (int)(c >> 16 & 0xFFu);
+    int i, j = 0;
+    for (i = 0; i < pq_n; i++) {                 /* (a change made now, or a newer of the same: the waiting one is gone) */
+        const int o = (int)(pq_c[i] >> 24), oa = (int)(pq_c[i] >> 16 & 0xFFu);
+        const int same = (o == C_SETQ && (op == C_SET || op == C_SETQ) && oa == a) ||
+                         (o == C_POOLQ && (op == C_POOL || op == C_POOLQ)) || (o == C_LFORGET && op == C_LFORGET) ||
+                         (o == C_LFO && op == C_LFO && oa == a);
+        if (!same) {
+            pq_c[j] = pq_c[i];
+            pq_w[j++] = pq_w[i];
+        }
+    }
+    pq_n = (uint8_t)j;
+    if (w < 0)
+        return 0;
+    if (pq_n == PQN) {                           /* (full: the oldest goes at once) */
+        const uint32_t o = pq_c[0];
+        for (i = 1; i < PQN; i++) {
+            pq_c[i - 1] = pq_c[i];
+            pq_w[i - 1] = pq_w[i];
+        }
+        pq_n--;
+        cmd_exec(o);
+    }
+    pq_c[pq_n] = c;
+    pq_w[pq_n++] = (uint8_t)w;
+    return 1;
+}
+static void pq_tick(void)                        /* each chunk: what waits goes when its moment has come */
+{
+    static uint32_t seen = ~0u;
+    const int fresh = sixteenth != seen && sixteenth, q = (int)((sixteenth - 1u) & 15u);
+    int i, j = 0, fx = 0;
+    seen = sixteenth;
+    for (i = 0; i < pq_n; i++) {
+        const uint32_t c = pq_c[i];
+        const int op = (int)(c >> 24), w = pq_w[i];
+        int go = !en_playing;
+        if (!go && fresh)
+            go = w == PQ_BAR ? q == 0 : w == PQ_BEAT ? !(q & 7) : !(q & 1);
+        if (go && en_playing && (op == C_FX || op == C_FREEZE)) {
+            go = !fx;                            /* (one a boundary, in order: a short tap is still heard) */
+            fx = 1;
+        }
+        if (go) {
+            cmd_exec(c);
+        } else {
+            pq_c[j] = pq_c[i];
+            pq_w[j++] = pq_w[i];
+        }
+    }
+    pq_n = (uint8_t)j;
+}
+uint32_t en_mute_starting(void) { return mutes & ~mute_want; }   /* the layers (as the mute bits) let in, waiting for the bar line */
 static void drain(void)
 {
     while (q_r != q_w) {
-        uint32_t c = q[q_r % QN];
-        int a = (int)(c >> 16 & 0xFFu), b = (int)(int16_t)(c & 0xFFFFu);
+        const uint32_t c = q[q_r % QN];
         BARRIER();
         q_r++;
+        if (!pq_defer(c))
+            cmd_exec(c);
+    }
+}
+static void cmd_exec(uint32_t c)
+{
+    int a = (int)(c >> 16 & 0xFFu), b = (int)(int16_t)(c & 0xFFFFu);
+    {
         switch (c >> 24) {
         case C_SET:
+        case C_SETQ:
             if (a < P_NPARAMS)
                 apply(a, b);
             break;
-        case C_POOL: pool_set((uint32_t)b & 0xFFFu); break;
+        case C_POOL:
+        case C_POOLQ: pool_set((uint32_t)b & 0xFFFu); break;
         case C_PLAY:
             if (a && !en_playing)
                 play_start(1);
@@ -6820,51 +6927,66 @@ static float snare80(int m, int t, float w)      /* m: 0 Linn, 1 808; t: samples
  * third quarter of the bar; stopped, or with the drums off, they are at once. A mute put on is at once (and cancels its lift).
  * Fields: 0..2 a row's sound, 3 pattern, 4 the whole kit, 5 bass line, 6 mutes lifted (1 kick, 2 snare, 4 hats, 8 bass) */
 static volatile uint8_t kq_mask, kq_val[7];
-static void kq_apply(void)
+static void kq_apply(uint8_t allow)              /* the waiting fields in `allow` (bit 7, the drums coming in, only on a beat) */
 {
+    const uint8_t m = (uint8_t)(kq_mask & allow);
     int k;
-    if (kq_mask & 0x10u)
+    if (m & 0x10u)
         en_kit_snd = kq_val[4], en_kit_v[0] = en_kit_v[1] = en_kit_v[2] = kq_val[4];
     for (k = 0; k < 3; k++)
-        if (kq_mask >> k & 1u)
+        if (m >> k & 1u)
             en_kit_v[k] = kq_val[k];
-    if (kq_mask & 8u)
+    if (m & 8u)
         en_kit_pat = kq_val[3];
-    if (kq_mask & 0x20u)
+    if (m & 0x20u)
         en_bass_pat = kq_val[5];
-    if (kq_mask & 0x40u) {
+    if (m & 0x40u) {
         en_kit_mute &= (uint8_t)~(kq_val[6] & 7u);
         if (kq_val[6] & 8u)
             en_bass_on = 1;
         kq_val[6] = 0;
     }
-    kq_mask = 0;
+    if (m & 0x80u)
+        en_kit = 1;
+    kq_mask = (uint8_t)(kq_mask & ~m);
 }
 static void kq_post(int w, int v)
 {
-    if ((unsigned)w > 7u)
+    if ((unsigned)w > 9u)
         return;
+    if (w == 9) {                                /* (the drums off: at once, and no longer waiting to come in) */
+        kq_mask &= (uint8_t)~0x80u;
+        return;
+    }
     if (w == 7) {                                /* (a mute put on: no longer waiting to be lifted) */
         kq_val[6] &= (uint8_t)~v;
         if (!kq_val[6])
             kq_mask &= (uint8_t)~0x40u;
         return;
     }
-    if (w == 6)
+    if (w == 8)
+        w = 7;                                   /* (the drums coming in: field 7) */
+    else if (w == 6)
         kq_val[6] |= (uint8_t)v;
     else
         kq_val[w] = (uint8_t)v;
     if (w == 4)
         kq_mask &= (uint8_t)~7u;                 /* (the whole kit takes the rows' own sounds with it) */
     kq_mask |= (uint8_t)(1u << w);
-    if (!en_playing || !en_kit)
-        kq_apply();
+    if (!en_playing)
+        kq_apply(0xFFu);
+    else if (!en_kit)
+        kq_apply(0x7Fu);                         /* (the drums off: their sounds change at once) */
 }
 static void kq_tick(void)                        /* before the drums: the first or third quarter has just begun */
 {
     static uint32_t seen = ~0u;
-    if (kq_mask && (!en_playing || !en_kit || (sixteenth != seen && sixteenth && !((sixteenth - 1u) & 7u))))
-        kq_apply();
+    if (kq_mask) {
+        if (!en_playing || (sixteenth != seen && sixteenth && !((sixteenth - 1u) & 7u)))
+            kq_apply(0xFFu);
+        else if (!en_kit)
+            kq_apply(0x7Fu);
+    }
     seen = sixteenth;
 }
 void en_kit_queue(int what, int val) { post(C_KQ, what, val); }
@@ -6875,10 +6997,12 @@ int en_kit_next(int w)                           /* a field as it will be */
     return w == 3 ? (kq_mask & 8u ? kq_val[3] : en_kit_pat) : w == 4 ? (kq_mask & 0x10u ? kq_val[4] : en_kit_snd)
                                                                       : (kq_mask & 0x20u ? kq_val[5] : en_bass_pat);
 }
-int en_kit_waiting(int w)                        /* 1 while it waits (6: the mutes about to lift, as bits) */
+int en_kit_waiting(int w)                        /* 1 while it waits (6: the mutes about to lift, as bits; 8: the drums coming in) */
 {
     if (w == 6)
         return kq_mask & 0x40u ? kq_val[6] : 0;
+    if (w == 8)
+        return kq_mask >> 7 & 1u;
     return w < 3 ? (kq_mask >> w & 1u || kq_mask & 0x10u) : w == 3 ? kq_mask >> 3 & 1u : w == 4 ? kq_mask >> 4 & 1u
                                                                                            : kq_mask >> 5 & 1u;
 }
@@ -7133,6 +7257,7 @@ void en_render(int32_t *out, uint32_t n, uint32_t gain_q12)
             k = (uint32_t)tick_wait;
         if (timed)
             pulse_left -= (float)k;
+        pq_tick();
         control(k);
         render_chunk(out, k, gain);
         kq_tick();

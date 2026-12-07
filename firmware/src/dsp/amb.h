@@ -204,9 +204,12 @@ extern volatile uint8_t en_bass_on, en_bass_pat; /* the bass line: heard (with t
 uint16_t en_bass_row(int pat);                   /* its bar, a bit a sixteenth */
 #define EN_NSND 7                                /* the drum machine's sounds (its own, five kits) */
 extern volatile uint8_t en_kit_snd, en_kit_v[3];
+void en_set_q(int p, int v);                   /* en_set from the hand: some changes wait for the music (the engine's pq_when) */
+void en_pool_q(uint32_t pool);                 /* en_pool from the hand: on the next bar line */
+uint32_t en_mute_starting(void);               /* the layers (mute bits) let in and waiting for the bar line */
 void en_kit_queue(int what, int val);          /* a drum change on the next first or third quarter (at once when stopped): what 0..2 a
                                                 * row's sound, 3 pattern, 4 the whole kit, 5 bass line, 6 lift mutes (bits 1 kick, 2 snare,
-                                                * 4 hats, 8 bass), 7 a mute put on (cancels its lift) */
+                                                * 4 hats, 8 bass), 7 a mute put on (cancels its lift), 8 the drums on (waits), 9 the drums off (cancels) */
 int en_kit_next(int what);                      /* 3 pattern, 4 kit, 5 bass line, 0..2 a row's sound: as it will be */
 int en_kit_waiting(int what);                   /* 1 while it waits; 6: the mutes about to lift, as bits */
 extern volatile uint8_t en_kit, en_kit_pat;   /* the drum machine: on; its pattern (0..EN_NKIT - 1) */

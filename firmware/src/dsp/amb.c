@@ -615,7 +615,7 @@ const char *en_chord_name(const int *pcs, int n, char *buf)
 }
 
 /* ------------------------------------------------------------ commands --- */
-enum { C_SET, C_POOL, C_PLAY, C_NEXT, C_FREEZE, C_SEED, C_PANIC, C_CLOCK, C_REGROW, C_MUTE, C_PERF, C_FX, C_SEQ, C_MACRO, C_PROT, C_REWALK, C_LOCK, C_SEQSET, C_LKEY, C_MOVE, C_LFORGET, C_THEME, C_LMIDI, C_LCHORD, C_LFO, C_KQ, C_SETQ, C_POOLQ, C_BAR, C_SETB, C_AUTO };
+enum { C_SET, C_POOL, C_PLAY, C_NEXT, C_FREEZE, C_SEED, C_PANIC, C_CLOCK, C_REGROW, C_MUTE, C_PERF, C_FX, C_SEQ, C_MACRO, C_PROT, C_REWALK, C_LOCK, C_SEQSET, C_LKEY, C_MOVE, C_LFORGET, C_THEME, C_LMIDI, C_LCHORD, C_LFO, C_KQ, C_SETQ, C_POOLQ, C_BAR, C_SETB, C_AUTO, C_LARP };
 static void kq_post(int w, int v);
 static int pq_defer(uint32_t c);
 static void cmd_exec(uint32_t c);
@@ -2435,6 +2435,7 @@ static void lead_off(void)                       /* the note let go */
     en_lead_deg = -1;
 }
 void en_lead_key(int d, int on) { post(C_LKEY, d, on); }
+void en_lead_arp(int what, int v) { post(C_LARP, what, v); }
 void en_lead_midi(int note, int on) { post(C_LMIDI, note, on); }
 void en_lead_forget(void) { post(C_LFORGET, 0, 0); }
 
@@ -3521,10 +3522,104 @@ static void lead_note(int n)                     /* the next note: legato (it gl
  * bars before its own phrases are back */
 /* a key's own note, as a keyboard's: the first key an F, each next a semitone up */
 static int ld_key_note(int key) { return 53 + 12 * par[P_LOCT] + key; }
+/* the Lead's arpeggiator: the keys held, one at a time in time. Its settings are the instrument's, not a piece's */
+#define AR_N 8
+static uint8_t ar_set[4] = {0, 2, 1, 60};        /* Mode (Off, Up, Down, Up-down, Random), Rate, Octaves, Gate % */
+static uint8_t ar_id[AR_N], ar_note[AR_N], ar_n, ar_i;
+static float ar_t, ar_off;                       /* samples to the next note, and to this one's end */
+static void ar_clear(void)
+{
+    if (ar_n) {
+        ar_n = 0;
+        ld_key = -1;
+        lead_off();
+        ld_rest = 2;
+    }
+}
+static void ar_press(int id, int note)
+{
+    int i;
+    ld_n = 0;
+    ld_due = 0;
+    ld_cap &= (uint8_t)~(CP_ANS | CP_NEXT);
+    if (!ar_n) {
+        lead_off();
+        ar_i = 0;
+        ar_t = ar_off = 0.0f;
+    }
+    for (i = 0; i < ar_n && ar_id[i] != id; i++)
+        ;
+    if (i == AR_N)
+        i = AR_N - 1;
+    ar_id[i] = (uint8_t)id;
+    ar_note[i] = (uint8_t)note;
+    if (i == ar_n)
+        ar_n++;
+    ld_key = (int16_t)id;
+}
+static int ar_release(int id)
+{
+    int i;
+    for (i = 0; i < ar_n && ar_id[i] != id; i++)
+        ;
+    if (i == ar_n)
+        return 0;
+    if (ar_n == 1) {
+        ar_clear();
+        return 1;
+    }
+    for (ar_n--; i < ar_n; i++)
+        ar_id[i] = ar_id[i + 1], ar_note[i] = ar_note[i + 1];
+    ld_key = ar_id[ar_n - 1];
+    return 1;
+}
+static void ar_run(uint32_t n)                   /* once a chunk */
+{
+    static const float SIX[4] = {4.0f, 2.0f, 1.0f, 0.5f};   /* 1/4, 1/8, 1/16, 1/32 in sixteenths */
+    uint8_t s[AR_N];
+    int i, j, len, k, note;
+    float step;
+    if (!ar_n)
+        return;
+    if (ar_off > 0.0f && (ar_off -= (float)n) <= 0.0f)
+        lead_off();
+    if ((ar_t -= (float)n) > 0.0f)
+        return;
+    step = SIX[ar_set[1] & 3] * EN_SR * 15.0f / (float)(par[P_TEMPO] > 20 ? par[P_TEMPO] : 20);
+    ar_t += step;
+    ar_off = ar_set[3] >= 100 ? 0.0f : step * (float)ar_set[3] * 0.01f;
+    for (i = 0; i < ar_n; i++) {                 /* the keys held, low to high */
+        for (j = i; j > 0 && s[j - 1] > ar_note[i]; j--)
+            s[j] = s[j - 1];
+        s[j] = ar_note[i];
+    }
+    len = ar_n * ar_set[2];
+    if (ar_set[0] == 4)
+        k = (int)((ar_i = (uint8_t)(ar_i * 73u + 41u)) >> 2) % len;
+    else if (ar_set[0] == 3 && len > 1) {
+        k = ar_i % (2 * len - 2);
+        ar_i = (uint8_t)(k + 1);
+        if (k >= len)
+            k = 2 * len - 2 - k;
+    } else {
+        k = ar_i % len;
+        ar_i = (uint8_t)(k + 1);
+        if (ar_set[0] == 2)
+            k = len - 1 - k;
+    }
+    note = s[k % ar_n] + 12 * (k / ar_n);
+    lead_off();
+    lead.cur = (float)note;                      /* (no glide between the steps) */
+    lead_note(note);
+}
 static void lead_press(int id, int d, int raw)   /* raw: the note itself (-1: degree d's) */
 {
     const int want = raw >= 0 ? raw : ld_deg_note(d);
     const int held = ld_key >= 0;
+    if (ar_set[0]) {
+        ar_press(id, want);
+        return;
+    }
     ld_n = 0;                                    /* (its own phrase let go, its pair too; the keys' answer too) */
     ld_due = 0;
     ld_cap &= (uint8_t)~(CP_ANS | CP_NEXT);
@@ -3567,6 +3662,8 @@ static void lead_press(int id, int d, int raw)   /* raw: the note itself (-1: de
 static void lead_release(int id)
 {
     int i;
+    if (ar_release(id))
+        return;
     for (i = 0; i < hk_n && hk_id[i] != id; i++)
         ;
     if (i < hk_n && hk_n > 1) {                  /* (others still held: they sound on) */
@@ -4733,6 +4830,11 @@ static void cmd_exec(uint32_t c)
                 const int kind = a & 3, hi = kind == 0 ? 5 : kind == 3 ? 2 : kind == 1 ? 7 : 100;
                 lfo_set[a >> 2][kind] = (uint8_t)(b > hi ? hi : b < 0 ? 0 : b);
             }
+            break;
+        case C_LARP:
+            if (a == 0 && ar_set[0] != b)
+                ar_clear();                      /* (a mode changed under held keys: let go) */
+            ar_set[a & 3] = (uint8_t)b;
             break;
         case C_LKEY:                             /* (the white keys: the Lead, in the scale) */
             if (b) {
@@ -6754,6 +6856,7 @@ static void lead_delay(float in, float amt, float *l, float *r)
     }
 }
 
+static float out_lim = 1.0f;
 static void render_chunk(int32_t *out, uint32_t n, float gain)
 {
     uint32_t j;
@@ -6860,6 +6963,14 @@ static void render_chunk(int32_t *out, uint32_t n, float gain)
             r = mfx(r, mf_s + 4);
         }
 
+        {   /* a peak limiter before the clip: a long reverb on top of the music drove it into distortion. Down at
+             * once, back in ~0.2 s, both sides alike */
+            const float pk = fm_maxf(fm_fabsf(l), fm_fabsf(r));
+            out_lim += (1.0f - out_lim) * 0.00012f;
+            if (pk * out_lim > 0.95f)
+                out_lim = 0.95f / pk;
+            l *= out_lim, r *= out_lim;
+        }
         l = soft(l);                             /* (1.3.0: a rational curve, not tanh: the same below the clip,
                                                   * a fraction of the time) */
         r = soft(r);
@@ -7329,6 +7440,7 @@ void en_render(int32_t *out, uint32_t n, uint32_t gain_q12)
             pulse_left -= (float)k;
         pq_tick(k);
         control(k);
+        ar_run(k);
         xf_tick(k);
         render_chunk(out, k, gain * xf_syn);
         kq_tick();

@@ -63,9 +63,14 @@ Frost sostituito da Tiefgang (dub techno). Aperto: nomi più semplici per le pro
 2026-12-08 (2): strada su tutte le pagine che avevano l'accordo grande, con pioggia; pagina Atmos (FX due volte), un
 rumore alla volta (mescolarli richiede lavoro sul motore); PERFORM suona il Lead; pattern Dubbin' per Tiefgang.
 
+2026-12-08 (3): arpeggiatore del Lead (ARP, prima pagina; non salvato col brano); tracce Seq sotto l'accordo ovunque;
+limitatore in uscita. Clipping del riverbero NON riprodotto nel simulatore (uscita max 0.64 su 1): chiedere brano, Lead
+e volume. Scenari: i fallimenti nuovi di oggi vengono da cambi voluti; quelli precedenti non analizzati uno per uno.
+ASan: compilare con -U_FORTIFY_SOURCE (prima andava in ricorsione), pulito salvo uno shift innocuo in fastmath.h.
+
 Controllo del 2026-12-08: corretta una lettura oltre il buffer (amb.c wd_read). Degli scenari in tests/scenarios solo
 alcuni passano (con octsel): gli altri 27 non sono stati controllati uno per uno e molti si aspettano pagine e brani
-vecchi; foreign cerca un file che manca. AddressSanitizer qui non parte (si usa -fsanitize=undefined).
+vecchi; foreign cerca un file che manca.
 Aperto: nomi delle progressioni (Notte, Strada, ...) in un menù al posto dei gradi su ALGORITHM in HOME (proposto, da
 confermare); mescolare più rumori in Atmos (costoso); flash UC25HQ80 non provata; giudicare sull'FM-1 le ultime modifiche.
 

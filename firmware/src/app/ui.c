@@ -23,7 +23,7 @@
 /* (past NPAGES, on no button of their own: V_MIX, PERFORM's knobs, the four layers' levels; the layers' sound
  * pages, the layer's button pressed again) */
 enum { V_DUB, V_CHORD, V_TEXTURE, V_BASS, V_DRUMS, V_SPACE, V_SETUP, NPAGES, V_MIX = NPAGES, V_CSND, V_PSND, V_BSND,
-       V_DSND, V_CFM, V_PFM, V_BFM, V_CHORDS, V_PAT, V_PERF, V_KEY, V_NSND, V_ESND, V_NSND2, V_ARC, V_SMOVE, V_S2MOVE, V_AMOVE, V_LINES, V_LFO, V_ATMIX, NVIEWS };
+       V_DSND, V_CFM, V_PFM, V_BFM, V_CHORDS, V_PAT, V_PERF, V_KEY, V_NSND, V_ESND, V_NSND2, V_ARC, V_SMOVE, V_S2MOVE, V_AMOVE, V_LINES, V_LFO, V_ATMIX, V_LARP, NVIEWS };
 /* (V_LINES: GLO's first page, the four lines started and stopped; then Setup, then V_KEY. V_LFO: the LFO button's first
  * page, before the Lead's. Both last, so the older views keep their numbers) */
 /* (V_PERF: PERFORM's knobs, the master actions; V_MIX while white 6 is held. V_KEY: HOME again, the key and the
@@ -32,11 +32,11 @@ static const char *const VIEW_NAME[NVIEWS] = {"Wirfahrn", "Drone", "Sequence", "
                                               "Mix", "Drone sound", "Seq sound", "Lead sound", "Seq2 sound",
                                               "Drone move", "Repeats", "Lead move", "Chords", "Pattern", "Perform", "Key",
                                               "Atmosphere", "Echo", "Atmos sound", "Arc", "Seq move", "Seq2 move",
-                                              "Atmos move", "Lines", "LFO", "Atmos"};
+                                              "Atmos move", "Lines", "LFO", "Atmos", "Lead arp"};
 #define B_NONE 0xFFu
 static const uint8_t VIEW_BTN[NVIEWS] = {B_HOME, B_ENV, B_ARP, B_LFO, B_SEQ, B_FX, B_GLO, B_NONE, B_NONE, B_NONE, B_NONE,
                                          B_NONE, B_NONE, B_NONE, B_NONE, B_NONE, B_NONE, B_NONE, B_NONE, B_SAVE, B_NONE, B_NONE,
-                                         B_NONE, B_NONE, B_NONE, B_NONE, B_GLO, B_LFO, B_FX};
+                                         B_NONE, B_NONE, B_NONE, B_NONE, B_GLO, B_LFO, B_FX, B_ARP};
 static int sound_of(int v) { return v == V_CHORD ? V_CSND : v == V_TEXTURE ? V_PSND : v == V_BASS ? V_BSND : v == V_DRUMS ? V_DSND : -1; }
 static int fm_of(int v) { return v == V_TEXTURE ? V_PFM : -1; }   /* (BERLIN: no FM pages; the Sequence's third, its
                                                                    * Repeats, in the Ping FM page's place) */
@@ -84,7 +84,7 @@ enum { K_LEDS = 200, K_CPU, K_NONE, K_SLOT, K_CQ, K_CX,    /* (the Chords page: 
        K_MODE,                                               /* (the Key page: the mode, as ALGORITHM sets it) */
        K_PLAY,                                               /* (the Chords page: Endless or Loop, P_PMODE's bit 2) */
        K_SAVE, K_CLOSE,                                      /* (Setup: a turn saves; it shows whether it's saved) */
-       K_AT0, K_AT1, K_AT2, K_AT3,
+       K_AT0, K_AT1, K_AT2, K_AT3, K_AR0, K_AR1, K_AR2, K_AR3,
        K_LSH, K_LRT, K_LDP, K_LPL,                           /* (the LFO page: the layer's Shape, Rate, Depth, Polarity) */
        K_LN0, K_LN1, K_LN2, K_LN3 };                         /* (the Lines page: Drone, Seq, Seq 2, Lead, started or stopped) */
 static const char *const LANE_NAME[EN_NDRUM] = {"Steps", "Steps 2", "Octaves", "Octaves 2", "Skips"};   /* (BERLIN:
@@ -122,6 +122,7 @@ static const uint16_t VIEW_KNOB[NVIEWS][4] = {
     {K_LN0, K_LN1, K_LN2, K_LN3},                /* the Lines (GLO): Drone, Seq, Seq 2, Lead */
     {K_LSH, K_LRT, K_LDP, K_LPL},                /* the LFO (LFO): SELECT the layer */
     {K_AT0, K_AT1, K_AT2, K_AT3},                /* the Atmosphere's sounds (FX again): one at a time */
+    {K_AR0, K_AR1, K_AR2, K_AR3},                /* the Lead's arpeggiator (ARP) */
 };
 static const char *const KNOB_LABEL[NVIEWS][4] = {
     {"Filter", "Evolve", "Tempo", "Drift"},
@@ -153,10 +154,11 @@ static const char *const KNOB_LABEL[NVIEWS][4] = {
     {"Drone", "Seq", "Seq 2", "Lead"},
     {"Shape", "Rate", "Depth", "Polarity"},
     {"Rain", "Wind", "Surf", "Tape"},
+    {"Mode", "Rate", "Octaves", "Gate"},
 };
 /* what each knob does, a line: on the rule above the knobs while it's being turned (in capitals; each fits the
  * rule's 228 px, and every view has its row: the host's expect helpfit) */
-_Static_assert(NVIEWS == 29, "a view added: its KNOB_HELP row too");
+_Static_assert(NVIEWS == 30, "a view added: its KNOB_HELP row too");
 static const char *const KNOB_HELP[NVIEWS][4] = {   /* (BERLIN's, a row a view, V_DUB .. V_ARC) */
     {"Down shuts, up opens; Off mid", "How often a step changes", "The tempo, in bpm", "Bars before the chord moves on"},
     {"The root an octave under", "The filter's resonance", "The slow phaser's depth", "How slowly the chord swells in"},
@@ -187,6 +189,7 @@ static const char *const KNOB_HELP[NVIEWS][4] = {   /* (BERLIN's, a row a view, 
     {"The Drone's level", "The Sequence's level", "Sequence 2's level", "The Lead's level"},
     {"The wave: sine to random", "Cycle on the tempo (SELECT: layer)", "How far it moves the filter", "Both ways, up only, down only"},
     {"Rain: its level, 0 off", "Wind: its level, 0 off", "Surf: its level, 0 off", "Tape hiss: its level, 0 off"},
+    {"Arpeggio: the keys held, in turn", "A step's length", "Over how many octaves", "A note's length in its step"},
 };
 
 /* (BERLIN) the screen's colours: Cosmic, on black (spec 15): lavender text, a cyan accent; the layers in their own
@@ -417,8 +420,12 @@ static const char *const LFO_POL[3] = {"Bipolar", "Up", "Down"};
 static const char *const LFO_RATE[10] = {"4 bars", "2 bars", "1 bar", "2/4", "3/8", "1/4", "1/8", "1/12", "1/16", "1/32"};   /* (the LFO's cycle, on the tempo: the right is faster) */
 static const char *const LFO_LAYER[5] = {"DRONE", "SEQ", "LEAD", "SEQ 2", "ATMOS"};
 static const uint8_t AT_CHAR[4] = {8, 1, 2, 5};  /* (the Atmos page: Rain, Wind, Surf, Tape) */
+static uint8_t ar_ui[4] = {0, 2, 1, 60};         /* (the arpeggiator, as the engine starts) */
+static const char *const AR_MODE[5] = {"Off", "Up", "Down", "Up-Down", "Random"}, *const AR_RATE[4] = {"1/4", "1/8", "1/16", "1/32"};
 static int knob_get(int k)
 {
+    if (k >= K_AR0 && k <= K_AR3)
+        return ar_ui[k - K_AR0];
     if (k >= K_AT0 && k <= K_AT3)
         return proj.par[P_NCHAR] == AT_CHAR[k - K_AT0] && line_on(4) ? proj.par[P_CRACKLE] : 0;
     if (k == K_CLOSE)
@@ -460,7 +467,11 @@ static int knob_get(int k)
 }
 static void knob_range(int k, int *lo, int *hi)
 {
-    if (k >= K_AT0 && k <= K_AT3) {
+    if (k >= K_AR0 && k <= K_AR3) {
+        static const uint8_t LO[4] = {0, 0, 1, 10}, HI[4] = {4, 3, 3, 100};
+        *lo = LO[k - K_AR0];
+        *hi = HI[k - K_AR0];
+    } else if (k >= K_AT0 && k <= K_AT3) {
         *lo = 0;
         *hi = 100;
     } else if (k == K_CLOSE) {
@@ -492,7 +503,12 @@ static const char *knob_name(int k)
 static void knob_text(int k, char *b)
 {
     int v = knob_get(k);
-    if (k >= K_AT0 && k <= K_AT3) {
+    if (k == K_AR0 || k == K_AR1) {
+        const char *t = k == K_AR0 ? AR_MODE[v] : AR_RATE[v];
+        memcpy(b, t, strlen(t) + 1);
+    } else if (k >= K_AR2 && k <= K_AR3) {
+        itoa_u((uint32_t)v, b);
+    } else if (k >= K_AT0 && k <= K_AT3) {
         itoa_u((uint32_t)v, b);
     } else if (k == K_CLOSE) {
         if (!v) {
@@ -597,6 +613,13 @@ static void knob_set(int k, int v)
         return;
     if (k == K_CLOSE) {
         en_openclose = (int8_t)v;
+        return;
+    }
+    if (k >= K_AR0 && k <= K_AR3) {
+        int lo, hi;
+        knob_range(k, &lo, &hi);
+        ar_ui[k - K_AR0] = (uint8_t)(v < lo ? lo : v > hi ? hi : v);
+        en_lead_arp(k - K_AR0, ar_ui[k - K_AR0]);
         return;
     }
     if (k >= K_AT0 && k <= K_AT3) {              /* a sound turned up takes the Atmosphere; at 0, silent */
@@ -1256,6 +1279,11 @@ static void button(int b)
     }
     if (b == B_LFO && (ui.view == V_LFO || move_view(ui.view))) {   /* LFO: its page, Move, the Lead's two, round */
         set_view(ui.view == V_LFO ? MOVE_VIEW[ui.lfo_layer % 5] : V_BASS);
+        return;
+    }
+    if (b == B_ARP && ui.view != V_LARP &&       /* ARP: the Lead's arpeggiator first, then Seq's pages, round */
+        (page_of(ui.view) != V_TEXTURE || (parent_of(ui.view) == V_TEXTURE && next_page(ui.view) == V_TEXTURE))) {
+        set_view(V_LARP);
         return;
     }
     if (sound_of(ui.view) >= 0 && b == VIEW_BTN[ui.view]) {   /* the layer's button again: its sound page */
@@ -2922,7 +2950,7 @@ static void draw_lanes(uint16_t sky, int bright)
     static const uint16_t C[2] = {K_BELL, K_PULSE}, T[2] = {K_BELL_T, K_PULSE_T};
     const int lay = oct_layer(ui.view);
     int l, i;
-    const int home = ui.view == V_DUB,           /* (HOME: centred, right under the chord) */
+    const int home = ui.view == V_DUB || parent_of(ui.view) < 0 || scr_layer(ui.view) >= 0,   /* (the road: centred under the chord) */
               longest = proj.par[P_SEQLEN] > proj.par[P_SEQ2LEN] ? proj.par[P_SEQLEN] : proj.par[P_SEQ2LEN],
               n = longest > 16 ? 16 : longest, dx = !home ? 12 : n > 8 ? 6 : 10,
               x0 = home ? 120 - (n - 1) * dx / 2 : 32;

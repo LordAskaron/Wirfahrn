@@ -223,6 +223,7 @@ extern volatile int8_t en_s2oct_shift;          /* Sequence 2's octave away from
 extern volatile uint16_t en_seq_lane[5], en_seq_acc[2];   /* the Pattern page's lanes as Auto plays them: the
                                                           * Sequence's and Sequence 2's steps, their octaves, the
                                                           * Sequence's skips; their accents */
+void en_lead_arp(int what, int v);             /* the arpeggiator: 0 Mode, 1 Rate, 2 Octaves, 3 Gate */
 void en_lead_key(int degree, int on);           /* the white keys: the Lead plays scale degree `degree` (0: the
                                                  * root) from the root up, in its register; on 0 lets it go */
 extern volatile int8_t en_lead_deg;             /* the degree the Lead sounds (played or its own): -1 none */

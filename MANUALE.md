@@ -59,6 +59,9 @@ dopo qualche secondo).
 chiude prima). Fino a 8 note: sequenza di 8 passi; di più: 16. Il tasto lampeggia mentre registra. **Doppio tocco**: Dub Hold
 (l'eco ripete ciò che tiene, l'accordo resta). **Tenuto**: la griglia dei 16 effetti sui tasti bianchi da F3 in su.
 
+**ARP** — la prima pagina è l'arpeggiatore del Lead: Mode (Off, Up, Down, Up-Down, Random), Rate (1/4-1/32), Octaves
+(1-3), Gate. Con Mode acceso i tasti tenuti suonano a turno. Non si salva con il brano. ARP di nuovo: le pagine di Seq.
+
 **SEL** — PERFORM: i tasti suonano il Lead; le manopole sono Ph.Drone (il phaser del Drone), Wet, Rise, Sweep. Con SEL
 tenuto: i bianchi 7-11 sono le mosse, il bianco 6 il mix, il tasto più alto fa dimenticare il Lead. SEL tenuto: Lock.
 

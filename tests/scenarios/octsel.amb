@@ -7,6 +7,9 @@
 wait 300
 listen
 # Casello: the Sequence at 70, Sequence 2 at 35, the Atmosphere at 25, the Drone at 63, the tempo 124
+# (ARP: the Lead arpeggiator first)
+tap ARP
+wait 300
 tap ARP
 wait 300
 expect view 2
@@ -97,6 +100,9 @@ turn PRESET 2
 # (the list: chosen when the knob has rested 1.5 s)
 wait 2500
 expect piece 2
+# (ARP: the Lead arpeggiator first)
+tap ARP
+wait 300
 tap ARP
 wait 300
 expect view 2

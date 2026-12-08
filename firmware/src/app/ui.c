@@ -33,6 +33,39 @@ static const char *const VIEW_NAME[NVIEWS] = {"Wirfahrn", "Drone", "Sequence", "
                                               "Drone move", "Repeats", "Lead move", "Chords", "Pattern", "Perform", "Key",
                                               "Atmosphere", "Echo", "Atmos sound", "Arc", "Seq move", "Seq2 move",
                                               "Atmos move", "Lines", "LFO", "Atmos", "Lead arp"};
+/* a line on what the page is for, in the rule above the knobs */
+static const char *const VIEW_HELP[NVIEWS] = {
+    "Mood of the whole song",
+    "Shape the drone chords",
+    "Build the sequence",
+    "Lead phrases and glide",
+    "Second sequence line",
+    "Echo and reverb",
+    "Tuning, MIDI, save",
+    "Layer levels",
+    "Drone tone and effects",
+    "Sequence tone",
+    "Lead tone and effects",
+    "Seq 2 tone",
+    "Drone filter motion",
+    "Echo the sequence notes",
+    "Lead filter motion",
+    "Write your own chords",
+    "Edit Seq 2 steps",
+    "Play live effects",
+    "Key and scale",
+    "Background texture",
+    "Shape the echo",
+    "Atmosphere tone",
+    "Song arc",
+    "Sequence filter motion",
+    "Seq 2 filter motion",
+    "Atmos filter motion",
+    "Start and stop layers",
+    "Wobble a layer",
+    "Rain, wind, surf, tape",
+    "Arpeggiate the lead",
+};
 #define B_NONE 0xFFu
 static const uint8_t VIEW_BTN[NVIEWS] = {B_HOME, B_ENV, B_ARP, B_LFO, B_SEQ, B_FX, B_GLO, B_NONE, B_NONE, B_NONE, B_NONE,
                                          B_NONE, B_NONE, B_NONE, B_NONE, B_NONE, B_NONE, B_NONE, B_NONE, B_SAVE, B_NONE, B_NONE,
@@ -3771,8 +3804,12 @@ static void draw_knobs(void)
             if (xt < 234)
                 cv_rect(xt, 5, 234 - xt, 1, K_LINE);
         } else {
-            xt = 234;                            /* (1.3.0: the page's name and its dots top right now; here the rule) */
-            cv_rect(x0, 5, xt - x0, 1, K_LINE);
+            char hp[32];                         /* what the page is for, then the rule */
+            caps(hp, VIEW_HELP[ui.view], sizeof hp);
+            x0 = cv_text(x0, -1, &FONT_XS, hp, K_TEXT) + 5;
+            xt = 234;
+            if (x0 < xt)
+                cv_rect(x0, 5, xt - x0, 1, K_LINE);
             (void)xd, (void)k;
         }
     }

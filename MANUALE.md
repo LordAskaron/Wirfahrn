@@ -22,6 +22,8 @@ Non è stato ascoltato né provato sull'FM-1 da chi l'ha scritto: ciò che segue
 | MASTER | Volume |
 | K1 K2 K3 K4 | I quattro valori della pagina (nomi sullo schermo) |
 
+Su ogni pagina, la riga sopra le manopole dice in breve a che cosa serve (mentre giri una manopola, spiega la manopola).
+
 ## I tasti, uno per uno
 
 **HOME** — pagina principale: K1 Filter, K2 Evolve, K3 Tempo, K4 Drift. Il Filter (K1) mostra per 3 secondi la curva

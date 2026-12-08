@@ -283,7 +283,7 @@ static const int16_t PC_SOLE[] = {        /* a looping, warping electronic dance
     P_TEMPO, 122, P_ROOT, 11, P_MODE, MODE_AEOLIAN,
     P_SEQ, 65, P_SVOICE, 8, P_SEQOCT, 0, P_SEQLEN, 6, P_DENSITY, 75, P_CUTOFF, 35, P_SWEEP, 95,
     P_SEQ2, 55, P_S2VOICE, 15, P_SEQ2OCT, -2, P_SEQ2LEN, 16, P_MI3, 0,
-    P_CHORD, 53, P_CVOICE, 3, P_DRIFT, 3, P_PMODE, EN_WALK_HOME,
+    P_CHORD, 65, P_CVOICE, 3, P_DRIFT, 3, P_PMODE, EN_WALK_HOME,
     P_LEAD, 30, P_LVOICE, 5, P_LDENS, 20, P_LDIN, 24,
     P_REVERB, 40, P_PHASER, 55,
     P_ARC, 15, P_MOTION, 25,
@@ -328,7 +328,9 @@ static const struct {
     {"Jungle", {70, 17, 15, 60, 20, 0,  18,  18, 100, 38}},
 };
 /* each piece's Lead (the pieces without their own: picked at random, for now) */
-static const uint8_t LEAD_OF[EN_NPIECES] = {2, 0, 1, 7, 9, 5, 0, 2, 3, 3, 1, 4, 5, 4, 8, 11, 6, 7, 10, 8};
+static const uint8_t LEAD_OF[EN_NPIECES] = {2, 0, 1, 3, 9, 5, 5, 2, 3, 3, 1, 4, 5, 4, 8, 11, 6, 7, 10, 8};
+/* a piece's own Lead level over its preset's (0: the preset's), in the pieces' order */
+static const uint8_t LEAD_LVL[EN_NPIECES] = {0, 0, 0, 50, 0, 0, 55, 0, 0, 0, 55, 55, 57, 48, 0, 0, 55, 50, 0, 0};
 const char *en_lead_name(int i) { return LEADS[(unsigned)i < EN_NLEADS ? i : 0].name; }
 int en_lead_par(int k) { return LP_PAR[k]; }
 int en_lead_val(int i, int k) { return LEADS[(unsigned)i < EN_NLEADS ? i : 0].v[k]; }
@@ -347,6 +349,10 @@ void en_piece(int i, int16_t *par, uint16_t *pool)
     /* (the low sequences keep their recipe's level: they start muted, and come in on a bar line when let in) */
     for (p = 0; p < 10; p++)
         par[LP_PAR[p]] = LEADS[LEAD_OF[i]].v[p];
+    if (LEAD_LVL[i])
+        par[P_LEAD] = LEAD_LVL[i];
+    if (i == 17)                                 /* (Rabarbaro: an octave down) */
+        par[P_LOCT] = -1;
     *pool = EN_MODE_POOL[par[P_MODE]];
 }
 
@@ -1347,10 +1353,10 @@ static void am_step(float d, float rise)        /* rise: the arc's long rise, 0.
 static uint8_t lfo_set[NFO][4];
 static float lfo_rv[NFO], lfo_clk;               /* (lfo_clk: sixteenths, wrapped at 192: a whole number of every cycle) */
 static int16_t lfo_cy[NFO];
-float en_lfo_div(int r)                          /* a cycle, in sixteenths: 4, 2, 1 bars, 2/4, 3/8, 1/4, 1/8, an eighth's triplet */
+float en_lfo_div(int r)                          /* a cycle, in sixteenths: 4, 2, 1 bars, 2/4, 3/8, 1/4, 1/8, 1/12, 1/16, 1/32 */
 {
-    static const float D[8] = {64.0f, 32.0f, 16.0f, 8.0f, 6.0f, 4.0f, 2.0f, 4.0f / 3.0f};
-    return D[(unsigned)r < 8u ? r : 0];
+    static const float D[10] = {64.0f, 32.0f, 16.0f, 8.0f, 6.0f, 4.0f, 2.0f, 4.0f / 3.0f, 1.0f, 0.5f};
+    return D[(unsigned)r < 10u ? r : 0];
 }
 float en_lfo_pos(int l) { return (unsigned)l < NFO ? lfo_clk / en_lfo_div(lfo_set[l][1]) : 0.0f; }   /* the cycles run, as the screen shows */
 void en_lfo(int layer, int kind, int v)

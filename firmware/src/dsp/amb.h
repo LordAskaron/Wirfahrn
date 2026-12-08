@@ -311,7 +311,7 @@ void en_lfo(int layer, int kind, int v);       /* a layer's LFO (0 Drone, 1 Seq,
                                                 * 1 Rate (0..7: 4 bars, 2, 1, 2/4, 3/8, 1/4, 1/8, 1/8 triplet), 2 Depth (0 = off),
                                                 * 3 Polarity (0 Bipolar, 1 Up, 2 Down); not saved */
 float en_lfo_pos(int layer);                   /* a layer's LFO: the cycles run (the whole part: which, the rest: the phase) */
-float en_lfo_div(int rate);                    /* the LFO's cycle for a Rate (0..7), in sixteenths: 64 .. 4/3 */
+float en_lfo_div(int rate);                    /* the LFO's cycle for a Rate (0..9), in sixteenths: 64 .. 1/2 */
 extern volatile int8_t en_dd_dir;               /* (and which way it is going: +1 further from the knob's value, -1 back towards it, 0 settled) */
 extern volatile int8_t en_dd_shift;             /* (2026-11-01) Density's slow drift now, in its units (+ denser, - sparser): the panel's dot
                                                  * and its said text; the Sequence's Density as heard is the knob's plus this */

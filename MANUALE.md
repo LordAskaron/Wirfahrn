@@ -16,9 +16,9 @@ Non è stato ascoltato né provato sull'FM-1 da chi l'ha scritto: ciò che segue
 
 | Manopola | Che cosa fa |
 |---|---|
-| PRESETS | Sceglie il brano (le ricette) |
+| PRESETS | Sceglie il brano (menù: fermo 1,5 s sceglie) |
 | ALGORITHM | HOME: otto progressioni di accordi, o "single". Sulle pagine di uno strato: la voce. Sulla pagina Chords: il carattere della camminata |
-| SELECT | HOME: i 12 Lead (Pad 1 e Pad 2 sono Farbe e Comet). Pagine di uno strato: il suo livello. Pagina LFO: lo strato. Pagina Pattern: gli 8 pattern con nome. Sul kit: il kit |
+| SELECT | HOME: menù dei 12 Lead (Pad 1 e Pad 2 sono Farbe e Comet). Pagine di uno strato: il suo livello. Pagina LFO: lo strato. Pagina Pattern: gli 8 pattern con nome. Sul kit: il kit |
 | MASTER | Volume |
 | K1 K2 K3 K4 | I quattro valori della pagina (nomi sullo schermo) |
 
@@ -35,7 +35,7 @@ che chiude (Shut) o apre (Open) il suono. OCT+ tenuto 2 s: generazione automatic
 Repeat B, B time).
 
 **LFO** — Prima pagina, **LFO**: SELECT sceglie lo strato (Drone, Seq, Lead, Seq 2, Atmos). K1 Shape (Sine, Triangle,
-Ramp up, Ramp down, Square, Random), K2 Rate (un ciclo sul tempo: 4 bars, 2 bars, 1 bar, 2/4, 3/8, 1/4, 1/8, 1/8 T, a destra più veloce; riparte dal primo battere), K3 Depth (0 = spento), K4 Polarity
+Ramp up, Ramp down, Square, Random), K2 Rate (un ciclo sul tempo: 4 bars, 2 bars, 1 bar, 2/4, 3/8, 1/4, 1/8, 1/12, 1/16, 1/32, scelti da un menù come nei drum; a destra più veloce; riparte dal primo battere), K3 Depth (0 = spento), K4 Polarity
 (Bipolar, Up, Down). Muove la luminosità dello strato, in aggiunta al suo Move. Non si salva. In alto, l'onda scorre sotto un cursore fisso. Premuto ancora: **Move** (SELECT lo strato; Width, Time, Rate, Intro), poi il Lead
 (Phrases, Octave, Glide, Vibrato), poi il suo suono, poi di nuovo l'LFO.
 
@@ -59,7 +59,7 @@ chiude prima). Fino a 8 note: sequenza di 8 passi; di più: 16. Il tasto lampegg
 (l'eco ripete ciò che tiene, l'accordo resta). **Tenuto**: la griglia dei 16 effetti sui tasti bianchi da F3 in su.
 
 **SEL** — PERFORM: tasti bianchi 1-5 mutano gli strati, neri 1-5 solo; con SEL tenuto, i bianchi 7-11 sono le mosse; le
-manopole sono Filter, Wet, Energy, Duck; con il bianco 6 tenuto, il mix. Il tasto più alto: il Lead dimentica. SEL tenuto:
+manopole sono Filter, Wet, Rise, Sweep; con il bianco 6 tenuto, il mix. Il tasto più alto: il Lead dimentica. SEL tenuto:
 Lock.
 
 **OCT- / OCT+** — Sulle pagine Sequence, Lead, Seq 2: l'ottava, un passo a pressione. Altrove, la drum machine: OCT+

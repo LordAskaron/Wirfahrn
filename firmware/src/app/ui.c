@@ -139,7 +139,7 @@ static const char *const KNOB_LABEL[NVIEWS][4] = {
     {"Width", "Time", "Rate", "Intro"},
     {"Slot", "Chord", "Type", "Play"},
     {"Lane", "Accent", "Zahlen", "Play"},
-    {"Filter", "Wet", "Close", "Sweep"},
+    {"Filter", "Wet", "Rise", "Sweep"},
     {"Memory", "Root", "Mode", "Transpose"},
     {"Density", "Width", "Drift", "Air"},
     {"Blur", "Tone", "Width", "Size"},
@@ -410,7 +410,7 @@ static const uint8_t LINE_LAYER[4] = {0, 1, 3, 2};   /* (the Lines page's knobs:
 static const uint8_t LINE_LEVEL[4] = {P_CHORD, P_SEQ, P_SEQ2, P_LEAD};   /* (and their levels) */
 static const char *const LFO_SHAPE[6] = {"Sine", "Triangle", "Ramp up", "Ramp down", "Square", "Random"};
 static const char *const LFO_POL[3] = {"Bipolar", "Up", "Down"};
-static const char *const LFO_RATE[8] = {"4 bars", "2 bars", "1 bar", "2/4", "3/8", "1/4", "1/8", "1/8 T"};   /* (the LFO's cycle, on the tempo: the right is faster) */
+static const char *const LFO_RATE[10] = {"4 bars", "2 bars", "1 bar", "2/4", "3/8", "1/4", "1/8", "1/12", "1/16", "1/32"};   /* (the LFO's cycle, on the tempo: the right is faster) */
 static const char *const LFO_LAYER[5] = {"DRONE", "SEQ", "LEAD", "SEQ 2", "ATMOS"};
 static int knob_get(int k)
 {
@@ -458,7 +458,7 @@ static void knob_range(int k, int *lo, int *hi)
         *hi = 50;
     } else if (k >= K_LSH && k <= K_LN3) {       /* (the LFO page, the Lines page) */
         *lo = 0;
-        *hi = k == K_LSH ? 5 : k == K_LPL ? 2 : k == K_LRT ? 7 : 100;
+        *hi = k == K_LSH ? 5 : k == K_LPL ? 2 : k == K_LRT ? 9 : 100;
     } else if (k < P_NPARAMS) {
         *lo = en_param_info(k)->lo;
         *hi = en_param_info(k)->hi;
@@ -495,7 +495,7 @@ static void knob_text(int k, char *b)
         while ((*b++ = *n++))
             ;
     } else if (k == K_LRT) {                     /* the cycle, on the tempo */
-        const char *n = LFO_RATE[(unsigned)v < 8u ? v : 0];
+        const char *n = LFO_RATE[(unsigned)v < 10u ? v : 0];
         while ((*b++ = *n++))
             ;
     } else if (k == K_LDP) {
@@ -1355,19 +1355,24 @@ static void level_turn(int l, int32_t e)         /* SELECT on a layer's page: it
     oct_show(l);
 }
 static int ch_i;                                 /* the keys' progression + 1 (0: single notes) */
-static void lead_turn(int32_t e)                 /* SELECT on HOME: the Lead presets, round */
+static int ld_pick, ld_pick_piece = -1;          /* the Lead preset in use (another piece: its own) */
+static int lead_cur(void)
 {
-    static int cur, piece = -1;
-    int k;
-    if (piece != proj.piece) {                   /* (another piece: from its own) */
-        piece = proj.piece;
-        cur = en_lead_of(piece);
+    if (ld_pick_piece != proj.piece) {
+        ld_pick_piece = proj.piece;
+        ld_pick = en_lead_of(proj.piece);
     }
-    cur = ((cur + (int)(e % EN_NLEADS)) % EN_NLEADS + EN_NLEADS) % EN_NLEADS;
+    return ld_pick;
+}
+static void lead_set(int i)
+{
+    int k;
+    lead_cur();
+    ld_pick = i;
     for (k = 0; k < EN_NLPAR; k++)
-        knob_set(en_lead_par(k), en_lead_val(cur, k));
+        knob_set(en_lead_par(k), en_lead_val(i, k));
     knob_set(P_LDIN, 0);                         /* (heard at once) */
-    say("LEAD", en_lead_name(cur));
+    say("LEAD", en_lead_name(i));
 }
 /* the drum machine's grid: on the screen a while after an OCT tap, and while OCT- is held; K1 K2 K3 then mute the
  * kick, the snare, the hats */
@@ -1412,24 +1417,52 @@ static struct {
     uint8_t sel;
     uint32_t last;
 } km = {-1, 0, 0};
-static int km_count(int line) { return (line < 3 ? EN_NSND : EN_NBASS) + 1; }
+#define KM_RATE 4
+#define KM_PIECE 5
+#define KM_LEAD 6          /* (0..3 the drum lines) */
+static int lead_cur(void);
+static void lead_set(int i);
+static void set_piece(int i);
+static void knob_set(int k, int v);
+static int km_count(int line)
+{
+    return line == KM_RATE ? 10 : line == KM_PIECE ? EN_NPIECES : line == KM_LEAD ? EN_NLEADS : (line < 3 ? EN_NSND : EN_NBASS) + 1;
+}
 static const char *km_name(int line, int i)
 {
+    if (line >= KM_RATE)
+        return line == KM_RATE ? LFO_RATE[i] : line == KM_PIECE ? en_piece_name(i) : en_lead_name(i);
     return i == 0 ? "NONE" : line < 3 ? SND_SHORT[(i - 1) % EN_NSND] : BASS_NAME[(i - 1) % EN_NBASS];
 }
 static int km_cur(int line)                      /* the line as it will be: 0 None, else its sound + 1 */
 {
+    if (line >= KM_RATE)
+        return line == KM_RATE ? ui.lfo[ui.lfo_layer % 5][1] : line == KM_PIECE ? proj.piece : lead_cur();
     if (line < 3)
         return (en_kit_mute >> line & 1u) && !(en_kit_waiting(6) >> line & 1u) ? 0 : 1 + en_kit_next(line) % EN_NSND;
     return !en_bass_on && !(en_kit_waiting(6) & 8) ? 0 : 1 + en_kit_next(5) % EN_NBASS;
 }
-static const char *const KM_WHAT[4] = {"KICK", "SNARE", "HI-HAT", "BASS"};
+static const char *const KM_WHAT[7] = {"KICK", "SNARE", "HI-HAT", "BASS", "RATE", "PRESET", "LEAD"};
 static void km_commit(void)
 {
     const int k = km.line, sel = km.sel;
     km.line = -1;
     if (k < 0 || sel == km_cur(k))
         return;
+    if (k == KM_RATE) {
+        knob_set(K_LRT, sel);
+        return;
+    }
+    if (k == KM_PIECE) {
+        if (en_playing && !en_hold_waiting())
+            en_bar_hold();                       /* (playing: the new piece comes in at the next bar line, whole) */
+        set_piece(sel);
+        return;
+    }
+    if (k == KM_LEAD) {
+        lead_set(sel);
+        return;
+    }
     if (sel == 0) {                              /* None: at once */
         if (k < 3) {
             en_kit_mute |= (uint8_t)(1u << k);
@@ -1456,21 +1489,31 @@ static void km_commit(void)
 }
 static void km_poll(void)                        /* each frame: the choice made when the knob has rested */
 {
-    if (km.line >= 0 && (!kit_up() || plat_ms() - km.last >= KM_HOLD))
+    const int k = km.line;
+    if (k < 0)
+        return;
+    if ((k < KM_RATE && !kit_up()) || (k == KM_RATE && ui.view != V_LFO) || (k == KM_LEAD && ui.view != V_DUB) ||
+        plat_ms() - km.last >= KM_HOLD)
         km_commit();
 }
-static void kit_knob(int k, int32_t e)
+static void km_turn(int k, int32_t e)            /* a list open: round it (the Rate stops at its ends) */
 {
     const int n = km_count(k);
-    if (km.line != k) {                          /* (another line: its list, from where it is) */
+    int sel;
+    if (km.line != k) {                          /* (another list: from where it is) */
         if (km.line >= 0)
             km_commit();
         km.line = (int8_t)k;
         km.sel = (uint8_t)km_cur(k);
     }
-    km.sel = (uint8_t)((((int)km.sel + (int)e) % n + n) % n);
+    sel = (int)km.sel + (int)e;
+    km.sel = (uint8_t)(k == KM_RATE ? (sel < 0 ? 0 : sel >= n ? n - 1 : sel) : (sel % n + n) % n);
     km.last = plat_ms();
     say(KM_WHAT[k], km_name(k, km.sel));
+}
+static void kit_knob(int k, int32_t e)
+{
+    km_turn(k, e);
     kit_open = 1;
     if (ui.btn >> B_OCTDN & 1u)
         ui.btn_used |= 1u << B_OCTDN;            /* (held and turned: its release no tap) */
@@ -1809,6 +1852,8 @@ static void input(void)
     if ((e = plat_enc(EN_SELECT)) != 0) {        /* (the user, 2026-10-28) a layer's pages: its level; HOME: Energy;
                                                   * elsewhere nothing (no pages, no tempo: one knob, one job) */
         if (ui.view == V_LFO) {                  /* the LFO page: the layer it works on, round */
+            if (km.line == KM_RATE)
+                km_commit();
             ui.lfo_layer = (uint8_t)((ui.lfo_layer + 5 + (e > 0 ? 1 : -1)) % 5);
             say("LFO", LFO_LAYER[ui.lfo_layer]);
         } else if (move_view(ui.view)) {         /* the Move page: the layer, round */
@@ -1818,7 +1863,7 @@ static void input(void)
         } else if (oct_layer(ui.view) >= 0)
             level_turn(oct_layer(ui.view), e);
         else if (ui.view == V_DUB)               /* (HOME: the Lead presets) */
-            lead_turn(e);
+            km_turn(KM_LEAD, e);                 /* (SELECT on HOME: the list) */
         ui.turn_t = plat_ms();
     }
     if ((e = plat_enc(EN_ALGO)) != 0) {         /* a layer's page: its voice; the Chords page: the walk */
@@ -1849,10 +1894,8 @@ static void input(void)
         }                                        /* (elsewhere: nothing) */
         ui.turn_t = plat_ms();
     }
-    if ((e = plat_enc(EN_PRESET)) != 0) {
-        if (en_playing && !en_hold_waiting())
-            en_bar_hold();                       /* (playing: the new piece comes in at the next bar line, whole) */
-        set_piece(proj.piece + (int)e);
+    if ((e = plat_enc(EN_PRESET)) != 0) {        /* the pieces' list: rested, it is chosen */
+        km_turn(KM_PIECE, e);
         ui.turn_t = plat_ms();
     }
     for (i = 0; i < 4; i++)
@@ -1861,6 +1904,11 @@ static void input(void)
                 continue;                        /* (the grid on the screen: the knobs rest) */
             if (kit_up()) {
                 kit_knob((int)i, e);
+                continue;
+            }
+            if (ui.view == V_LFO && i == 1 && !ui.perf) {   /* the Rate: its list */
+                km_turn(KM_RATE, e);
+                ui.turn_t = plat_ms();
                 continue;
             }
             turn(EN_K1 + (int)i, VIEW_KNOB[ui.view][i], e);
@@ -3094,6 +3142,36 @@ static void draw_starting(int32_t cx, int32_t y, int32_t maxw, int layers, int d
     cv_rect(cx - text_w(&FONT_XS, t) / 2 - 2, y, text_w(&FONT_XS, t) + 4, 10, K_BG);
     text_c(cx, y, &FONT_XS, t, K_TEXT);
 }
+static void draw_menu(void)
+{
+    if (km.line >= 0) {                          /* the menu over it: the list round the choice, the time left under it */
+        const int32_t x = 52, y = 10, w = 136, h = 124;
+        const int n = km_count(km.line), cur = km_cur(km.line);
+        const uint32_t el = plat_ms() - km.last;
+        int r;
+        cv_round(x - 1, y - 1, w + 2, h + 2, 6, K_ACC);
+        cv_round(x, y, w, h, 6, RGB(28, 22, 52));
+        cv_text(x + 8, y + 5, &FONT_B, KM_WHAT[(int)km.line], K_ACC);
+        {
+            char kk[7] = {'K', (char)('1' + km.line), 0};
+            if (km.line >= KM_RATE)
+                memcpy(kk, km.line == KM_RATE ? "K2\0" : km.line == KM_PIECE ? "PRESET" : "SELECT", km.line == KM_RATE ? 3 : 7);
+            cv_text(x + w - 8 - text_w(&FONT_XS, kk), y + 8, &FONT_XS, kk, K_DIM);
+        }
+        for (r = 0; r < 5; r++) {
+            const int i = (((int)km.sel + r - 2) % n + n) % n, d = r < 2 ? 2 - r : r - 2;
+            const int32_t ry = y + 26 + r * 15;
+            if (d == 0)
+                cv_round(x + 6, ry - 2, w - 12, 14, 4, K_PAD);
+            cv_text(x + 14, ry, &FONT_XS, km_name(km.line, i), d == 0 ? K_BG : d == 1 ? K_TEXT : K_DIM);
+            if (i == cur)                        /* (the one playing, or about to) */
+                cv_round(x + w - 18, ry + 2, 5, 5, 2, d == 0 ? K_BG : K_ACC);
+        }
+        cv_rect(x + 8, y + h - 10, w - 16, 3, K_LINE);
+        if (el < KM_HOLD)
+            cv_rect(x + 8, y + h - 10, (int32_t)((uint32_t)(w - 16) * (KM_HOLD - el) / KM_HOLD), 3, K_ACC);
+    }
+}
 static void draw_kit(void)                       /* the drum machine's bar: a row an instrument, sixteen steps */
 {
     static const char *const PAT[EN_NKIT] = {"BOOM BAP", "HOUSE", "CASSA", "NEW WAVE", "DEKADENZ",
@@ -3146,31 +3224,7 @@ static void draw_kit(void)                       /* the drum machine's bar: a ro
     }
     text_c(120, 119, &FONT_XS, SND_NAME[en_kit_next(4) % EN_NSND], en_kit_waiting(4) && !blink ? K_DIM : K_TEXT);
     text_c(120, 131, &FONT_XS, "K1-K4: PICK A LINE    SEL: KIT", K_DIM);
-    if (km.line >= 0) {                          /* the menu over it: the list round the choice, the time left under it */
-        const int32_t x = 52, y = 10, w = 136, h = 124;
-        const int n = km_count(km.line), cur = km_cur(km.line);
-        const uint32_t el = plat_ms() - km.last;
-        int r;
-        cv_round(x - 1, y - 1, w + 2, h + 2, 6, K_ACC);
-        cv_round(x, y, w, h, 6, RGB(28, 22, 52));
-        cv_text(x + 8, y + 5, &FONT_B, KM_WHAT[(int)km.line], K_ACC);
-        {
-            char kk[3] = {'K', (char)('1' + km.line), 0};
-            cv_text(x + w - 8 - text_w(&FONT_XS, kk), y + 8, &FONT_XS, kk, K_DIM);
-        }
-        for (r = 0; r < 5; r++) {
-            const int i = (((int)km.sel + r - 2) % n + n) % n, d = r < 2 ? 2 - r : r - 2;
-            const int32_t ry = y + 26 + r * 15;
-            if (d == 0)
-                cv_round(x + 6, ry - 2, w - 12, 14, 4, K_PAD);
-            cv_text(x + 14, ry, &FONT_XS, km_name(km.line, i), d == 0 ? K_BG : d == 1 ? K_TEXT : K_DIM);
-            if (i == cur)                        /* (the one playing, or about to) */
-                cv_round(x + w - 18, ry + 2, 5, 5, 2, d == 0 ? K_BG : K_ACC);
-        }
-        cv_rect(x + 8, y + h - 10, w - 16, 3, K_LINE);
-        if (el < KM_HOLD)
-            cv_rect(x + 8, y + h - 10, (int32_t)((uint32_t)(w - 16) * (KM_HOLD - el) / KM_HOLD), 3, K_ACC);
-    }
+    draw_menu();
 }
 #define FILT_SHOW 3000u
 static void draw_filter_curve(uint32_t now)      /* HOME: the Filter's curve, for FILT_SHOW after its knob: Shut (down) a low-pass
@@ -3225,7 +3279,7 @@ static void draw_lfo(void)
     int b;
     cv_text(8, 4, &FONT_B, "LFO", K_TEXT);
     cv_text(8 + text_w(&FONT_B, "LFO ") + 2, 4, &FONT_B, LFO_LAYER[l], l == 0 ? K_PAD : l == 1 ? K_BELL : l == 2 ? K_BASS : l == 3 ? K_PULSE : K_DIM);
-    cv_text(232 - text_w(&FONT_B, LFO_RATE[(unsigned)rt < 8u ? rt : 0]), 4, &FONT_B, LFO_RATE[(unsigned)rt < 8u ? rt : 0], K_ACC);
+    cv_text(232 - text_w(&FONT_B, LFO_RATE[(unsigned)rt < 10u ? rt : 0]), 4, &FONT_B, LFO_RATE[(unsigned)rt < 10u ? rt : 0], K_ACC);
     draw_starting(114, 7, 100, 1, 0);            /* (a layer starting: in the gap of the header) */
     for (b = (int)pos - 1; b <= (int)pos + 2; b++) {     /* (each cycle's start) */
         const int32_t x = cx + (int32_t)(((float)b - pos) * 120.0f);
@@ -3285,6 +3339,15 @@ static void draw_main(void)
         return;
     }
     ui.grid_said = 0;
+    if (km.line >= KM_RATE) {                    /* a list: the Rate's over its wave, the pieces', the Leads' */
+        cv_begin(240, MAIN_H, K_BG);
+        if (km.line == KM_RATE)
+            draw_lfo();
+        draw_menu();
+        cv_blit(0, MAIN_Y);
+        ui.sig[1] = 0;
+        return;
+    }
     if (kit_up()) {
         cv_begin(240, MAIN_H, K_BG);
         draw_kit();

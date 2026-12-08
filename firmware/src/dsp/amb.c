@@ -231,16 +231,18 @@ static const int16_t PC_AUTOSTRADA[] = {        /* a motorway pulse: a bright ba
     P_NCHAR, 5, P_CRACKLE, 10,
     P_ARC, 15, P_MOTION, 35,
     P_LMEM, 85, -1};
-static const int16_t PC_FROST[] = {        /* cold early-1980s Swiss new wave, the darkest: a driving low pulse, a thin icy lead */
-    P_TEMPO, 136, P_ROOT, 4, P_MODE, MODE_PHRYGIAN,
-    P_SEQ, 70, P_SVOICE, 14, P_SACCENT, 90, P_SEQOCT, -2, P_SEQLEN, 8, P_DENSITY, 95, P_CUTOFF, 45, P_SWEEP, 20,
-    P_SEQ2, 35, P_S2VOICE, 14, P_SEQ2OCT, 0, P_SEQ2LEN, 6, P_MI3, 32,
-    P_CHORD, 58, P_CVOICE, 3, P_CCOL, -40, P_PEDAL, 85, P_DRIFT, 4, P_PMODE, EN_WALK_HOME,
-    P_LDIN, 12, 
-    P_REVERB, 45, P_SIZE, 70, P_ECHO, 40,
-    P_NCHAR, 1, P_CRACKLE, 7,
-    P_ARC, 30, P_MOTION, 40,
-    P_LMEM, 55, -1};
+static const int16_t PC_TIEFGANG[] = {     /* Berlin, 1990s dub techno: one dark minor chord far down in a long echo,
+                                             * a deep sparse pulse, hiss and rain-like space; the drum machine on */
+    P_TEMPO, 118, P_ROOT, 2, P_MODE, MODE_AEOLIAN, P_EVOLVE, 10,
+    P_SEQ, 55, P_SVOICE, 0, P_SEQOCT, -1, P_SEQLEN, 16, P_SEQGRID, 1, P_DENSITY, 30, P_CUTOFF, 32, P_SWEEP, 70,
+    P_SQREV, 65,
+    P_SEQ2, 60, P_S2VOICE, 5, P_SEQ2OCT, -2, P_SEQ2LEN, 16, P_MI3, 0,
+    P_CHORD, 66, P_CVOICE, 3, P_CCOL, -35, P_PHASER, 60, P_PEDAL, 70, P_DRIFT, 4, P_PMODE, EN_WALK_HOME,
+    P_LDIN, 24,
+    P_ECHO, 70, P_ETIME, 1, P_FEEDBACK, 76, P_REVERB, 55, P_SIZE, 80,
+    P_NCHAR, 5, P_CRACKLE, 14,
+    P_ARC, 30, P_MOTION, 65,
+    P_LMEM, 85, -1};
 static const int16_t PC_EISEN[] = {        /* early-1980s Duesseldorf body music: a dry, hard sequenced bass, one chord held
                                              * dark under it, the drum machine on */
     P_TEMPO, 124, P_ROOT, 4, P_MODE, MODE_PHRYGIAN, P_EVOLVE, 0,
@@ -299,7 +301,7 @@ static const struct {
     {"Terminal", PC_TERMINAL},
     {"Colori", PC_COLORI},
     {"Autostrada", PC_AUTOSTRADA},
-    {"Frost", PC_FROST},
+    {"Tiefgang", PC_TIEFGANG},
     {"Eisen", PC_EISEN},
     {"Arancia", PC_ARANCIA},
     {"Rabarbaro", PC_RABARBARO},

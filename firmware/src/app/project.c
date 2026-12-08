@@ -108,6 +108,9 @@ static int project_valid(void)                  /* (not: the recipes again) */
     return 1;
 }
 
+/* a save of Frost, whose place Tiefgang has taken: the new recipe instead (the other saves stay) */
+static int was_frost(const int16_t *par) { return par[P_SVOICE] == 14 && par[P_S2VOICE] == 14 && par[P_ROOT] == 4; }
+
 static void ext_load(void)                       /* over the recipes: each saved slot that is sound */
 {
     static project_ext_t buf;
@@ -119,7 +122,7 @@ static void ext_load(void)                       /* over the recipes: each saved
         if (n < (int)(offsetof(project_ext_t, slot) + (size_t)(i + 1) * sizeof(slot_t)))
             break;
         pars_clamp(buf.slot[i].par);
-        if (pool_ok(buf.slot[i].pool))
+        if (pool_ok(buf.slot[i].pool) && !was_frost(buf.slot[i].par))
             ext.slot[i] = buf.slot[i];
     }
     ext_flash = ext;
@@ -138,6 +141,8 @@ int project_load(void)
         pars_clamp(proj.par);                    /* (the ranges as they are now) */
         for (i = 0; i < NBASE; i++)
             pars_clamp(proj.slot[i].par);
+        if (proj.piece == 14 && was_frost(proj.par))
+            take(piece_slot(14));
         if (project_valid())
             return 0;
     }
@@ -192,7 +197,7 @@ void project_apply(void)                         /* (then en_regrow keeps the pi
                 {5, 6},                            /* Brenner: motorik */
                 {7, 0},                            /* Sosta: boom bap */
                 {8, 2},                            /* Lights: cassa */
-                {14, 3},                           /* Frost */
+                {14, 2},                           /* Tiefgang: cassa */
                 {15, 5},                           /* Eisen: dritto */
             };
             unsigned k;
@@ -203,6 +208,8 @@ void project_apply(void)                         /* (then en_regrow keeps the pi
                     on = 1, pat = KIT[k].pat;
             if (on) {                              /* (through the engine's queue: with a new piece, at its bar line) */
                 en_kit_queue(3, pat);
+                if (proj.piece == 14)              /* (Tiefgang: its spare bass, Krafto) */
+                    en_kit_queue(5, 2);
                 en_kit_queue(8, 1);
             } else {
                 en_kit_queue(10, 0);

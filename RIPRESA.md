@@ -57,8 +57,8 @@ La voce "Da fare" su Move, Echo in Space e Key qui sopra è chiusa.
 La galleria non piaceva ed è stata tolta: al cambio brano passa il Rheingold 1965 (ui.c road_rheingold, RG_MS 8 s).
 
 2026-12-08: menù a lista anche per Rate LFO, PRESETS e SELECT su HOME (ui.c km_*); Rate con 1/12, 1/16, 1/32;
-PERFORM: Close ora Rise; Lead per brano (amb.c LEAD_OF, LEAD_LVL); drone Scheinen 65. Aperto: sostituire Filter in PERFORM
-(i "Grains" non esistono), cosa significa "in GLO il Lead cambia accordo", Frost da sostituire?
+PERFORM: Close ora Rise; Lead per brano (amb.c LEAD_OF, LEAD_LVL); drone Scheinen 65. PERFORM: Phaser al posto di Filter;
+Frost sostituito da Tiefgang (dub techno). Aperto: nomi più semplici per le progressioni di ALGORITHM su HOME.
 
 Rheingold a terra (RG_BASE 103). GLO Linee: ora volumi 0-100 (strato fermo = 0, alzandolo entra sulla battuta).
 

@@ -108,7 +108,7 @@ static const uint16_t VIEW_KNOB[NVIEWS][4] = {
     {P_MW2, P_MT2, P_MR2, P_MI2},                /* the Lead's Move (LFO, a third time) */
     {K_SLOT, K_CQ, K_CX, K_PLAY},
     {K_LANE, P_SACCENT, K_LCH, P_SMODE},
-    {K_FILTER, K_DUB, K_CLOSE, P_SWEEP},         /* (Wet, Energy: offsets for playing; Sweep the piece's own) */
+    {P_PHASER, K_DUB, K_CLOSE, P_SWEEP},         /* (Wet, Energy: offsets for playing; Sweep the piece's own) */
     {P_LMEM, P_ROOT, K_MODE, P_TRANS},
     {P_NGRAIN, P_NWIDTH, P_NDRIFT, P_NROOM},       /* the Atmosphere */
     {P_EBLUR, P_ETONE, P_EWIDTH, P_SIZE},
@@ -139,7 +139,7 @@ static const char *const KNOB_LABEL[NVIEWS][4] = {
     {"Width", "Time", "Rate", "Intro"},
     {"Slot", "Chord", "Type", "Play"},
     {"Lane", "Accent", "Zahlen", "Play"},
-    {"Filter", "Wet", "Rise", "Sweep"},
+    {"Phaser", "Wet", "Rise", "Sweep"},
     {"Memory", "Root", "Mode", "Transpose"},
     {"Density", "Width", "Drift", "Air"},
     {"Blur", "Tone", "Width", "Size"},
@@ -172,7 +172,7 @@ static const char *const KNOB_HELP[NVIEWS][4] = {   /* (BERLIN's, a row a view, 
     {"How far its tone wanders: gently", "How long one move takes", "How often a new move starts", "Bars its tone takes to open"},
     {"The slot you're writing", "Its kind (Empty: a gap)", "Triad, 6, 7, Maj7, 9, 11, Add9", "Endless, or the slots in a loop"},
     {"The lane you're writing", "How much quieter off the root", "How likely the lane's steps play", "Auto patterns, or your own"},
-    {"Down shuts, up opens; Off mid", "The whole music dry, or drowned", "Left shuts, right opens", "How far the filter wanders"},
+    {"The slow phaser's depth", "The whole music dry, or drowned", "Left shuts, right opens", "How far the filter wanders"},
     {"How much the Lead keeps its ideas", "The key's root note", "The scale: Minor, Major, ...", "How the steps follow the chord"},
     {"How busy it is", "Mono, to wide", "How quickly it changes", "The air under it"},
     {"Clean repeats, to a dissolving wash", "The repeats darker, or brighter", "The echo mono, to wide", "How long the plate rings"},

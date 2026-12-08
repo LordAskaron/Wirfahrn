@@ -59,7 +59,7 @@ chiude prima). Fino a 8 note: sequenza di 8 passi; di più: 16. Il tasto lampegg
 (l'eco ripete ciò che tiene, l'accordo resta). **Tenuto**: la griglia dei 16 effetti sui tasti bianchi da F3 in su.
 
 **SEL** — PERFORM: tasti bianchi 1-5 mutano gli strati, neri 1-5 solo; con SEL tenuto, i bianchi 7-11 sono le mosse; le
-manopole sono Filter, Wet, Rise, Sweep; con il bianco 6 tenuto, il mix. Il tasto più alto: il Lead dimentica. SEL tenuto:
+manopole sono Phaser, Wet, Rise, Sweep; con il bianco 6 tenuto, il mix. Il tasto più alto: il Lead dimentica. SEL tenuto:
 Lock.
 
 **OCT- / OCT+** — Sulle pagine Sequence, Lead, Seq 2: l'ottava, un passo a pressione. Altrove, la drum machine: OCT+

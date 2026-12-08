@@ -505,7 +505,8 @@ static void knob_text(int k, char *b)
     int v = knob_get(k);
     if (k == K_AR0 || k == K_AR1) {
         const char *t = k == K_AR0 ? AR_MODE[v] : AR_RATE[v];
-        memcpy(b, t, strlen(t) + 1);
+        while ((*b++ = *t++) != 0)               /* (no strlen on the device) */
+            ;
     } else if (k >= K_AR2 && k <= K_AR3) {
         itoa_u((uint32_t)v, b);
     } else if (k >= K_AT0 && k <= K_AT3) {

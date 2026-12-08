@@ -60,6 +60,9 @@ La galleria non piaceva ed è stata tolta: al cambio brano passa il Rheingold 19
 PERFORM: Close ora Rise; Lead per brano (amb.c LEAD_OF, LEAD_LVL); drone Scheinen 65. PERFORM: Phaser al posto di Filter;
 Frost sostituito da Tiefgang (dub techno). Aperto: nomi più semplici per le progressioni di ALGORITHM su HOME.
 
+2026-12-08 (2): strada su tutte le pagine che avevano l'accordo grande, con pioggia; pagina Atmos (FX due volte), un
+rumore alla volta (mescolarli richiede lavoro sul motore); PERFORM suona il Lead; pattern Dubbin' per Tiefgang.
+
 Rheingold a terra (RG_BASE 103). GLO Linee: ora volumi 0-100 (strato fermo = 0, alzandolo entra sulla battuta).
 
 Curva del filtro su HOME in trasparenza (cv_veil); linea aerea tenue sempre visibile e scintille casuali sul pantografo.

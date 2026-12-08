@@ -111,6 +111,12 @@ static int project_valid(void)                  /* (not: the recipes again) */
 /* a save of Frost, whose place Tiefgang has taken: the new recipe instead (the other saves stay) */
 static int was_frost(const int16_t *par) { return par[P_SVOICE] == 14 && par[P_S2VOICE] == 14 && par[P_ROOT] == 4; }
 
+static void tiefgang_lead(int16_t *par)         /* (a save of it with the first Lead level, 42: 35 now) */
+{
+    if (par[P_LEAD] == 42 && par[P_TEMPO] == 118 && par[P_ROOT] == 2)
+        par[P_LEAD] = 35;
+}
+
 static void ext_load(void)                       /* over the recipes: each saved slot that is sound */
 {
     static project_ext_t buf;
@@ -126,6 +132,7 @@ static void ext_load(void)                       /* over the recipes: each saved
             ext.slot[i] = buf.slot[i];
     }
     ext_flash = ext;
+    tiefgang_lead(piece_slot(14)->par);
 }
 
 int project_load(void)
@@ -143,6 +150,8 @@ int project_load(void)
             pars_clamp(proj.slot[i].par);
         if (proj.piece == 14 && was_frost(proj.par))
             take(piece_slot(14));
+        if (proj.piece == 14)
+            tiefgang_lead(proj.par);
         if (project_valid())
             return 0;
     }
@@ -197,7 +206,7 @@ void project_apply(void)                         /* (then en_regrow keeps the pi
                 {5, 6},                            /* Brenner: motorik */
                 {7, 0},                            /* Sosta: boom bap */
                 {8, 2},                            /* Lights: cassa */
-                {14, 2},                           /* Tiefgang: cassa */
+                {14, 12},                          /* Tiefgang: Dubbin' */
                 {15, 5},                           /* Eisen: dritto */
             };
             unsigned k;

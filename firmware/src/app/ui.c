@@ -23,7 +23,7 @@
 /* (past NPAGES, on no button of their own: V_MIX, PERFORM's knobs, the four layers' levels; the layers' sound
  * pages, the layer's button pressed again) */
 enum { V_DUB, V_CHORD, V_TEXTURE, V_BASS, V_DRUMS, V_SPACE, V_SETUP, NPAGES, V_MIX = NPAGES, V_CSND, V_PSND, V_BSND,
-       V_DSND, V_CFM, V_PFM, V_BFM, V_CHORDS, V_PAT, V_PERF, V_KEY, V_NSND, V_ESND, V_NSND2, V_ARC, V_SMOVE, V_S2MOVE, V_AMOVE, V_LINES, V_LFO, NVIEWS };
+       V_DSND, V_CFM, V_PFM, V_BFM, V_CHORDS, V_PAT, V_PERF, V_KEY, V_NSND, V_ESND, V_NSND2, V_ARC, V_SMOVE, V_S2MOVE, V_AMOVE, V_LINES, V_LFO, V_ATMIX, NVIEWS };
 /* (V_LINES: GLO's first page, the four lines started and stopped; then Setup, then V_KEY. V_LFO: the LFO button's first
  * page, before the Lead's. Both last, so the older views keep their numbers) */
 /* (V_PERF: PERFORM's knobs, the master actions; V_MIX while white 6 is held. V_KEY: HOME again, the key and the
@@ -32,11 +32,11 @@ static const char *const VIEW_NAME[NVIEWS] = {"Wirfahrn", "Drone", "Sequence", "
                                               "Mix", "Drone sound", "Seq sound", "Lead sound", "Seq2 sound",
                                               "Drone move", "Repeats", "Lead move", "Chords", "Pattern", "Perform", "Key",
                                               "Atmosphere", "Echo", "Atmos sound", "Arc", "Seq move", "Seq2 move",
-                                              "Atmos move", "Lines", "LFO"};
+                                              "Atmos move", "Lines", "LFO", "Atmos"};
 #define B_NONE 0xFFu
 static const uint8_t VIEW_BTN[NVIEWS] = {B_HOME, B_ENV, B_ARP, B_LFO, B_SEQ, B_FX, B_GLO, B_NONE, B_NONE, B_NONE, B_NONE,
                                          B_NONE, B_NONE, B_NONE, B_NONE, B_NONE, B_NONE, B_NONE, B_NONE, B_SAVE, B_NONE, B_NONE,
-                                         B_NONE, B_NONE, B_NONE, B_NONE, B_GLO, B_LFO};
+                                         B_NONE, B_NONE, B_NONE, B_NONE, B_GLO, B_LFO, B_FX};
 static int sound_of(int v) { return v == V_CHORD ? V_CSND : v == V_TEXTURE ? V_PSND : v == V_BASS ? V_BSND : v == V_DRUMS ? V_DSND : -1; }
 static int fm_of(int v) { return v == V_TEXTURE ? V_PFM : -1; }   /* (BERLIN: no FM pages; the Sequence's third, its
                                                                    * Repeats, in the Ping FM page's place) */
@@ -63,7 +63,7 @@ static int page_of(int v)                        /* a sound page: its layer's; t
 {
     if (move_view(v))
         return V_BASS;
-    return v == V_KEY || v == V_LINES ? V_SETUP : v == V_LFO ? V_BASS : v == V_ESND ? V_SPACE : v == V_NSND2 || v == V_AMOVE ? V_NSND : v == V_ARC ? V_SETUP
+    return v == V_ATMIX ? V_SPACE : v == V_KEY || v == V_LINES ? V_SETUP : v == V_LFO ? V_BASS : v == V_ESND ? V_SPACE : v == V_NSND2 || v == V_AMOVE ? V_NSND : v == V_ARC ? V_SETUP
          : parent_of(v) >= 0 ? parent_of(v) : v;
 }
 /* the header's dots, as the buttons sit on the panel: FX ENV LFO GLO, then HOME SAVE ARP SEQ (SELECT's round once) */
@@ -84,6 +84,7 @@ enum { K_LEDS = 200, K_CPU, K_NONE, K_SLOT, K_CQ, K_CX,    /* (the Chords page: 
        K_MODE,                                               /* (the Key page: the mode, as ALGORITHM sets it) */
        K_PLAY,                                               /* (the Chords page: Endless or Loop, P_PMODE's bit 2) */
        K_SAVE, K_CLOSE,                                      /* (Setup: a turn saves; it shows whether it's saved) */
+       K_AT0, K_AT1, K_AT2, K_AT3,
        K_LSH, K_LRT, K_LDP, K_LPL,                           /* (the LFO page: the layer's Shape, Rate, Depth, Polarity) */
        K_LN0, K_LN1, K_LN2, K_LN3 };                         /* (the Lines page: Drone, Seq, Seq 2, Lead, started or stopped) */
 static const char *const LANE_NAME[EN_NDRUM] = {"Steps", "Steps 2", "Octaves", "Octaves 2", "Skips"};   /* (BERLIN:
@@ -120,6 +121,7 @@ static const uint16_t VIEW_KNOB[NVIEWS][4] = {
     {P_MW4, P_MT4, P_MR4, P_MI4},                /* the Atmosphere's Move (SAVE, a third time) */
     {K_LN0, K_LN1, K_LN2, K_LN3},                /* the Lines (GLO): Drone, Seq, Seq 2, Lead */
     {K_LSH, K_LRT, K_LDP, K_LPL},                /* the LFO (LFO): SELECT the layer */
+    {K_AT0, K_AT1, K_AT2, K_AT3},                /* the Atmosphere's sounds (FX again): one at a time */
 };
 static const char *const KNOB_LABEL[NVIEWS][4] = {
     {"Filter", "Evolve", "Tempo", "Drift"},
@@ -139,7 +141,7 @@ static const char *const KNOB_LABEL[NVIEWS][4] = {
     {"Width", "Time", "Rate", "Intro"},
     {"Slot", "Chord", "Type", "Play"},
     {"Lane", "Accent", "Zahlen", "Play"},
-    {"Phaser", "Wet", "Rise", "Sweep"},
+    {"Ph.Drone", "Wet", "Rise", "Sweep"},
     {"Memory", "Root", "Mode", "Transpose"},
     {"Density", "Width", "Drift", "Air"},
     {"Blur", "Tone", "Width", "Size"},
@@ -150,10 +152,11 @@ static const char *const KNOB_LABEL[NVIEWS][4] = {
     {"Width", "Time", "Rate", "Intro"},
     {"Drone", "Seq", "Seq 2", "Lead"},
     {"Shape", "Rate", "Depth", "Polarity"},
+    {"Rain", "Wind", "Surf", "Tape"},
 };
 /* what each knob does, a line: on the rule above the knobs while it's being turned (in capitals; each fits the
  * rule's 228 px, and every view has its row: the host's expect helpfit) */
-_Static_assert(NVIEWS == 28, "a view added: its KNOB_HELP row too");
+_Static_assert(NVIEWS == 29, "a view added: its KNOB_HELP row too");
 static const char *const KNOB_HELP[NVIEWS][4] = {   /* (BERLIN's, a row a view, V_DUB .. V_ARC) */
     {"Down shuts, up opens; Off mid", "How often a step changes", "The tempo, in bpm", "Bars before the chord moves on"},
     {"The root an octave under", "The filter's resonance", "The slow phaser's depth", "How slowly the chord swells in"},
@@ -183,6 +186,7 @@ static const char *const KNOB_HELP[NVIEWS][4] = {   /* (BERLIN's, a row a view, 
     {"How far its filter wanders", "How long one move takes", "How often a new move starts", "Bars its filter takes to open"},
     {"The Drone's level", "The Sequence's level", "Sequence 2's level", "The Lead's level"},
     {"The wave: sine to random", "Cycle on the tempo (SELECT: layer)", "How far it moves the filter", "Both ways, up only, down only"},
+    {"Rain: its level, 0 off", "Wind: its level, 0 off", "Surf: its level, 0 off", "Tape hiss: its level, 0 off"},
 };
 
 /* (BERLIN) the screen's colours: Cosmic, on black (spec 15): lavender text, a cyan accent; the layers in their own
@@ -412,8 +416,11 @@ static const char *const LFO_SHAPE[6] = {"Sine", "Triangle", "Ramp up", "Ramp do
 static const char *const LFO_POL[3] = {"Bipolar", "Up", "Down"};
 static const char *const LFO_RATE[10] = {"4 bars", "2 bars", "1 bar", "2/4", "3/8", "1/4", "1/8", "1/12", "1/16", "1/32"};   /* (the LFO's cycle, on the tempo: the right is faster) */
 static const char *const LFO_LAYER[5] = {"DRONE", "SEQ", "LEAD", "SEQ 2", "ATMOS"};
+static const uint8_t AT_CHAR[4] = {8, 1, 2, 5};  /* (the Atmos page: Rain, Wind, Surf, Tape) */
 static int knob_get(int k)
 {
+    if (k >= K_AT0 && k <= K_AT3)
+        return proj.par[P_NCHAR] == AT_CHAR[k - K_AT0] && line_on(4) ? proj.par[P_CRACKLE] : 0;
     if (k == K_CLOSE)
         return en_openclose;
     if (k >= K_LSH && k <= K_LPL)
@@ -453,7 +460,10 @@ static int knob_get(int k)
 }
 static void knob_range(int k, int *lo, int *hi)
 {
-    if (k == K_CLOSE) {
+    if (k >= K_AT0 && k <= K_AT3) {
+        *lo = 0;
+        *hi = 100;
+    } else if (k == K_CLOSE) {
         *lo = -50;
         *hi = 50;
     } else if (k >= K_LSH && k <= K_LN3) {       /* (the LFO page, the Lines page) */
@@ -482,7 +492,9 @@ static const char *knob_name(int k)
 static void knob_text(int k, char *b)
 {
     int v = knob_get(k);
-    if (k == K_CLOSE) {
+    if (k >= K_AT0 && k <= K_AT3) {
+        itoa_u((uint32_t)v, b);
+    } else if (k == K_CLOSE) {
         if (!v) {
             b[0] = 'O', b[1] = 'f', b[2] = 'f', b[3] = 0;
         } else if (v < 0) {
@@ -585,6 +597,18 @@ static void knob_set(int k, int v)
         return;
     if (k == K_CLOSE) {
         en_openclose = (int8_t)v;
+        return;
+    }
+    if (k >= K_AT0 && k <= K_AT3) {              /* a sound turned up takes the Atmosphere; at 0, silent */
+        const int c = AT_CHAR[k - K_AT0];
+        if (v > 0) {
+            if (proj.par[P_NCHAR] != c)
+                knob_set(P_NCHAR, c);
+            knob_set(P_CRACKLE, v > 100 ? 100 : v);
+            if (!line_on(4))
+                line_set(4, 1);
+        } else if (proj.par[P_NCHAR] == c)
+            knob_set(P_CRACKLE, 0);
         return;
     }
     if (k >= K_LSH && k <= K_LPL) {              /* the LFO: the layer's, to the engine (not saved, nothing dirty) */
@@ -1243,6 +1267,10 @@ static void button(int b)
         set_view(next_page(ui.view));
         return;
     }
+    if (b == B_FX && ui.view == V_SPACE) {       /* FX again: the Atmosphere's sounds */
+        set_view(V_ATMIX);
+        return;
+    }
     if (b == B_GLO) {                            /* GLO: the Lines, Setup, Key, round (the Key page was HOME's second) */
         set_view(ui.view == V_LINES ? V_SETUP : ui.view == V_SETUP ? V_KEY : V_LINES);
         return;
@@ -1524,7 +1552,7 @@ static void oct_step(int b)
     char t[12];
     if (l < 0 || LAYER_OCT[l] == NO_OCT) {       /* elsewhere: the drum machine (OCT+ on / off, OCT- its pattern) */
         static const char *const PAT[EN_NKIT] = {"BOOM BAP", "HOUSE", "CASSA", "NEW WAVE", "DEKADENZ",
-                                                "DRITTO", "MOTORIK", "DEMBOW", "AMEN", "ELECTRO", "ITALO", "LOVE"};
+                                                "DRITTO", "MOTORIK", "DEMBOW", "AMEN", "ELECTRO", "ITALO", "LOVE", "DUBBIN'"};
         if (b == B_OCTUP) {
             const int on = !(en_kit || en_kit_waiting(8));
             if (on) {                            /* (on at the next 1 or 3; off at once) */
@@ -1821,9 +1849,17 @@ static void input(void)
                     slot_key(i);
                 continue;
             }
-            if (ui.perf)
-                perf_key(i, (int)(keys >> i & 1u));
-            else {                               /* the keys: the Lead, the black ones their own notes */
+            {   /* PERFORM: the keys play the Lead; only with SEL held, the moves, the mix and FORGET */
+                const int st5 = i == 11 || i == 12 || i == 14 || i == 16 || i == 18;
+                if (ui.perf && !down && (st5 || (i == PERF_SHIFT && ui.view == V_MIX)))
+                    perf_key(i, 0);
+                if (ui.perf && down && (btn >> B_SEL & 1u) && (st5 || i == PERF_SHIFT || i == PERF_FORGET)) {
+                    perf_key(i, 1);
+                    ui.btn_used |= 1u << B_SEL;
+                    continue;
+                }
+            }
+            {                               /* the keys: the Lead, the black ones their own notes */
                 int st;
                 for (st = 0; st < 16 && STEP_KEY[st] != i; st++)
                     ;
@@ -2767,6 +2803,22 @@ static void road_rheingold(uint32_t now)
         }
     }
 }
+static int rain_level(void)                      /* the Atmosphere's rain as heard: its level, else 0 */
+{
+    const int c = proj.par[P_NCHAR];
+    return (c == 6 || c == 7 || c == 8) && line_on(4) ? proj.par[P_CRACKLE] : 0;
+}
+static void draw_rain(uint32_t now)              /* streaks over the whole scene, the more the louder */
+{
+    const int n = rain_level() * 3 / 2;
+    int i;
+    for (i = 0; i < n; i++) {
+        const uint32_t r = (uint32_t)i * 2654435761u;
+        const int32_t y = (int32_t)(((r >> 8) % 120u + now / (5u + (r & 3u))) % 120u) - 6;
+        const int32_t x = (int32_t)((r >> 16) % 250u) - y / 4;
+        cv_line(x, y, x - 2, y + 7, RGB(150, 175, 220));
+    }
+}
 static void draw_road(uint32_t now)              /* HOME, below: the motorway across the screen: a little grey car of the
                                                   * 1970s, two rows of trees, traffic passing and passed; all at
                                                   * Motion's speed, still at 0 and when paused; its lamp beats with the drums */
@@ -3175,7 +3227,7 @@ static void draw_menu(void)
 static void draw_kit(void)                       /* the drum machine's bar: a row an instrument, sixteen steps */
 {
     static const char *const PAT[EN_NKIT] = {"BOOM BAP", "HOUSE", "CASSA", "NEW WAVE", "DEKADENZ",
-                                                "DRITTO", "MOTORIK", "DEMBOW", "AMEN", "ELECTRO", "ITALO", "LOVE"};
+                                                "DRITTO", "MOTORIK", "DEMBOW", "AMEN", "ELECTRO", "ITALO", "LOVE", "DUBBIN'"};
     static const char *const ROW[3] = {"KICK", "SNARE", "HAT"};
     const uint16_t C[3] = {K_BELL, K_BASS, K_PULSE};
     const int at = en_playing ? en_kit_step : 255;
@@ -3421,12 +3473,12 @@ static void draw_main(void)
         const uint32_t stv = (en_mute_starting() & 0xFFFFu) | (uint32_t)en_kit_waiting(8) << 16 | (uint32_t)en_hold_waiting() << 17 | (uint32_t)(en_wait_pct(0) / 8) << 18;
         h = hash(h, stv ? stv * 2u + (now >> 8 & 1u) + 1u : 0u);
     }
-    h = hash(h, (uint32_t)card_on(now));
+    h = hash(hash(h, (uint32_t)card_on(now)), (uint32_t)rain_level());
     if (h == ui.sig[1] && !moving && !oct_ring_on(now) && !card_on(now))
         return;
     ui.sig[1] = h;
     cv_begin(240, MAIN_H, K_BG);
-    const int home = ui.view == V_DUB;
+    const int home = ui.view == V_DUB || parent_of(ui.view) < 0 || scr_layer(ui.view) >= 0;   /* (the road: wherever the chord is) */
     uint16_t sky = K_BG;
     int bright = 0;
     if (home) {
@@ -3438,6 +3490,9 @@ static void draw_main(void)
         draw_clouds(day_ms, bright, sky);
         moving = en_playing;
         draw_road(now);
+        draw_rain(now);
+        if (rain_level())
+            moving = 1;
     } else {
         draw_stars();
         moving = (uint8_t)(draw_orbits() | en_playing);
@@ -3536,7 +3591,7 @@ static void draw_main(void)
     draw_lanes(sky, bright);
     if (home)
         draw_progress(sky, bright);
-    if (home && ui.filt_t && now - ui.filt_t < FILT_SHOW)
+    if (ui.view == V_DUB && ui.filt_t && now - ui.filt_t < FILT_SHOW)
         draw_filter_curve(now);
     {   /* (BERLIN) a sound page: its brightness knob's filter, moved by the filter motion, said under the lanes */
         int layer;
@@ -3767,7 +3822,7 @@ static void leds(void)
         for (i = 0; i < EN_NFX; i++)
             if (!(i & 3) || (ui.fx >> i & 1u))
                 k |= 1u << FX_KEY[i];
-    } else if (ui.perf) {                        /* PERFORM: the layers heard, the solos, the moves (dark while held) */
+    } else if (ui.perf && (ui.btn >> B_SEL & 1u)) {   /* PERFORM, SEL held: the layers heard, the solos, the moves (dark while held) */
         const int blink = (plat_ms() / 250u) & 1u;
         b |= 1u << B_SEL;
         if (ui.view != V_MIX && (plat_ms() / 450u) & 1u)   /* white 6: blinking, slower than a solo, to be found;

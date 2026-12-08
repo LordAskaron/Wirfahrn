@@ -27,7 +27,8 @@ Non è stato ascoltato né provato sull'FM-1 da chi l'ha scritto: ciò che segue
 **HOME** — pagina principale: K1 Filter, K2 Evolve, K3 Tempo, K4 Drift. Il Filter (K1) mostra per 3 secondi la curva
 che chiude (Shut) o apre (Open) il suono. OCT+ tenuto 2 s: generazione automatica on/off.
 
-**FX** — Space: Echo, Echo time, Feedback, Reverb. Una sola pagina (Blur, Tone, Width, Size restano ai valori del brano).
+**FX** — Space: Echo, Echo time, Feedback, Reverb (Blur, Tone, Width, Size restano ai valori del brano). Ancora: **Atmos**:
+K1 Rain, K2 Wind, K3 Surf, K4 Tape: il volume, 0-100; suona un rumore alla volta. La pioggia si vede sulla strada.
 
 **ENV** — Drone: Pedal, Reso, Phaser, Attack. Ancora: suono del Drone (Colour, Release, Reverb, Echo)..
 
@@ -58,13 +59,12 @@ dopo qualche secondo).
 chiude prima). Fino a 8 note: sequenza di 8 passi; di più: 16. Il tasto lampeggia mentre registra. **Doppio tocco**: Dub Hold
 (l'eco ripete ciò che tiene, l'accordo resta). **Tenuto**: la griglia dei 16 effetti sui tasti bianchi da F3 in su.
 
-**SEL** — PERFORM: tasti bianchi 1-5 mutano gli strati, neri 1-5 solo; con SEL tenuto, i bianchi 7-11 sono le mosse; le
-manopole sono Phaser, Wet, Rise, Sweep; con il bianco 6 tenuto, il mix. Il tasto più alto: il Lead dimentica. SEL tenuto:
-Lock.
+**SEL** — PERFORM: i tasti suonano il Lead; le manopole sono Ph.Drone (il phaser del Drone), Wet, Rise, Sweep. Con SEL
+tenuto: i bianchi 7-11 sono le mosse, il bianco 6 il mix, il tasto più alto fa dimenticare il Lead. SEL tenuto: Lock.
 
 **OCT- / OCT+** — Sulle pagine Sequence, Lead, Seq 2: l'ottava, un passo a pressione. Altrove, la drum machine: OCT+
 accende/spegne, OCT- passa al pattern successivo (12, dal meno al più aggressivo: Boom Bap, House, Cassa, New Wave, Dekadenz, Dritto,
-Motorik, Dembow, Amen, Electro, Italo, Love). SELECT cambia il kit (Wirfahrn, 707, 808, 909, Linn, 303, Eleganz). K1 Kick, K2 Snare, K3 Hi-hat,
+Motorik, Dembow, Amen, Electro, Italo, Love, Dubbin'). SELECT cambia il kit (Wirfahrn, 707, 808, 909, Linn, 303, Eleganz). K1 Kick, K2 Snare, K3 Hi-hat,
 K4 Basso: girando apri il **menù** della linea (None, poi i suoi suoni; il basso: le sue linee), la manopola scorre la
 lista, fermo 1,5 s si sceglie e la linea parte sul prossimo 1 o 3 (None: subito). Tenuti
 entrambi 5 s: modalità di aggiornamento. **Quantizzato** (da fermi, tutto subito): pattern, kit, suoni, linea del basso, mute tolti e accensione dei drum

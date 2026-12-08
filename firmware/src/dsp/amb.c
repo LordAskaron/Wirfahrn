@@ -332,7 +332,7 @@ static const struct {
 /* each piece's Lead (the pieces without their own: picked at random, for now) */
 static const uint8_t LEAD_OF[EN_NPIECES] = {2, 0, 1, 3, 9, 5, 5, 2, 3, 3, 1, 4, 5, 4, 8, 11, 6, 7, 10, 8};
 /* a piece's own Lead level over its preset's (0: the preset's), in the pieces' order */
-static const uint8_t LEAD_LVL[EN_NPIECES] = {0, 0, 0, 50, 0, 0, 55, 0, 0, 0, 55, 55, 57, 48, 0, 0, 55, 50, 0, 0};
+static const uint8_t LEAD_LVL[EN_NPIECES] = {0, 0, 0, 50, 0, 0, 55, 0, 0, 0, 55, 55, 57, 48, 35, 0, 55, 50, 0, 0};
 const char *en_lead_name(int i) { return LEADS[(unsigned)i < EN_NLEADS ? i : 0].name; }
 int en_lead_par(int k) { return LP_PAR[k]; }
 int en_lead_val(int i, int k) { return LEADS[(unsigned)i < EN_NLEADS ? i : 0].v[k]; }
@@ -6917,7 +6917,8 @@ void en_kit_rows(int pat, uint16_t r[4])
         {0x1141u, 0x1010u, 0xAAAAu, 0x0200u}, {0x1111u, 0x1010u, 0xD555u, 0},
         {0x0505u, 0x1010u, 0xD555u, 0}, {0x1111u, 0x4848u, 0x5555u, 0},
         {0x0C05u, 0x9290u, 0x5555u, 0}, {0x0409u, 0x1010u, 0xFFFFu, 0},
-        {0x1111u, 0x1010u, 0xFFFFu, 0x4444u}, {0x1111u, 0x1010u, 0xFFFFu, 0xCCCCu}};
+        {0x1111u, 0x1010u, 0xFFFFu, 0x4444u}, {0x1111u, 0x1010u, 0xFFFFu, 0xCCCCu},
+        {0x1111u, 0x1010u, 0x6444u, 0x0404u}};   /* (last: Dubbin', dub techno) */
     int k;
     for (k = 0; k < 4; k++)
         r[k] = R[(unsigned)pat % EN_NKIT][k];
@@ -6931,7 +6932,7 @@ static const struct {
     float sf, stone, snoise, sdec, slen, sg;     /* snare: tone (Hz), tone and noise, decay, length (s), level */
     float hdec, hopen, hmet, hlp, hg;            /* hats: decays closed and open, metal (squares), low-pass, level */
 } KIT_SND[EN_NSND] = {
-    {170, 48, .0015f, .99972f, 2.2f, .20f, 190, .8f, .72f, .9988f, .24f, .09f, .99885f, .99975f, .55f, .85f, .045f},
+    {170, 48, .0015f, .99972f, 2.2f, .20f, 190, .8f, .72f, .9988f, .24f, .09f, .99770f, .99950f, .55f, .85f, .045f},
     {150, 55, .0022f, .99945f, 1.8f, .21f, 220, .7f, .80f, .99935f, .16f, .095f, .9955f, .99960f, .4f, .8f, .040f},
     {110, 46, .0030f, .99993f, 1.1f, .25f, 180, 1.1f, .45f, .99925f, .20f, .13f, .9960f, .99978f, 1.0f, .9f, .036f},
     {260, 50, .0020f, .99975f, 2.8f, .21f, 200, .75f, .95f, .99945f, .28f, .095f, .9970f, .99980f, .35f, 1.0f, .042f},

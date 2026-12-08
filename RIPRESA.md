@@ -63,6 +63,12 @@ Frost sostituito da Tiefgang (dub techno). Aperto: nomi più semplici per le pro
 2026-12-08 (2): strada su tutte le pagine che avevano l'accordo grande, con pioggia; pagina Atmos (FX due volte), un
 rumore alla volta (mescolarli richiede lavoro sul motore); PERFORM suona il Lead; pattern Dubbin' per Tiefgang.
 
+Controllo del 2026-12-08: corretta una lettura oltre il buffer (amb.c wd_read). Degli scenari in tests/scenarios solo
+alcuni passano (con octsel): gli altri 27 non sono stati controllati uno per uno e molti si aspettano pagine e brani
+vecchi; foreign cerca un file che manca. AddressSanitizer qui non parte (si usa -fsanitize=undefined).
+Aperto: nomi delle progressioni (Notte, Strada, ...) in un menù al posto dei gradi su ALGORITHM in HOME (proposto, da
+confermare); mescolare più rumori in Atmos (costoso); flash UC25HQ80 non provata; giudicare sull'FM-1 le ultime modifiche.
+
 Rheingold a terra (RG_BASE 103). GLO Linee: ora volumi 0-100 (strato fermo = 0, alzandolo entra sulla battuta).
 
 Curva del filtro su HOME in trasparenza (cv_veil); linea aerea tenue sempre visibile e scintille casuali sul pantografo.

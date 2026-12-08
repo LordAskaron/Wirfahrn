@@ -63,7 +63,7 @@ chiude prima). Fino a 8 note: sequenza di 8 passi; di più: 16. Il tasto lampegg
 tenuto: i bianchi 7-11 sono le mosse, il bianco 6 il mix, il tasto più alto fa dimenticare il Lead. SEL tenuto: Lock.
 
 **OCT- / OCT+** — Sulle pagine Sequence, Lead, Seq 2: l'ottava, un passo a pressione. Altrove, la drum machine: OCT+
-accende/spegne, OCT- passa al pattern successivo (12, dal meno al più aggressivo: Boom Bap, House, Cassa, New Wave, Dekadenz, Dritto,
+accende/spegne, OCT- passa al pattern successivo (13, dal meno al più aggressivo: Boom Bap, House, Cassa, New Wave, Dekadenz, Dritto,
 Motorik, Dembow, Amen, Electro, Italo, Love, Dubbin'). SELECT cambia il kit (Wirfahrn, 707, 808, 909, Linn, 303, Eleganz). K1 Kick, K2 Snare, K3 Hi-hat,
 K4 Basso: girando apri il **menù** della linea (None, poi i suoi suoni; il basso: le sue linee), la manopola scorre la
 lista, fermo 1,5 s si sceglie e la linea parte sul prossimo 1 o 3 (None: subito). Tenuti

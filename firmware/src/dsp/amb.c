@@ -4879,6 +4879,8 @@ static inline float wd_read(const int16_t *b, float d)
     int i0, i1;
     if (r < 0.0f)
         r += (float)WD_N;
+    if (r >= (float)WD_N)                       /* (a hair under 0 rounds up to WD_N: past the buffer) */
+        r = 0.0f;
     i0 = (int)r;
     i1 = i0 + 1 < WD_N ? i0 + 1 : 0;
     a = r - (float)i0;

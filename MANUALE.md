@@ -30,7 +30,7 @@ Su ogni pagina, la riga sopra le manopole dice in breve a che cosa serve (mentre
 che chiude (Shut) o apre (Open) il suono. OCT+ tenuto 2 s: generazione automatica on/off.
 
 **FX** — Space: Echo, Echo time, Feedback, Reverb (Blur, Tone, Width, Size restano ai valori del brano). Ancora: **Atmos**:
-K1 Rain, K2 Wind, K3 Surf, K4 Tape: il volume, 0-100; suona un rumore alla volta. La pioggia si vede sulla strada.
+K1 Rain, K2 Wind, K3 Space (astronavi che passano, a caso), K4 Tape (rovina tutta la traccia: lo-fi, saturazione, dropout): il volume, 0-100; suona un rumore alla volta. Pioggia e vento si vedono sulla strada (alberi e nuvole).
 
 **ENV** — Drone: Pedal, Reso, Phaser, Attack. Ancora: suono del Drone (Colour, Release, Reverb, Echo)..
 

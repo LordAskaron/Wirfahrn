@@ -5151,6 +5151,8 @@ static float atm_gate, atm_w[2] = {0.3f, 0.6f}, atm_wt[2] = {0.5f, 0.5f}, atm_gu
              atm_c[2][4], atm_sw[2] = {0.0f, 0.4f}, atm_swr[2] = {0.11f, 0.13f}, atm_lp[2], bl_ph, bl_dt, bl_env,
              bl_gl, bl_gr, bl_wait, atm_hl, atm_hr, bl_dt1, bl_glk, bl_idx, bl_dk = 0.999f, bl_step;
 static int bl_burst;
+static float sh_wait = 100000.0f, sh_len, sh_age, sh_ph, sh_f, sh_fk = 1.0f, sh_tr, sh_pw, sh_g;   /* (Space's ships: a whine that
+                                                  * slides, falls or climbs, passing from one side to the other) */
 /* (the voices batch) Wind's pink poles and its level now (each side's), Surf's top low-pass; Rain's drops: RN_N rings,
  * each a sine (its phase, its step now and the step it rises to) under two decays, a slow one (the ring) less a quick
  * one (its 3 ms onset: soft, not a click), panned; the wait to the next drop (samples) */
@@ -5686,6 +5688,25 @@ static void render_atmos(uint32_t n)
             bl_ph += bl_dt;
             if (bl_ph >= 1.0f)
                 bl_ph -= 1.0f;
+            if ((sh_wait -= 1.0f) <= 0.0f) {     /* a ship, now and then: 1.5 .. 5.5 s, a whine of 150 .. 850 Hz sliding up to
+                                                  * an octave and a half either way, every 3 .. 12 s */
+                const float oct = (atm_u() - 0.5f) * 3.0f;
+                sh_len = (1.5f + 4.0f * atm_u()) * EN_SR;
+                sh_f = (150.0f + 700.0f * atm_u()) * (1.0f / EN_SR);
+                sh_fk = fm_exp2f(oct / sh_len);
+                sh_tr = 0.0f, sh_age = 0.0f, sh_ph = 0.0f;
+                sh_pw = atm_u() < 0.5f ? 0.5f : -0.5f;
+                sh_g = 0.35f + 0.3f * atm_u();
+                sh_wait = sh_len + (1.0f + 8.0f * atm_u()) * EN_SR / busy;
+            }
+            if (sh_age < sh_len) {
+                const float u = sh_age / sh_len, e = sine(0.5f * u), pn = 0.5f + 0.45f * sine(0.25f + sh_pw * u),
+                            x = sh_g * e * sine(sh_ph + 0.6f * sine(0.5f * sh_ph)) * (0.7f + 0.3f * sine(sh_tr));
+                l += x * (1.0f - pn), r += x * pn;
+                sh_ph += sh_f, sh_tr += 9.0f / EN_SR, sh_f *= sh_fk, sh_age += 1.0f;
+                if (sh_ph >= 4.0f)
+                    sh_ph -= 4.0f;
+            }
             esend[j] += 0.9f * ec * (l + r) * g;  /* (into the echo, twittering) */
             break;
         case ATM_RAIN: {                         /* (one draw, two noises, as Wind's) */
@@ -6837,6 +6858,8 @@ static void lead_delay(float in, float amt, float *l, float *r)
 }
 
 static float out_lim = 1.0f;
+static float lf_amt, lf_hl, lf_hr, lf_l, lf_r, lf_cnt, lf_g = 1.0f, lf_gt = 1.0f, lf_wait;   /* Tape's lo-fi */
+static uint32_t lf_rng = 12345u;
 static void render_chunk(int32_t *out, uint32_t n, float gain)
 {
     uint32_t j;
@@ -6865,15 +6888,19 @@ static void render_chunk(int32_t *out, uint32_t n, float gain)
     render_lead(n);
     render_crash(n);
     widen(n);                                    /* (the chord's and the pings' dry, wider) */
-    if (atm_char == ATM_TAPE)
-        render_crackle(n);
-    else
+    if (atm_char == ATM_TAPE) {                  /* Tape: no sound of its own: it wears the whole track (below) */
+        for (j = 0; j < n; j++)
+            crl[j] = crr[j] = 0.0f;
+        atm_g_out = en_atm_gain = 0.0f;
+    } else
         render_atmos(n);
     layer_act();
     if (fxm || fx_ph > 0.005f)
         render_fx(n);
     eg += (1.0f - eg) * fx_wash;                 /* Wash: everything into the echo */
     epk = en_echo_pk;
+    lf_amt += (((atm_char == ATM_TAPE && !(mutes & EN_M_NOISE)) ? (float)par[P_CRACKLE] * 0.01f : 0.0f) - lf_amt) *
+              fm_minf((float)n / (0.4f * EN_SR), 1.0f);
     for (j = 0; j < n; j++) {
         float dl, dr, wl, wr, l, r, el, er, rin, sd, dry = 1.0f - 0.75f * fx_wash;
         echoes(esend[j] * eg, &el, &er);
@@ -6938,6 +6965,31 @@ static void render_chunk(int32_t *out, uint32_t n, float gain)
                                                                                   * user's ear; the loop held, the
                                                                                   * level steadier) */
         r = (r + crr[j]) * 0.75f * gain;
+        if (lf_amt > 0.003f) {                   /* Tape: the whole track worn: the rate down (44 kHz to ~9), the highs gone,
+                                                  * pushed into a soft clip, and the tape now and then dropping out */
+            const float a = lf_amt, wet = fm_minf(a * 4.0f, 1.0f), c = 0.9f - 0.78f * a;
+            float tl, tr2;
+            lf_rng = lf_rng * 1664525u + 1013904223u;
+            if ((lf_cnt -= 1.0f) <= 0.0f) {
+                lf_cnt += 1.0f + 4.0f * a * a;
+                lf_hl = l, lf_hr = r;
+            }
+            lf_l += c * (lf_hl - lf_l);
+            lf_r += c * (lf_hr - lf_r);
+            if ((lf_wait -= 1.0f) <= 0.0f) {     /* a dropout: 40 .. 150 ms down to a quarter; about once in 8 s at the
+                                                  * top, rarer below */
+                lf_gt = lf_gt < 1.0f ? 1.0f : 0.25f;
+                lf_wait = lf_gt < 1.0f ? (0.04f + 0.11f * (float)(lf_rng >> 8) * (1.0f / 16777216.0f)) * EN_SR
+                                       : (2.0f + 6.0f * (float)(lf_rng >> 8) * (1.0f / 16777216.0f)) * EN_SR / (0.3f + a);
+            }
+            lf_g += (lf_gt - lf_g) * 0.002f;
+            tl = lf_l * lf_g * (1.0f + 2.0f * a);
+            tr2 = lf_r * lf_g * (1.0f + 2.0f * a);
+            tl = tl / (1.0f + fm_fabsf(tl)) * 1.6f + 0.004f * a * (float)(int32_t)lf_rng * (1.0f / 2147483648.0f);   /* (and a little hiss) */
+            tr2 = tr2 / (1.0f + fm_fabsf(tr2)) * 1.6f - 0.004f * a * (float)(int32_t)lf_rng * (1.0f / 2147483648.0f);
+            l += wet * (tl - l);
+            r += wet * (tr2 - r);
+        }
         if (mf_lp < 14.15f || mf_hp > 4.35f) {   /* the master filter */
             l = mfx(l, mf_s);
             r = mfx(r, mf_s + 4);

@@ -83,3 +83,5 @@ Curva del filtro su HOME in trasparenza (cv_veil); linea aerea tenue sempre visi
 2026-12-09 (2): ALGORITHM su HOME = colore degli accordi dei tasti (Maj7, Min7, Dom7, Maj9, Min9, Sus4, Add9, Six; single), il brano parte col suo (en_lead_chord_auto); progressioni tolte. SELECT ovunque (tranne kit/Pattern/LFO/Move) = preset Lead. Atmos: volume a 1/4 (i valori dei brani x4), rumore non attivo grigio. Da fare: autoradio col nastro su Tape; vento che muove gli alberi.
 
 2026-12-09 (3): corretto: ALGORITHM su HOME cambia il MODO (Key: Mode), non il colore degli accordi (resta in amb.c, non usato: en_lead_chord*). Tape: autoradio trasparente + nastro che esce (ui.c draw_radio, solo pagina Atmos); vento = alberi che oscillano (road_tree dx). Da giudicare sull'FM-1.
+
+2026-12-09 (4): tolta la grafica autoradio. Tape = lo-fi sul master (amb.c, lf_*), non genera più suoni suoi. Atmos pagina: Surf -> Space (ATM_SPACE, con navicelle: sh_*). Vento: anche le nuvole più veloci. Punti delle sequenze: spariti se in mute, semitrasparenti. Casello: in simulatore l'accordo cambia a 8 battute (Am7->Dm7); da ricontrollare sul dispositivo.

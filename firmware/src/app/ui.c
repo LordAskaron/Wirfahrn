@@ -63,7 +63,7 @@ static const char *const VIEW_HELP[NVIEWS] = {
     "Atmos filter motion",
     "Start and stop layers",
     "Wobble a layer",
-    "Rain, wind, surf, tape",
+    "Rain, wind, space, tape",
     "Arpeggiate the lead",
 };
 #define B_NONE 0xFFu
@@ -186,7 +186,7 @@ static const char *const KNOB_LABEL[NVIEWS][4] = {
     {"Width", "Time", "Rate", "Intro"},
     {"Drone", "Seq", "Seq 2", "Lead"},
     {"Shape", "Rate", "Depth", "Polarity"},
-    {"Rain", "Wind", "Surf", "Tape"},
+    {"Rain", "Wind", "Space", "Tape"},
     {"Mode", "Rate", "Octaves", "Gate"},
 };
 /* what each knob does, a line: on the rule above the knobs while it's being turned (in capitals; each fits the
@@ -221,7 +221,7 @@ static const char *const KNOB_HELP[NVIEWS][4] = {   /* (BERLIN's, a row a view, 
     {"How far its filter wanders", "How long one move takes", "How often a new move starts", "Bars its filter takes to open"},
     {"The Drone's level", "The Sequence's level", "Sequence 2's level", "The Lead's level"},
     {"The wave: sine to random", "Cycle on the tempo (SELECT: layer)", "How far it moves the filter", "Both ways, up only, down only"},
-    {"Rain: its level, 0 off", "Wind: its level, 0 off", "Surf: its level, 0 off", "Tape hiss: its level, 0 off"},
+    {"Rain: its level, 0 off", "Wind: its level, 0 off", "Space: its level, 0 off", "Tape: the track worn, 0 off"},
     {"Arpeggio: the keys held, in turn", "A step's length", "Over how many octaves", "A note's length in its step"},
 };
 
@@ -452,7 +452,7 @@ static const char *const LFO_SHAPE[6] = {"Sine", "Triangle", "Ramp up", "Ramp do
 static const char *const LFO_POL[3] = {"Bipolar", "Up", "Down"};
 static const char *const LFO_RATE[10] = {"4 bars", "2 bars", "1 bar", "2/4", "3/8", "1/4", "1/8", "1/12", "1/16", "1/32"};   /* (the LFO's cycle, on the tempo: the right is faster) */
 static const char *const LFO_LAYER[5] = {"DRONE", "SEQ", "LEAD", "SEQ 2", "ATMOS"};
-static const uint8_t AT_CHAR[4] = {8, 1, 2, 5};  /* (the Atmos page: Rain, Wind, Surf, Tape) */
+static const uint8_t AT_CHAR[4] = {8, 1, 3, 5};  /* (the Atmos page: Rain, Wind, Space, Tape) */
 static uint8_t ar_ui[4] = {0, 2, 1, 60};         /* (the arpeggiator, as the engine starts) */
 static const char *const AR_MODE[5] = {"Off", "Up", "Down", "Up-Down", "Random"}, *const AR_RATE[4] = {"1/4", "1/8", "1/16", "1/32"};
 static int knob_get(int k)
@@ -1444,7 +1444,6 @@ static __attribute__((unused)) void level_turn(int l, int32_t e)         /* SELE
     say(LAYER_NAME[l], t);
     oct_show(l);
 }
-static int ch_i __attribute__((unused));                                 /* the keys' progression + 1 (0: single notes) */
 static int ld_pick, ld_pick_piece = -1;          /* the Lead preset in use (another piece: its own) */
 static int lead_cur(void)
 {
@@ -2535,8 +2534,11 @@ static void draw_celestial(uint32_t ms, uint16_t sky)
     }
 }
 
+static int wind_level(void);
 static void draw_clouds(uint32_t ms, int bright, uint16_t sky)
 {
+    static uint32_t last_ms;
+    static float cl_x;
     static const int16_t CX0[4] = {34, 108, 176, 228};
     static const int16_t CY0[4] = {24, 42, 19, 36};
     static const int16_t CW0[4] = {34, 26, 38, 28};
@@ -2551,7 +2553,9 @@ static void draw_clouds(uint32_t ms, int bright, uint16_t sky)
         alpha = 16;
     c_hi = mix(sky, c_base, alpha);
     c_lo = mix(sky, mix(c_base, sky, 5), alpha);
-    scroll = (int)((ms / 180u) % 280u);
+    cl_x += (float)(ms - last_ms < 1000u ? ms - last_ms : 0u) * (1.0f / 180.0f) * (1.0f + 0.05f * (float)wind_level());   /* (wind: quicker) */
+    last_ms = ms;
+    scroll = (int)cl_x % 280;
 
     for (i = 0; i < 4; i++) {
         int32_t x = (int32_t)CX0[i] - scroll;
@@ -2874,52 +2878,6 @@ static int rain_level(void)                      /* the Atmosphere's rain as hea
     const int c = proj.par[P_NCHAR];
     return (c == 6 || c == 7 || c == 8) && line_on(4) ? proj.par[P_CRACKLE] : 0;
 }
-static void blend_rect(int32_t x, int32_t y, int32_t w, int32_t h, uint16_t c, uint32_t a)
-{
-    int32_t i, j;
-    for (j = 0; j < h; j++)
-        for (i = 0; i < w; i++)
-            px_blend(x + i, y + j, c, a);
-}
-static int tape_level(void)                      /* Tape as heard on the Atmos page: its level, else 0 */
-{
-    return ui.view == V_ATMIX && proj.par[P_NCHAR] == 5 && line_on(4) ? proj.par[P_CRACKLE] : 0;
-}
-static void draw_radio(uint32_t now)             /* a 1970s car radio, see-through; the tape comes out of it the more
-                                                  * the Tape is turned up: from a thread to a tangle */
-{
-    const int amt = tape_level();
-    int32_t i, j, n, nr;
-    uint32_t sec = now / 80u;
-    blend_rect(56, 34, 128, 52, RGB(70, 64, 70), 8);
-    blend_rect(56, 34, 128, 1, RGB(190, 184, 190), 11);
-    blend_rect(56, 85, 128, 1, RGB(190, 184, 190), 11);
-    blend_rect(56, 34, 1, 52, RGB(190, 184, 190), 11);
-    blend_rect(183, 34, 1, 52, RGB(190, 184, 190), 11);
-    blend_rect(62, 40, 76, 12, RGB(16, 16, 22), 12);                 /* the dial */
-    for (i = 0; i < 19; i++)
-        blend_rect(65 + i * 4, 42, 1, i % 3 ? 3 : 5, RGB(210, 200, 170), 12);
-    blend_rect(65 + (int32_t)(amt * 70 / 100), 40, 1, 12, RGB(230, 110, 50), 16);
-    blend_rect(144, 40, 34, 12, RGB(16, 16, 22), 12);
-    for (i = 0; i < 4; i++)
-        blend_rect(147 + i * 8, 44, 5, 4, RGB(200, 60, 50), i < 1 + amt / 34 ? 14 : 5);   /* (a little light each third) */
-    blend_rect(64, 56, 11, 20, RGB(150, 146, 150), 9);               /* the knobs */
-    blend_rect(165, 56, 11, 20, RGB(150, 146, 150), 9);
-    blend_rect(68, 58, 2, 6, RGB(240, 240, 240), 12);
-    blend_rect(169, 58, 2, 6, RGB(240, 240, 240), 12);
-    blend_rect(84, 60, 72, 12, RGB(6, 6, 10), 14);                   /* the cassette slot */
-    blend_rect(84, 60, 72, 1, RGB(210, 206, 210), 11);
-    nr = amt > 40 ? 2 : 1;                                           /* the tape: out of the slot, down over the road */
-    n = amt * 74 / 100;
-    for (j = 0; j < nr; j++) {
-        const int32_t x0 = j ? 106 : 124;
-        for (i = 0; i < n; i++) {
-            const int32_t x = x0 + tri_w(sec + (uint32_t)i + (uint32_t)j * 7u, 20) * (4 + i * amt / 250) / 5 + (j ? -i / 4 : i / 5);
-            road_rect(x, 68 + i, 3, 1, RGB(72, 44, 28));
-            road_rect(x, 68 + i, 1, 1, RGB(128, 90, 60));
-        }
-    }
-}
 static void draw_rain(uint32_t now)              /* streaks over the whole scene, the more the louder */
 {
     const int n = rain_level() * 3 / 2;
@@ -3046,12 +3004,15 @@ static void draw_lanes(uint16_t sky, int bright)
         const int len = proj.par[l ? P_SEQ2LEN : P_SEQLEN], pos = en_loop_pos[l],
                   lit = lay < 0 || lay == (l ? 3 : 1);
         const int32_t y = home ? 41 + l * 10 : 108 + l * 16;
+        const uint16_t col = home ? mix(sky, C[l], 10) : C[l];   /* (the road's: see-through) */
+        if (!line_on(l ? 3 : 1))                 /* (a muted sequence: no dots at all) */
+            continue;
         for (i = 0; i < len && i < 16; i++) {
             const int32_t x = x0 + i * dx;
             if (en_playing && i == pos)
                 cv_round(x - 3, y - 3, 7, 7, 3, lit ? ink : K_DIM);
             else if (p >> i & 1u)
-                cv_round(x - 2, y - 2, 5, 5, 2, lit ? C[l] : T[l]);
+                cv_round(x - 2, y - 2, 5, 5, 2, lit ? col : T[l]);
             else
                 cv_rect(x, y, 1, 1, lit ? rest_lit : rest_dim);
         }
@@ -3603,10 +3564,6 @@ static void draw_main(void)
         moving = en_playing;
         draw_road(now);
         draw_rain(now);
-        if (tape_level()) {
-            draw_radio(now);
-            moving = 1;
-        }
         if (rain_level() || wind_level())
             moving = 1;
     } else {

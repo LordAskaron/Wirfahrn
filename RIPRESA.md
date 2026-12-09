@@ -1,5 +1,5 @@
 Sto lavorando al mio firmware Wirfahrn per M-VAVE FM-1 (fork di Nachtfahrt).
-Repo GitHub: LordAskaron/wirfarn. Lavora solo sul branch "LavoroRipreso" (nato da "pulizia", che non va toccato).
+Repo GitHub: LordAskaron/wirfahrn. Lavora solo sul branch "LavoroRipreso" (nato da "pulizia", che non va toccato).
 Ho il piano free: risparmia, leggi solo il necessario, niente suite di test completa, un solo commit e push per
 richiesta, controlla che la build su GitHub riesca, risposta breve. Se una richiesta è costosa, avvisami prima.
 Raccolgo le correzioni in un unico messaggio. Prima di modificare, aspetta la mia richiesta.

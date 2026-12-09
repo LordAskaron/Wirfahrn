@@ -87,3 +87,5 @@ Curva del filtro su HOME in trasparenza (cv_veil); linea aerea tenue sempre visi
 2026-12-09 (4): tolta la grafica autoradio. Tape = lo-fi sul master (amb.c, lf_*), non genera più suoni suoi. Atmos pagina: Surf -> Space (ATM_SPACE, con navicelle: sh_*). Vento: anche le nuvole più veloci. Punti delle sequenze: spariti se in mute, semitrasparenti. Casello: in simulatore l'accordo cambia a 8 battute (Am7->Dm7); da ricontrollare sul dispositivo.
 
 2026-12-09 (5): Tape: corretto il volume (makeup della saturazione in render_chunk: non alza più il drone). Space: via bleep e navicelle, ora manda tutta la traccia nel riverbero a piastra (sp_amt, coda più lunga). Luna: tolto l'alone, raggio 5.5 -> 10.5. Da ascoltare sull'FM-1: Tape (livello), Space.
+
+2026-12-09 (6): FX pagina Space: K4 Reverb -> Redux (ui.c K_RDX, en_redux, amb.c C_REDUX/rd_*; rate 44.1k->~2.2k e bit 16->4 insieme, 0 = spento, non salvato; sul master dopo Tape). Il reverb dei brani resta nei parametri dei brani e nelle pagine suono. Da ascoltare sull'FM-1.

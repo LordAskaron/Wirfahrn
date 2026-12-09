@@ -615,7 +615,8 @@ const char *en_chord_name(const int *pcs, int n, char *buf)
 }
 
 /* ------------------------------------------------------------ commands --- */
-enum { C_SET, C_POOL, C_PLAY, C_NEXT, C_FREEZE, C_SEED, C_PANIC, C_CLOCK, C_REGROW, C_MUTE, C_PERF, C_FX, C_SEQ, C_MACRO, C_PROT, C_REWALK, C_LOCK, C_SEQSET, C_LKEY, C_MOVE, C_LFORGET, C_THEME, C_LMIDI, C_LCHORD, C_LFO, C_KQ, C_SETQ, C_POOLQ, C_BAR, C_SETB, C_AUTO, C_LARP };
+enum { C_SET, C_POOL, C_PLAY, C_NEXT, C_FREEZE, C_SEED, C_PANIC, C_CLOCK, C_REGROW, C_MUTE, C_PERF, C_FX, C_SEQ, C_MACRO, C_PROT, C_REWALK, C_LOCK, C_SEQSET, C_LKEY, C_MOVE, C_LFORGET, C_THEME, C_LMIDI, C_LCHORD, C_LFO, C_KQ, C_SETQ, C_POOLQ, C_BAR, C_SETB, C_AUTO, C_LARP, C_REDUX };
+static float rd_t, rd_amt, rd_ph, rd_hl, rd_hr;   /* Redux on the master (FX page's last knob): 0..1, not saved */
 static void kq_post(int w, int v);
 static int pq_defer(uint32_t c);
 static void cmd_exec(uint32_t c);
@@ -2416,6 +2417,7 @@ static void lead_off(void)                       /* the note let go */
 }
 void en_lead_key(int d, int on) { post(C_LKEY, d, on); }
 void en_lead_arp(int what, int v) { post(C_LARP, what, v); }
+void en_redux(int v) { post(C_REDUX, 0, v); }
 void en_lead_midi(int note, int on) { post(C_LMIDI, note, on); }
 void en_lead_forget(void) { post(C_LFORGET, 0, 0); }
 
@@ -4811,6 +4813,9 @@ static void cmd_exec(uint32_t c)
                 lfo_set[a >> 2][kind] = (uint8_t)(b > hi ? hi : b < 0 ? 0 : b);
             }
             break;
+        case C_REDUX:                            /* Redux: 0 off .. 100 (the rate and the bits both down) */
+            rd_t = (float)(b < 0 ? 0 : b > 100 ? 100 : b) * 0.01f;
+            break;
         case C_LARP:
             if (a == 0 && ar_set[0] != b)
                 ar_clear();                      /* (a mode changed under held keys: let go) */
@@ -6848,6 +6853,7 @@ static void render_chunk(int32_t *out, uint32_t n, float gain)
     epk = en_echo_pk;
     lf_amt += (((atm_char == ATM_TAPE && !(mutes & EN_M_NOISE)) ? (float)par[P_CRACKLE] * 0.01f : 0.0f) - lf_amt) *
               fm_minf((float)n / (0.4f * EN_SR), 1.0f);
+    rd_amt += (rd_t - rd_amt) * fm_minf((float)n / (0.1f * EN_SR), 1.0f);
     sp_amt += (((atm_char == ATM_SPACE && !(mutes & EN_M_NOISE)) ? (float)par[P_CRACKLE] * 0.01f : 0.0f) - sp_amt) *
               fm_minf((float)n / (0.4f * EN_SR), 1.0f);
     for (j = 0; j < n; j++) {
@@ -6941,6 +6947,16 @@ static void render_chunk(int32_t *out, uint32_t n, float gain)
             tr2 = tr2 / (1.0f + fm_fabsf(tr2)) * mk - 0.004f * a * (float)(int32_t)lf_rng * (1.0f / 2147483648.0f);
             l += wet * (tl - l);
             r += wet * (tr2 - r);
+        }
+        if (rd_amt > 0.003f) {                   /* Redux (as Ableton's): the rate 44.1 kHz down to ~2.2, the bits 16 down to 4 */
+            const float lv = fm_exp2f(15.0f - 12.0f * rd_amt), iv = fm_exp2f(12.0f * rd_amt - 15.0f);
+            rd_ph += fm_exp2f(-4.3f * rd_amt);
+            if (rd_ph >= 1.0f) {
+                rd_ph -= 1.0f;
+                rd_hl = l, rd_hr = r;
+            }
+            l = fm_floorf(rd_hl * lv + 0.5f) * iv;
+            r = fm_floorf(rd_hr * lv + 0.5f) * iv;
         }
         if (mf_lp < 14.15f || mf_hp > 4.35f) {   /* the master filter */
             l = mfx(l, mf_s);

@@ -119,7 +119,8 @@ enum { K_LEDS = 200, K_CPU, K_NONE, K_SLOT, K_CQ, K_CX,    /* (the Chords page: 
        K_SAVE, K_CLOSE,                                      /* (Setup: a turn saves; it shows whether it's saved) */
        K_AT0, K_AT1, K_AT2, K_AT3, K_AR0, K_AR1, K_AR2, K_AR3,
        K_LSH, K_LRT, K_LDP, K_LPL,                           /* (the LFO page: the layer's Shape, Rate, Depth, Polarity) */
-       K_LN0, K_LN1, K_LN2, K_LN3 };                         /* (the Lines page: Drone, Seq, Seq 2, Lead, started or stopped) */
+       K_LN0, K_LN1, K_LN2, K_LN3,
+       K_RDX };                                              /* (the FX page: Redux, on the master, not saved) */                         /* (the Lines page: Drone, Seq, Seq 2, Lead, started or stopped) */
 static const char *const LANE_NAME[EN_NDRUM] = {"Steps", "Steps 2", "Octaves", "Octaves 2", "Skips"};   /* (BERLIN:
                                                   * the Sequence's and Sequence 2's) */
 static int lane_seq(int d) { return d == 1 || d == 3; }   /* (a lane's sequence: its accents, its chance) */
@@ -130,7 +131,7 @@ static const uint16_t VIEW_KNOB[NVIEWS][4] = {
     {P_DENSITY, P_SEQOCT, P_SEQLEN, P_SEQGRID},  /* the Sequence */
     {P_LDENS, P_LOCT, P_GLIDE, P_VIB},           /* (the Lead) */
     {P_SCH1, P_SEQ2OCT, P_SEQ2LEN, P_SEQ2},      /* (Sequence 2) */
-    {P_ECHO, P_ETIME, P_FEEDBACK, P_REVERB},
+    {P_ECHO, P_ETIME, P_FEEDBACK, K_RDX},
     {P_TUNE, P_MIDI, K_LEDS, K_SAVE},
     {P_CHORD, P_SEQ, P_LEAD, P_SEQ2},
     {P_CCOL, P_DREL, P_DRREV, P_DRECHO},        /* the Drone's sound */
@@ -163,7 +164,7 @@ static const char *const KNOB_LABEL[NVIEWS][4] = {
     {"Density", "Octave", "Length", "Grid"},
     {"Phrases", "Octave", "Glide", "Vibrato"},
     {"Zahlen", "Octave", "Length", "Level"},
-    {"Echo", "Echo time", "Feedback", "Reverb"},
+    {"Echo", "Echo time", "Feedback", "Redux"},
     {"Tune", "MIDI out", "Lights", "Save"},
     {"Drone", "Seq", "Lead", "Seq 2"},
     {"Colour", "Release", "Reverb", "Echo"},
@@ -198,7 +199,7 @@ static const char *const KNOB_HELP[NVIEWS][4] = {   /* (BERLIN's, a row a view, 
     {"How many of the steps sound", "Two octaves down to two up", "Steps before it returns", "Eighths, or sixteenths"},
     {"How often it plays a phrase", "Two octaves down to one up", "How long it slides, note to note", "How deep the late vibrato"},
     {"How likely each note plays", "Its octave (Motion moves it a while)", "Steps: a step short, it drifts", "Its level"},
-    {"How much goes into the echo", "The echo's time: 1/8 to a bar", "How long the repeats go on", "How much goes into the plate"},
+    {"How much goes into the echo", "The echo's time: 1/8 to a bar", "How long the repeats go on", "Rate and bits down: crushed"},
     {"Fine tuning, in cents", "Notes and clock out over MIDI", "The keys' and buttons' lights", "A turn saves all eight pieces"},
     {"The Drone's level", "The Sequence's level", "The Lead's level", "Sequence 2's level"},
     {"Darker, or brighter and wider", "How long it fades at a change", "How much goes into the plate", "How much goes into the echo"},
@@ -453,10 +454,13 @@ static const char *const LFO_POL[3] = {"Bipolar", "Up", "Down"};
 static const char *const LFO_RATE[10] = {"4 bars", "2 bars", "1 bar", "2/4", "3/8", "1/4", "1/8", "1/12", "1/16", "1/32"};   /* (the LFO's cycle, on the tempo: the right is faster) */
 static const char *const LFO_LAYER[5] = {"DRONE", "SEQ", "LEAD", "SEQ 2", "ATMOS"};
 static const uint8_t AT_CHAR[4] = {8, 1, 3, 5};  /* (the Atmos page: Rain, Wind, Space, Tape) */
+static uint8_t rdx_ui;                          /* (Redux: 0, not saved) */
 static uint8_t ar_ui[4] = {0, 2, 1, 60};         /* (the arpeggiator, as the engine starts) */
 static const char *const AR_MODE[5] = {"Off", "Up", "Down", "Up-Down", "Random"}, *const AR_RATE[4] = {"1/4", "1/8", "1/16", "1/32"};
 static int knob_get(int k)
 {
+    if (k == K_RDX)
+        return rdx_ui;
     if (k >= K_AR0 && k <= K_AR3)
         return ar_ui[k - K_AR0];
     if (k >= K_AT0 && k <= K_AT3)
@@ -504,7 +508,7 @@ static void knob_range(int k, int *lo, int *hi)
         static const uint8_t LO[4] = {0, 0, 1, 10}, HI[4] = {4, 3, 3, 100};
         *lo = LO[k - K_AR0];
         *hi = HI[k - K_AR0];
-    } else if (k >= K_AT0 && k <= K_AT3) {
+    } else if ((k >= K_AT0 && k <= K_AT3) || k == K_RDX) {
         *lo = 0;
         *hi = 100;
     } else if (k == K_CLOSE) {
@@ -531,7 +535,7 @@ static const char *knob_name(int k)
         return en_param_info(k)->name;
     return k == K_LEDS ? "Lights" : k == K_CPU ? "CPU" : k == K_SLOT ? "Slot" : k == K_CQ ? "Chord" : k == K_CX ? "Type"
          : k == K_LANE ? "Lane" : k == K_LCH ? "Zahlen" : k == K_FILTER ? "Filter" : k == K_DUB ? "Wet"
-         : k == K_ENERGY ? "Energy" : k == K_SPACE ? "Duck" : k == K_MODE ? "Mode" : k == K_PLAY ? "Play" : k == K_SAVE ? "Save" : "";
+         : k == K_ENERGY ? "Energy" : k == K_SPACE ? "Duck" : k == K_MODE ? "Mode" : k == K_PLAY ? "Play" : k == K_SAVE ? "Save" : k == K_RDX ? "Redux" : "";
 }
 static void knob_text(int k, char *b)
 {
@@ -542,7 +546,7 @@ static void knob_text(int k, char *b)
             ;
     } else if (k >= K_AR2 && k <= K_AR3) {
         itoa_u((uint32_t)v, b);
-    } else if (k >= K_AT0 && k <= K_AT3) {
+    } else if ((k >= K_AT0 && k <= K_AT3) || k == K_RDX) {
         itoa_u((uint32_t)v, b);
     } else if (k == K_CLOSE) {
         if (!v) {
@@ -647,6 +651,11 @@ static void knob_set(int k, int v)
         return;
     if (k == K_CLOSE) {
         en_openclose = (int8_t)v;
+        return;
+    }
+    if (k == K_RDX) {                            /* Redux: to the engine (not saved, nothing dirty) */
+        rdx_ui = (uint8_t)v;
+        en_redux(v);
         return;
     }
     if (k >= K_AR0 && k <= K_AR3) {

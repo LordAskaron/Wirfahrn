@@ -2020,6 +2020,8 @@ int main(void)
     int pcs[4], n, i;
     char name[16];
 
+    en_auto = 1;   /* the Lead's own phrases are off at power on (HOME held turns them on): the tests want them on */
+
     /* Euclid: the classic patterns */
     CHECK(en_euclid(3, 8, 0) == pat("x..x..x."), "E(3,8) %x", en_euclid(3, 8, 0));
     CHECK(en_euclid(5, 8, 0) == pat("x.xx.xx."), "E(5,8) %x", en_euclid(5, 8, 0));

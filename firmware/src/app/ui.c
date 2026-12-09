@@ -1436,7 +1436,7 @@ static int oct_ring_on(uint32_t now)             /* the ring's layer + 1, while 
         return 0;
     return ui.oct_ring;
 }
-static void level_turn(int l, int32_t e)         /* SELECT on a layer's page: its level, 1 a detent */
+static __attribute__((unused)) void level_turn(int l, int32_t e)         /* SELECT on a layer's page: its level, 1 a detent */
 {
     char t[8];
     knob_set(LAYER_LEVEL[l], proj.par[LAYER_LEVEL[l]] + (int)e);
@@ -1958,10 +1958,8 @@ static void input(void)
             ui.lfo_layer = (uint8_t)((ui.lfo_layer + 5 + (e > 0 ? 1 : -1)) % 5);
             set_view(MOVE_VIEW[ui.lfo_layer]);
             say("MOVE", LFO_LAYER[ui.lfo_layer]);
-        } else if (oct_layer(ui.view) >= 0)
-            level_turn(oct_layer(ui.view), e);
-        else if (ui.view == V_DUB)               /* (HOME: the Lead presets) */
-            km_turn(KM_LEAD, e);                 /* (SELECT on HOME: the list) */
+        } else if (!kit_up() && !(ui.view == V_PAT && !ui.perf))
+            km_turn(KM_LEAD, e);                 /* (everywhere else: the Lead presets' list) */
         ui.turn_t = plat_ms();
     }
     if ((e = plat_enc(EN_ALGO)) != 0) {         /* a layer's page: its voice; the Chords page: the walk */
@@ -1982,13 +1980,10 @@ static void input(void)
         } else if (vp >= 0) {
             set_voice(vp, proj.par[vp] + (int)e);   /* (every detent: a quick turn comes as several at once) */
         } else if (ui.view == V_DUB) {           /* HOME: the keys' progression, round through single notes */
-            ch_i = ((ch_i + (int)(e % (EN_NLCHORDS + 1))) % (EN_NLCHORDS + 1) + EN_NLCHORDS + 1) % (EN_NLCHORDS + 1);
+            ch_i = en_lead_chord_get();
+            ch_i = ((ch_i + (e > 0 ? 1 : -1)) % (EN_NLCHORDS + 1) + EN_NLCHORDS + 1) % (EN_NLCHORDS + 1);
             en_lead_chord(ch_i - 1);
-            static char pt[48];
-            if (ch_i)
-                say("", en_prog_text(ch_i - 1, pt));
-            else
-                say("KEYS", "single");
+            say("KEYS", ch_i ? en_lead_chord_name(ch_i - 1) : "single");
         }                                        /* (elsewhere: nothing) */
         ui.turn_t = plat_ms();
     }
@@ -3814,7 +3809,7 @@ static void draw_knobs(void)
         }
     }
     for (i = 0; i < 4; i++) {
-        const int moff = ui.view == V_MIX && (ui.mutes & LAYER_MUTE[i]) == LAYER_MUTE[i];   /* (the mix: a muted
+        const int moff = (ui.view == V_MIX && (ui.mutes & LAYER_MUTE[i]) == LAYER_MUTE[i]) || (ui.view == V_ATMIX && !knob_get(VIEW_KNOB[ui.view][i]));   /* (the mix: a muted
                                                                                        * layer grey, its level kept) */
         int k = VIEW_KNOB[ui.view][i], lo, hi, v, hot = now_touch && ui.touched == (int)i;
         int32_t x = (int32_t)i * 60, cx = x + 30;

@@ -113,7 +113,7 @@ static const int16_t PC_NEBBIA[] = {   /* Italy, the early-1970s experiment: a t
     P_SEQ2, 40, P_S2VOICE, 0, P_SEQ2OCT, -1, P_SEQ2LEN, 7, P_MI3, 16,
     P_CHORD, 85, P_CVOICE, 0, P_PHASER, 55, P_PEDAL, 60, P_DRIFT, 2, P_PMODE, EN_WALK_WANDER,
     P_LEAD, 60, P_LVOICE, 4, P_GLIDE, 70, P_VIB, 30, P_LDENS, 35, P_LDIN, 8,
-    P_NCHAR, 1, P_CRACKLE, 12, P_REVERB, 55, P_ECHO, 35, P_FEEDBACK, 60,
+    P_NCHAR, 1, P_CRACKLE, 48, P_REVERB, 55, P_ECHO, 35, P_FEEDBACK, 60,
     P_ARC, 25, P_MOTION, 60, P_LMEM, 30,
     -1};
 static const int16_t PC_LIGHTS[] = {       /* America, the early-1980s film synthesizer: a dark, stubborn bass, sparse high
@@ -169,7 +169,7 @@ static const int16_t PC_VROCHI[] = {   /* Greece (rain), the early-1980s film sy
     P_SEQ2, 0,
     P_CHORD, 85, P_CVOICE, 2, P_CATT, 70, P_PEDAL, 60, P_DRIFT, 1, P_PMODE, EN_WALK_WANDER,
     P_LDIN, 4,
-    P_NCHAR, 9, P_CRACKLE, 10, P_REVERB, 70, P_SIZE, 85, P_ECHO, 30,
+    P_NCHAR, 9, P_CRACKLE, 40, P_REVERB, 70, P_SIZE, 85, P_ECHO, 30,
     P_ARC, 20, P_MOTION, 30, P_LMEM, 65,
     -1};
 static const int16_t PC_SOSTA[] = {   /* Italy, soft 1970s library music for a stop on the road: an electric-piano figure, a round bass, warm strings */
@@ -178,7 +178,7 @@ static const int16_t PC_SOSTA[] = {   /* Italy, soft 1970s library music for a s
     P_SEQ2, 85, P_S2VOICE, 5, P_SEQ2OCT, -2, P_SEQ2LEN, 16, P_MI3, 0,
     P_CHORD, 80, P_CVOICE, 1, P_CCOL, -15, P_DRIFT, 1, P_PMODE, EN_WALK_HOME,
     P_LEAD, 75, P_LVOICE, 2, P_VIB, 30, P_LDENS, 40, P_LDIN, 8,
-    P_NCHAR, 5, P_CRACKLE, 10, P_REVERB, 35, P_ECHO, 15,
+    P_NCHAR, 5, P_CRACKLE, 40, P_REVERB, 35, P_ECHO, 15,
     P_ARC, 15, P_MOTION, 25, P_LMEM, 80,
     -1};
 static const int16_t PC_ALBA[] = {   /* the end of the night: no drums, warm slow chords, a few notes as the light comes */
@@ -200,7 +200,7 @@ static const int16_t PC_OSSIGENO[] = {        /* the eleventh: after the pulsing
     P_CHORD, 78, P_CVOICE, 1, P_PHASER, 85, P_DRIFT, 2, P_PMODE, EN_WALK_HOME,
     P_LDIN, 8,
     P_REVERB, 55, P_SIZE, 80,
-    P_NCHAR, 1, P_CRACKLE, 7,
+    P_NCHAR, 1, P_CRACKLE, 28,
     P_MW0, 30, P_MR0, 25, P_MW3, 25, P_BRIDGE, 35,
     P_MI1, 8, P_ARC, 15, P_MOTION, 45, P_LMEM, 70, -1};
 static const int16_t PC_TERMINAL[] = {        /* airport ambient: sparse sampled piano and choir, very slow, a long room */
@@ -228,7 +228,7 @@ static const int16_t PC_AUTOSTRADA[] = {        /* a motorway pulse: a bright ba
     P_CHORD, 61, P_CVOICE, 3, P_DRIFT, 4, P_PMODE, EN_WALK_HOME,
     P_LDIN, 8,
     P_REVERB, 25, P_ECHO, 35,
-    P_NCHAR, 5, P_CRACKLE, 10,
+    P_NCHAR, 5, P_CRACKLE, 40,
     P_ARC, 15, P_MOTION, 35,
     P_LMEM, 85, -1};
 static const int16_t PC_TIEFGANG[] = {     /* Berlin, 1990s dub techno: one dark minor chord far down in a long echo,
@@ -240,7 +240,7 @@ static const int16_t PC_TIEFGANG[] = {     /* Berlin, 1990s dub techno: one dark
     P_CHORD, 66, P_CVOICE, 3, P_CCOL, -35, P_PHASER, 60, P_PEDAL, 70, P_DRIFT, 4, P_PMODE, EN_WALK_HOME,
     P_LDIN, 24,
     P_ECHO, 70, P_ETIME, 1, P_FEEDBACK, 76, P_REVERB, 55, P_SIZE, 80,
-    P_NCHAR, 5, P_CRACKLE, 14,
+    P_NCHAR, 5, P_CRACKLE, 56,
     P_ARC, 30, P_MOTION, 65,
     P_LMEM, 85, -1};
 static const int16_t PC_EISEN[] = {        /* early-1980s Duesseldorf body music: a dry, hard sequenced bass, one chord held
@@ -268,7 +268,7 @@ static const int16_t PC_RABARBARO[] = {        /* beatless warm pads: three slow
     P_CHORD, 90, P_CVOICE, 3, P_CCOL, -45, P_DRIFT, 2, P_PMODE, EN_WALK_HOME,
     P_LEAD, 50, P_LVOICE, 2, P_LDENS, 15, P_LDIN, 16, P_LOCT, -1,
     P_REVERB, 70, P_SIZE, 90, P_ECHO, 30,
-    P_NCHAR, 5, P_CRACKLE, 10,
+    P_NCHAR, 5, P_CRACKLE, 40,
     P_ARC, 10, P_MOTION, 20,
     P_LMEM, 90, -1};
 static const int16_t PC_SCHWEBUNG[] = {        /* early-1970s Berlin psychedelia: a swelling drone, a liquid gliding lead, deep phaser */
@@ -278,7 +278,7 @@ static const int16_t PC_SCHWEBUNG[] = {        /* early-1970s Berlin psychedelia
     P_CHORD, 82, P_CVOICE, 0, P_PEDAL, 55, P_PHASER, 90, P_CRES, 20, P_DRIFT, 1, P_PMODE, EN_WALK_WANDER,
     P_LDIN, 16,
     P_REVERB, 65, P_SIZE, 85, P_ECHO, 70, P_FEEDBACK, 75,
-    P_NCHAR, 3, P_CRACKLE, 10,
+    P_NCHAR, 3, P_CRACKLE, 40,
     P_ARC, 65, P_MOTION, 65,
     P_LMEM, 40, -1};
 static const int16_t PC_SOLE[] = {        /* a looping, warping electronic dance manner without drums: one figure that slowly opens */
@@ -2260,53 +2260,33 @@ int en_lead_idea(int8_t *off, uint8_t *dur)
 
 static int ld_audible(void) { return lead_vol > 0.0f && !(mutes & EN_M_BASS); }
 
-/* the keys' progressions (the first two black keys choose): four chords each, as degrees of the key's own seven-note
- * scale (so they sit with the piece), each with its colour: a 7th, a 9th (add9) or a suspended 4th and 9th */
-enum { PC_7, PC_9, PC_SUS };
+/* the keys' chords (ALGORITHM on HOME): each key plays a chord of this colour on its own note */
+static int ld_deg_note(int d);
 static const struct {
     const char *name;
-    uint8_t d[4], c[4];
+    uint8_t iv[4];
 } PROG[EN_NLCHORDS] = {
-    {"Notte",     {0, 5, 2, 6}, {PC_9, PC_7, PC_9, PC_SUS}},
-    {"Strada",    {3, 0, 6, 4}, {PC_9, PC_9, PC_7, PC_SUS}},
-    {"Luce",      {5, 3, 0, 4}, {PC_9, PC_7, PC_9, PC_SUS}},
-    {"Orizzonte", {1, 4, 0, 5}, {PC_7, PC_SUS, PC_9, PC_7}},
-    {"Giro",      {2, 5, 1, 4}, {PC_7, PC_9, PC_7, PC_SUS}},
-    {"Nebulosa",  {4, 2, 3, 0}, {PC_7, PC_7, PC_9, PC_9}},
-    {"Marea",     {6, 0, 1, 0}, {PC_9, PC_SUS, PC_7, PC_9}},
-    {"Discesa",   {0, 6, 5, 4}, {PC_SUS, PC_9, PC_7, PC_7}},
+    {"Maj7", {0, 4, 7, 11}}, {"Min7", {0, 3, 7, 10}}, {"Dom7", {0, 4, 7, 10}}, {"Maj9", {0, 4, 11, 14}},
+    {"Min9", {0, 3, 10, 14}}, {"Sus4", {0, 5, 7, 10}}, {"Add9", {0, 4, 7, 14}}, {"Six", {0, 4, 7, 9}},
 };
 static int ld_chord;                             /* the keys' progression + 1 (0: single notes) */
 const char *en_lead_chord_name(int i) { return PROG[(unsigned)i < EN_NLCHORDS ? i : 0].name; }
 void en_lead_chord(int i) { post(C_LCHORD, i + 1, 0); }
+int en_lead_chord_get(void) { return ld_chord; }
+int en_lead_chord_auto(const int16_t *pr)       /* a piece's first chord, as the keys' colour + 1 (the walk's: its mode's) */
+{
+    const int q = pr[P_CQ0], x = pr[P_CX0], mn = q == EN_CQ_MINOR || (!q && (EN_MODE_POOL[pr[P_MODE]] >> 3 & 1u));
+    return x == EN_CX_MAJ7 ? 1 : x == EN_CX_9 ? (mn ? 5 : 4) : x == EN_CX_ADD9 ? 7 : x == EN_CX_6 ? 8
+         : q == EN_CQ_SUS2 || q == EN_CQ_SUS4 ? 6 : x == EN_CX_7 ? (mn ? 2 : 3) : mn ? 2 : 1;
+}
 
-/* key d in progression p: keys 0..3 its four chords, each next four the same ones voiced higher; the notes, ascending,
- * packed within an octave over a floor, so the chords move little from one to the next */
+/* key d with chord colour p: the key's own note, and the colour's notes over it */
 static void ld_prog_notes(int p, int d, int *v)
 {
-    static const uint8_t MAJ[7] = {0, 2, 4, 5, 7, 9, 11}, MIN[7] = {0, 2, 3, 5, 7, 8, 10};
-    static const uint8_t OFF[3][4] = {{0, 2, 4, 6}, {0, 2, 4, 8}, {0, 3, 4, 8}};
-    const int k = (d % 4 + 4) % 4, g = d < 0 ? 0 : d > 15 ? 3 : d / 4, root = par[P_ROOT] % 12;
-    const int lo = 55 + root + 12 * par[P_LOCT] + 4 * g;
-    int deg = PROG[p].d[k];
-    int sc[7], i, j;
-    for (i = 0; i < 7; i++)                      /* (a shorter scale: its parent major or minor) */
-        sc[i] = nsteps == 7 ? steps[i] : (pool >> 3 & 1u) ? MIN[i] : MAJ[i];
-    if ((sc[(deg + 4) % 7] - sc[deg] + 12) % 12 == 6)
-        deg = (deg + 5) % 7;                     /* (no diminished chord: the one a third below) */
-    for (i = 0; i < 4; i++) {
-        int pc = sc[(deg + OFF[PROG[p].c[k]][i]) % 7];
-        if (i == 3 && (pc - sc[deg] + 12) % 12 == 1)
-            pc = sc[(deg + 6) % 7];              /* (no flat ninth: the 7th) */
-        v[i] = lo + (root + pc - lo % 12 + 24) % 12;
-        if (!i)
-            v[i] -= 12;                          /* (the chord's root in the bass: each chord told apart) */
-        for (j = i; j > 1 && v[j] < v[j - 1]; j--) {
-            const int x = v[j];
-            v[j] = v[j - 1];
-            v[j - 1] = x;
-        }
-    }
+    const int root = ld_deg_note(d < 0 ? 0 : d);
+    int i;
+    for (i = 0; i < 4; i++)
+        v[i] = root + PROG[p].iv[i];
 }
 
 /* a black key in a progression: a chord on the key's own note (raw), voiced as the others. In the scale, the
@@ -4291,7 +4271,7 @@ static void apply(int p, int v)
     case P_EVOLVE: evolve = (float)v * 0.01f; break;
     case P_CRACKLE:                              /* (1.3.0: straight, not squared: a bed at 15 too; 35 as before,
                                                   * 100 -9 dB; the palette widening as it turns up) */
-        crackle_vol = (float)v * 0.0035f;
+        crackle_vol = (float)v * 0.000875f;   /* (2026-12-09: a quarter of before; the pieces' own values four times) */
         break;
     case P_CLOUD: break;                         /* (the Cloud is gone; its slot stays, for the saves) */
     case P_CR0: case P_CR1: case P_CR2: case P_CR3: case P_CR4: case P_CR5: case P_CR6: case P_CR7:

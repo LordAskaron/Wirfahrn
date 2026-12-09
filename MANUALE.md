@@ -17,7 +17,7 @@ Non è stato ascoltato né provato sull'FM-1 da chi l'ha scritto: ciò che segue
 | Manopola | Che cosa fa |
 |---|---|
 | PRESETS | Sceglie il brano (menù: fermo 1,5 s sceglie) |
-| ALGORITHM | HOME: il tipo di accordo che suona ogni tasto (Maj7, Min7, Dom7, Maj9, Min9, Sus4, Add9, Six) o "single"; ogni brano parte col suo. Sulle pagine di uno strato: la voce. Sulla pagina Chords: il carattere della camminata |
+| ALGORITHM | HOME: il modo (scala) del brano, lo stesso della pagina Key. Sulle pagine di uno strato: la voce. Sulla pagina Chords: il carattere della camminata |
 | SELECT | Menù dei 12 Lead, su HOME e su tutte le pagine senza funzione propria (i livelli sono in GLO). Pagina LFO: lo strato. Pagina Pattern: gli 8 pattern con nome. Sul kit: il kit |
 | MASTER | Volume |
 | K1 K2 K3 K4 | I quattro valori della pagina (nomi sullo schermo) |

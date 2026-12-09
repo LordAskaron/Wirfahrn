@@ -1444,7 +1444,7 @@ static __attribute__((unused)) void level_turn(int l, int32_t e)         /* SELE
     say(LAYER_NAME[l], t);
     oct_show(l);
 }
-static int ch_i;                                 /* the keys' progression + 1 (0: single notes) */
+static int ch_i __attribute__((unused));                                 /* the keys' progression + 1 (0: single notes) */
 static int ld_pick, ld_pick_piece = -1;          /* the Lead preset in use (another piece: its own) */
 static int lead_cur(void)
 {
@@ -1980,10 +1980,9 @@ static void input(void)
         } else if (vp >= 0) {
             set_voice(vp, proj.par[vp] + (int)e);   /* (every detent: a quick turn comes as several at once) */
         } else if (ui.view == V_DUB) {           /* HOME: the keys' progression, round through single notes */
-            ch_i = en_lead_chord_get();
-            ch_i = ((ch_i + (e > 0 ? 1 : -1)) % (EN_NLCHORDS + 1) + EN_NLCHORDS + 1) % (EN_NLCHORDS + 1);
-            en_lead_chord(ch_i - 1);
-            say("KEYS", ch_i ? en_lead_chord_name(ch_i - 1) : "single");
+            const int m = ((mode_pos(proj.par[P_MODE]) + (e > 0 ? 1 : -1)) % EN_NMODES + EN_NMODES) % EN_NMODES;
+            knob_set(K_MODE, m);
+            say("MODE", EN_MODE_NAME[MODE_ORDER[m]]);
         }                                        /* (elsewhere: nothing) */
         ui.turn_t = plat_ms();
     }
@@ -2768,14 +2767,24 @@ static void road_other(int32_t x, int32_t y, uint16_t c)                        
     road_wheel(x + 4, y + 7, 6, 0);
     road_wheel(x + 20, y + 7, 6, 0);
 }
-static void road_tree(int32_t x, int32_t base, int32_t h, int32_t w, uint16_t leaf, uint16_t hi)
+static int tri_w(uint32_t n, int p)               /* a triangle wave, -p/4 .. p/4 */
+{
+    int k = (int)(n % (uint32_t)p) - p / 2;
+    return (k < 0 ? -k : k) - p / 4;
+}
+static int wind_level(void)                      /* the Atmosphere's wind as heard: its level, else 0 */
+{
+    return proj.par[P_NCHAR] == 1 && line_on(4) ? proj.par[P_CRACKLE] : 0;
+}
+static void road_tree(int32_t x, int32_t base, int32_t h, int32_t w, uint16_t leaf, uint16_t hi, int32_t dx)
+                                                 /* (dx: the wind's push on the crown, the trunk stays) */
 {
     const int32_t top = base - h;
     road_rect(x + w / 2 - 1, top + h / 2, 2, h - h / 2, RGB(98, 80, 44));
-    road_rect(x + w / 4, top, w / 2, 2, hi);
-    road_rect(x + 1, top + 2, w - 2, h / 4, hi);
-    road_rect(x, top + 2 + h / 4, w, h / 3, leaf);
-    road_rect(x + 2, top + 2 + h / 4 + h / 3, w - 4, 3, leaf);
+    road_rect(x + w / 4 + dx, top, w / 2, 2, hi);
+    road_rect(x + 1 + dx * 5 / 6, top + 2, w - 2, h / 4, hi);
+    road_rect(x + dx / 2, top + 2 + h / 4, w, h / 3, leaf);
+    road_rect(x + 2 + dx / 4, top + 2 + h / 4 + h / 3, w - 4, 3, leaf);
 }
 /* a new piece while playing: far off, beyond the trees, the Rheingold of 1965 goes by against our way: the E 10.12 with
  * its creased nose, cream coaches with a wine red window band, the dome car among them. RG_MS from edge to edge, longer
@@ -2865,6 +2874,52 @@ static int rain_level(void)                      /* the Atmosphere's rain as hea
     const int c = proj.par[P_NCHAR];
     return (c == 6 || c == 7 || c == 8) && line_on(4) ? proj.par[P_CRACKLE] : 0;
 }
+static void blend_rect(int32_t x, int32_t y, int32_t w, int32_t h, uint16_t c, uint32_t a)
+{
+    int32_t i, j;
+    for (j = 0; j < h; j++)
+        for (i = 0; i < w; i++)
+            px_blend(x + i, y + j, c, a);
+}
+static int tape_level(void)                      /* Tape as heard on the Atmos page: its level, else 0 */
+{
+    return ui.view == V_ATMIX && proj.par[P_NCHAR] == 5 && line_on(4) ? proj.par[P_CRACKLE] : 0;
+}
+static void draw_radio(uint32_t now)             /* a 1970s car radio, see-through; the tape comes out of it the more
+                                                  * the Tape is turned up: from a thread to a tangle */
+{
+    const int amt = tape_level();
+    int32_t i, j, n, nr;
+    uint32_t sec = now / 80u;
+    blend_rect(56, 34, 128, 52, RGB(70, 64, 70), 8);
+    blend_rect(56, 34, 128, 1, RGB(190, 184, 190), 11);
+    blend_rect(56, 85, 128, 1, RGB(190, 184, 190), 11);
+    blend_rect(56, 34, 1, 52, RGB(190, 184, 190), 11);
+    blend_rect(183, 34, 1, 52, RGB(190, 184, 190), 11);
+    blend_rect(62, 40, 76, 12, RGB(16, 16, 22), 12);                 /* the dial */
+    for (i = 0; i < 19; i++)
+        blend_rect(65 + i * 4, 42, 1, i % 3 ? 3 : 5, RGB(210, 200, 170), 12);
+    blend_rect(65 + (int32_t)(amt * 70 / 100), 40, 1, 12, RGB(230, 110, 50), 16);
+    blend_rect(144, 40, 34, 12, RGB(16, 16, 22), 12);
+    for (i = 0; i < 4; i++)
+        blend_rect(147 + i * 8, 44, 5, 4, RGB(200, 60, 50), i < 1 + amt / 34 ? 14 : 5);   /* (a little light each third) */
+    blend_rect(64, 56, 11, 20, RGB(150, 146, 150), 9);               /* the knobs */
+    blend_rect(165, 56, 11, 20, RGB(150, 146, 150), 9);
+    blend_rect(68, 58, 2, 6, RGB(240, 240, 240), 12);
+    blend_rect(169, 58, 2, 6, RGB(240, 240, 240), 12);
+    blend_rect(84, 60, 72, 12, RGB(6, 6, 10), 14);                   /* the cassette slot */
+    blend_rect(84, 60, 72, 1, RGB(210, 206, 210), 11);
+    nr = amt > 40 ? 2 : 1;                                           /* the tape: out of the slot, down over the road */
+    n = amt * 74 / 100;
+    for (j = 0; j < nr; j++) {
+        const int32_t x0 = j ? 106 : 124;
+        for (i = 0; i < n; i++) {
+            const int32_t x = x0 + tri_w(sec + (uint32_t)i + (uint32_t)j * 7u, 20) * (4 + i * amt / 250) / 5 + (j ? -i / 4 : i / 5);
+            road_rect(x, 68 + i, 3, 1, RGB(72, 44, 28));
+            road_rect(x, 68 + i, 1, 1, RGB(128, 90, 60));
+        }
+    }
+}
 static void draw_rain(uint32_t now)              /* streaks over the whole scene, the more the louder */
 {
     const int n = rain_level() * 3 / 2;
@@ -2906,13 +2961,13 @@ static void draw_road(uint32_t now)              /* HOME, below: the motorway ac
     for (i = 0; i < 7; i++) {                                        /* the far trees, small and slow */
         static const uint8_t AT[7] = {5, 38, 66, 121, 150, 197, 236}, TALL[7] = {16, 12, 19, 14, 18, 11, 15};
         road_tree((int32_t)((AT[i] + 280u - (px / 4u) % 280u) % 280u) - 20, 104, TALL[i], 9,
-                  RGB(24, 58, 52), RGB(34, 76, 66));
+                  RGB(24, 58, 52), RGB(34, 76, 66), wind_level() ? tri_w(now / 70u + (uint32_t)i * 9u, 32) * wind_level() / 160 : 0);
     }
     for (i = 0; i < 3; i++) {                                        /* the near ones, taller, quicker */
         static const uint16_t AT[3] = {20, 131, 233};
         static const uint8_t TALL[3] = {32, 26, 30};
         road_tree((int32_t)((AT[i] + 330u - (px / 2u) % 330u) % 330u) - 30, 105, TALL[i], 14,
-                  RGB(38, 96, 72), RGB(58, 128, 94));
+                  RGB(38, 96, 72), RGB(58, 128, 94), wind_level() ? tri_w(now / 90u + (uint32_t)i * 13u, 32) * wind_level() / 80 : 0);
     }
     road_rect(0, 104, 240, 39, RGB(20, 19, 28));                     /* the carriageway */
     road_rect(0, 104, 240, 1, K_LINE);
@@ -3530,7 +3585,7 @@ static void draw_main(void)
         const uint32_t stv = (en_mute_starting() & 0xFFFFu) | (uint32_t)en_kit_waiting(8) << 16 | (uint32_t)en_hold_waiting() << 17 | (uint32_t)(en_wait_pct(0) / 8) << 18;
         h = hash(h, stv ? stv * 2u + (now >> 8 & 1u) + 1u : 0u);
     }
-    h = hash(hash(h, (uint32_t)card_on(now)), (uint32_t)rain_level());
+    h = hash(hash(h, (uint32_t)card_on(now)), (uint32_t)rain_level() | (uint32_t)wind_level() << 8);
     if (h == ui.sig[1] && !moving && !oct_ring_on(now) && !card_on(now))
         return;
     ui.sig[1] = h;
@@ -3548,7 +3603,11 @@ static void draw_main(void)
         moving = en_playing;
         draw_road(now);
         draw_rain(now);
-        if (rain_level())
+        if (tape_level()) {
+            draw_radio(now);
+            moving = 1;
+        }
+        if (rain_level() || wind_level())
             moving = 1;
     } else {
         draw_stars();

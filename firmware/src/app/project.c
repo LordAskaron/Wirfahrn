@@ -212,7 +212,6 @@ void project_apply(void)                         /* (then en_regrow keeps the pi
             unsigned k;
             int on = 0, pat = 0;
             last = proj.piece;
-            en_lead_chord(en_lead_chord_auto(proj.par) - 1);   /* (the keys' chords: the piece's own colour) */
             for (k = 0; k < sizeof KIT / sizeof KIT[0]; k++)
                 if (KIT[k].piece == proj.piece)
                     on = 1, pat = KIT[k].pat;

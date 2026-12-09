@@ -759,7 +759,7 @@ static uint32_t rnd(void)
     return rng;
 }
 static float frand(void) { return (float)(rnd() >> 8) * (1.0f / 16777216.0f); }
-static int irand(int n) { return n > 0 ? (int)((rnd() >> 8) % (uint32_t)n) : 0; }
+__attribute__((unused)) static int irand(int n) { return n > 0 ? (int)((rnd() >> 8) % (uint32_t)n) : 0; }
 
 static void midi(uint32_t st, uint32_t d1, uint32_t d2)
 {
@@ -5825,7 +5825,7 @@ int en_atm_ok(void)                              /* (host tests) the Atmosphere'
 }
 #endif
 
-static void render_crackle(uint32_t n)
+__attribute__((unused)) static void render_crackle(uint32_t n)
 {
     uint32_t j, thr;
     int i;

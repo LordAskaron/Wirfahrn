@@ -136,7 +136,6 @@ A long press says what it did on a card in the middle of the screen.
 
 ## 4. The screen
 
-![Stratosfear playing: the piece, its key and tempo at the top, FLOW and its bars on the left over five level meters, the chord Em7 in white in the middle with the sequences' notes circling it, CRANKY MAN and the page's name at the top right, the echo's level on the right, two lanes of steps below, the Nachtfahrt page's four knobs at the bottom](img/screen-main.png "The main screen, Stratosfear")
 
 The screen is black, with a few dim stars drifting slowly left while the music plays.
 
@@ -172,12 +171,10 @@ Under the lanes the screen says how far it has moved: "MOVING DARKER, -1.5 OCT" 
 (not shown while it is within a tenth of an octave of the knob). The screen reader says it too ("Cutoff
 moving darker, about -1 octave").
 
-![The Sequence's sound page: Cutoff, Decay, Reverb and Echo, with MOVING DARKER, -0.5 OCT under the lanes](img/screen-seqsound.png "A sound page: the cyan dot on Cutoff's ring, and the words under the lanes")
 
 **The launch screen.** Every time the FM-1 starts, NACHTFAHRT comes up large on black among a few stars, with
 "by CRANKY MAN" under it and the version at the foot, for a moment. The music starts as always, under it.
 
-![The launch screen: NACHTFAHRT, by CRANKY MAN, and the version](img/screen-launch.png "The launch screen")
 
 ---
 
@@ -356,7 +353,6 @@ of the way through) and settles, then does it again, for ever (0: no rise; 1–1
 it rather than varying it or finding a new one (see [The layers](#5-the-layers)). Each piece sets its own (see
 [The pieces](#7-the-pieces)).
 
-![The Arc page: Lead in, Bridge, Arc, Memory](img/screen-arc.png "The Arc page")
 
 The Sequence's offset is the sum of its wander, its Intro, the bridge's move and this rise; the black keys'
 Rise and Close ([The effects grid](#9-the-effects-grid)) are one more term. The total is kept inside each
@@ -390,7 +386,6 @@ NACHTFAHRT is not connected with any of these artists.
 
 ## 8. The pages
 
-![The Sequence page: Density, Octave, Length, Grid](img/screen-sequence.png) ![The Repeats page: Repeat A, A time, Repeat B, B time](img/screen-repeats.png) ![The Sequence's Move page: Width, Time, Rate, Intro](img/screen-seqmove.png)
 
 Each layer's pages share a layout: its main page has how much (K1), its octave (K2) and two of its own; its
 sound page has brightness, envelope, Reverb and Echo (the layer's sends); its **Move** page has Width, Time,
@@ -443,7 +438,6 @@ up a slot. A key writes a slot's root, KNOB 2 its kind, KNOB 3 its type, KNOB 4 
 
 ## 9. The effects grid
 
-![The effects grid, REC held: four rows of four, Octave held](img/screen-grid.png)
 
 Hold REC: the grid fills the screen, four rows of four, one effect on each white key. An effect lasts while
 its key is held; several can be held together. Let go of REC and the keys still held keep theirs until
@@ -492,7 +486,6 @@ reader names the effect as each key goes down.
 
 ## 10. PERFORM
 
-![PERFORM: the knobs Filter, Wet, Energy and Sweep](img/screen-perform.png)
 
 Tap SEL. The knobs become the master actions: **Filter** (as on the Nachtfahrt page), **Wet** (the whole music dry, or drowned in the
 echo: every layer's echo send, the Drone's, both Sequences', the Lead's and the Atmosphere's), **Energy**

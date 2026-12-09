@@ -58,7 +58,7 @@ Il dettaglio tasto per tasto è in [MANUALE.md](MANUALE.md).
 
 ## Compilazione e installazione
 
-Il pacchetto da installare è `wirfahrn.fwsc`, che si scarica dalle [Releases](https://github.com/LordAskaron/wirfahrn/releases) del repository. Per
+Il pacchetto da installare è `wirfahrn-1.0.0.fwsc`, che si scarica dalle [Releases](https://github.com/LordAskaron/wirfahrn/releases) del repository. Per
 compilarlo da soli vedi [BUILDING.md](BUILDING.md). **Installare firmware non ufficiale è a proprio rischio.**
 
 ## Crediti

@@ -77,3 +77,5 @@ confermare); mescolare più rumori in Atmos (costoso); flash UC25HQ80 non provat
 Rheingold a terra (RG_BASE 103). GLO Linee: ora volumi 0-100 (strato fermo = 0, alzandolo entra sulla battuta).
 
 Curva del filtro su HOME in trasparenza (cv_veil); linea aerea tenue sempre visibile e scintille casuali sul pantografo.
+
+2026-12-09: Lead di default: Nebbia 35, Ausfahrt 45, Comet 45, Knives (ex Vangelis) 50, Crockett 40 (LEAD_LVL del brano 17 azzerato). Aperto: FX Atmos un rumore alla volta da mostrare; Tape come cassetta rovinata (da proporre).

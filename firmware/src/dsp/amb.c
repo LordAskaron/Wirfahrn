@@ -316,23 +316,23 @@ static const struct {
     const char *name;
     int16_t v[10];
 } LEADS[EN_NLEADS] = {
-    {"Nebbia",    {44, 4, 35, 70, 30,  0,  18,  18,  10, 50}},   /* (the levels lowered 2026-12-07: - is 8, -- is 16) */
+    {"Nebbia",    {35, 4, 35, 70, 30,  0,  18,  18,  10, 50}},   /* (the levels lowered 2026-12-07: - is 8, -- is 16) */
     {"Rosso", {50, 3, 30, 55, 50, 0,  18,  18, 10, 50}},
-    {"Ausfahrt", {59, 2, 40, 25, 30, 0,  18,  18, 10, 50}},
+    {"Ausfahrt", {45, 2, 40, 25, 30, 0,  18,  18, 10, 50}},
     {"Einfahrt", {46, 10, 30, 0, 10, 0,  18,  18, 0, 36}},
     {"Benzin", {52, 11, 20, 20, 15, 0,  18,  18, 75, 46}},
     {"Farbe", {54, 12, 12, 0, 15, 0,  30,  25, 80, 45}},
     {"Die Sonne", {44, 16, 55, 25, 35, -1,  18,  18, 10, 50}},
-    {"Comet", {56, 13, 12, 0, 25, 0,  28,  22, 30, 62}},
+    {"Comet", {45, 13, 12, 0, 25, 0,  28,  22, 30, 62}},
     {"Wagen", {42, 14, 20, 30, 20, 0,  18,  18, 62, 60}},
-    {"Vangelis", {57, 15, 30, 50, 45, 0,  18,  18, 65, 48}},
-    {"Crockett", {50, 18, 25, 45, 35, -1,  18,  18, 12, 45}},
+    {"Knives", {50, 15, 30, 50, 45, 0,  18,  18, 65, 48}},
+    {"Crockett", {40, 18, 25, 45, 35, -1,  18,  18, 12, 45}},
     {"Jungle", {70, 17, 15, 60, 20, 0,  18,  18, 100, 38}},
 };
 /* each piece's Lead (the pieces without their own: picked at random, for now) */
 static const uint8_t LEAD_OF[EN_NPIECES] = {2, 0, 1, 3, 9, 5, 5, 2, 3, 3, 1, 4, 5, 4, 8, 11, 6, 7, 10, 8};
 /* a piece's own Lead level over its preset's (0: the preset's), in the pieces' order */
-static const uint8_t LEAD_LVL[EN_NPIECES] = {0, 0, 0, 50, 0, 0, 55, 0, 0, 0, 55, 55, 57, 48, 35, 0, 55, 50, 0, 0};
+static const uint8_t LEAD_LVL[EN_NPIECES] = {0, 0, 0, 50, 0, 0, 55, 0, 0, 0, 55, 55, 57, 48, 35, 0, 55, 0, 0, 0};
 const char *en_lead_name(int i) { return LEADS[(unsigned)i < EN_NLEADS ? i : 0].name; }
 int en_lead_par(int k) { return LP_PAR[k]; }
 int en_lead_val(int i, int k) { return LEADS[(unsigned)i < EN_NLEADS ? i : 0].v[k]; }

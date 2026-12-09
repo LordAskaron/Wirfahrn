@@ -2526,11 +2526,9 @@ static void draw_celestial(uint32_t ms, uint16_t sky)
         disc(fx, fy, 12.0f, halo);
         disc(fx, fy, 7.5f, core);
     } else {
-        const uint16_t halo = mix(sky, RGB(144, 180, 232), 4);
-        const uint16_t moon = RGB(232, 240, 255);
-        disc(fx, fy, 9.5f, halo);
-        disc(fx, fy, 5.5f, moon);
-        disc(fx - 2.0f, fy - 1.0f, 4.5f, halo);
+        const uint16_t moon = RGB(232, 240, 255);   /* (no halo; the radius 5.5 -> 10.5, the bite of the crescent as much) */
+        disc(fx, fy, 10.5f, moon);
+        disc(fx - 3.8f, fy - 1.9f, 8.5f, sky);
     }
 }
 

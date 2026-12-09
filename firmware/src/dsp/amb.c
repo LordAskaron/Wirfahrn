@@ -5151,8 +5151,6 @@ static float atm_gate, atm_w[2] = {0.3f, 0.6f}, atm_wt[2] = {0.5f, 0.5f}, atm_gu
              atm_c[2][4], atm_sw[2] = {0.0f, 0.4f}, atm_swr[2] = {0.11f, 0.13f}, atm_lp[2], bl_ph, bl_dt, bl_env,
              bl_gl, bl_gr, bl_wait, atm_hl, atm_hr, bl_dt1, bl_glk, bl_idx, bl_dk = 0.999f, bl_step;
 static int bl_burst;
-static float sh_wait = 100000.0f, sh_len, sh_age, sh_ph, sh_f, sh_fk = 1.0f, sh_tr, sh_pw, sh_g;   /* (Space's ships: a whine that
-                                                  * slides, falls or climbs, passing from one side to the other) */
 /* (the voices batch) Wind's pink poles and its level now (each side's), Surf's top low-pass; Rain's drops: RN_N rings,
  * each a sine (its phase, its step now and the step it rises to) under two decays, a slow one (the ring) less a quick
  * one (its 3 ms onset: soft, not a click), panned; the wait to the next drop (samples) */
@@ -5656,59 +5654,6 @@ static void render_atmos(uint32_t n)
                     l = SF_G * atm_lq[ch] * a;
             }
             break;
-        case ATM_SPACE:                          /* (the Synthi's sample-and-hold, twittering: no two bleeps alike) */
-            if ((bl_wait -= 1.0f) <= 0.0f) {     /* a bleep: a note of the scale an octave or two up, here or there,
-                                                  * sliding onto it from up to 7 semitones off; now and then a burst of
-                                                  * 3 .. 8 at a sample-and-hold clock (7 .. 16 a second) */
-                const int k = nsteps ? (int)(seq_rand(&atm_rng) % (uint32_t)nsteps) : 0, o = 1 + (int)(seq_rand(&atm_rng) % 2u);
-                const float p = atm_u() * (FM_PI / 2.0f), u = atm_u();
-                bl_dt1 = mtof((float)(60 + par[P_ROOT] % 12 + 12 * o + (nsteps ? steps[k] : 0))) * (1.0f / EN_SR);
-                bl_dt = bl_dt1 * fm_exp2f((atm_u() - 0.5f) * 1.2f);
-                bl_glk = 0.0004f + 0.004f * atm_u();
-                bl_idx = 1.6f * u * u;           /* (mostly round, now and then bright) */
-                bl_dk = fm_expf(-6.9f / (ring * (0.4f + 1.6f * atm_u()) * EN_SR));
-                bl_env = 0.55f + 0.45f * atm_u();
-                bl_gl = fm_cosf(p), bl_gr = fm_sinf(p);
-                if (bl_burst > 0) {
-                    bl_burst--;
-                    bl_wait = bl_step;
-                } else if (atm_u() < 0.35f) {
-                    bl_burst = 2 + (int)(seq_rand(&atm_rng) % 6u);
-                    bl_step = EN_SR / (7.0f + 9.0f * atm_u());
-                    bl_wait = bl_step;
-                } else
-                    bl_wait = (0.25f + 1.2f * atm_u()) * EN_SR / busy;
-            }
-            if (bl_env > 1e-4f) {
-                const float x = 1.25f * sine(bl_ph + 2.0f + bl_idx * bl_env * sine(2.0f * bl_ph)) * bl_env;
-                l = x * bl_gl, r = x * bl_gr;
-                bl_env *= bl_dk;                 /* (Ring: the bleeps' length, each its own) */
-            }
-            bl_dt += (bl_dt1 - bl_dt) * bl_glk;
-            bl_ph += bl_dt;
-            if (bl_ph >= 1.0f)
-                bl_ph -= 1.0f;
-            if ((sh_wait -= 1.0f) <= 0.0f) {     /* a ship, now and then: 1.5 .. 5.5 s, a whine of 150 .. 850 Hz sliding up to
-                                                  * an octave and a half either way, every 3 .. 12 s */
-                const float oct = (atm_u() - 0.5f) * 3.0f;
-                sh_len = (1.5f + 4.0f * atm_u()) * EN_SR;
-                sh_f = (150.0f + 700.0f * atm_u()) * (1.0f / EN_SR);
-                sh_fk = fm_exp2f(oct / sh_len);
-                sh_tr = 0.0f, sh_age = 0.0f, sh_ph = 0.0f;
-                sh_pw = atm_u() < 0.5f ? 0.5f : -0.5f;
-                sh_g = 0.35f + 0.3f * atm_u();
-                sh_wait = sh_len + (1.0f + 8.0f * atm_u()) * EN_SR / busy;
-            }
-            if (sh_age < sh_len) {
-                const float u = sh_age / sh_len, e = sine(0.5f * u), pn = 0.5f + 0.45f * sine(0.25f + sh_pw * u),
-                            x = sh_g * e * sine(sh_ph + 0.6f * sine(0.5f * sh_ph)) * (0.7f + 0.3f * sine(sh_tr));
-                l += x * (1.0f - pn), r += x * pn;
-                sh_ph += sh_f, sh_tr += 9.0f / EN_SR, sh_f *= sh_fk, sh_age += 1.0f;
-                if (sh_ph >= 4.0f)
-                    sh_ph -= 4.0f;
-            }
-            esend[j] += 0.9f * ec * (l + r) * g;  /* (into the echo, twittering) */
-            break;
         case ATM_RAIN: {                         /* (one draw, two noises, as Wind's) */
             const uint32_t rr = seq_rand(&atm_rng);
             xl = (float)(int32_t)(rr << 16) * (1.0f / 2147483648.0f);
@@ -5830,8 +5775,7 @@ static void render_atmos(uint32_t n)
         crl[j] = l * g;
         crr[j] = r * g;
         rsend[j] += 0.5f * rv * (l + r) * g;
-        if (c != ATM_SPACE)
-            esend[j] += 0.15f * ec * (l + r) * g;   /* (a little into the echo; the bleeps, more: above) */
+        esend[j] += 0.15f * ec * (l + r) * g;   /* (a little into the echo) */
     }
     for (ch = 0; ch < 2; ch++)                   /* (the poles' and the onsets' tails: never into denormals; a block
                                                   * takes a quick onset down by 1e-6 at most) */
@@ -6859,6 +6803,7 @@ static void lead_delay(float in, float amt, float *l, float *r)
 
 static float out_lim = 1.0f;
 static float lf_amt, lf_hl, lf_hr, lf_l, lf_r, lf_cnt, lf_g = 1.0f, lf_gt = 1.0f, lf_wait;   /* Tape's lo-fi */
+static float sp_amt;                             /* Space: the whole track into the plate, 0..1 */
 static uint32_t lf_rng = 12345u;
 static void render_chunk(int32_t *out, uint32_t n, float gain)
 {
@@ -6870,7 +6815,8 @@ static void render_chunk(int32_t *out, uint32_t n, float gain)
     const int shm_on = fx_shm > 0.0f;            /* (Shimmer: held, or its feedback easing out) */
     const float shm_g = shm_k * fx_shm * rev_in_gain;   /* (bounded by the music; closed with the plate's input in
                                                   * dub hold) */
-    const float dry_pl = fx_vt + fx_wash + fx_shm > 0.001f ? 0.35f * fx_vt + 0.3f * fx_wash + SHM_DRY * fx_shm : 0.0f;
+    const float dry_pl = fx_vt + fx_wash + fx_shm + sp_amt > 0.001f
+                             ? 0.35f * fx_vt + 0.3f * fx_wash + SHM_DRY * fx_shm + 0.4f * sp_amt : 0.0f;   /* (Space: all of it) */
     /* PERFORM's Open and Shut on the music, the kick left out on top: Shut a low-pass down to ~230 Hz, Open a
      * resonant high-pass up to ~400 Hz (thin and bright), both swept with perf_sw */
     const float shut = fm_maxf(-perf_sw, 0.0f), open = fm_maxf(perf_sw, 0.0f);
@@ -6888,7 +6834,8 @@ static void render_chunk(int32_t *out, uint32_t n, float gain)
     render_lead(n);
     render_crash(n);
     widen(n);                                    /* (the chord's and the pings' dry, wider) */
-    if (atm_char == ATM_TAPE) {                  /* Tape: no sound of its own: it wears the whole track (below) */
+    if (atm_char == ATM_TAPE || atm_char == ATM_SPACE) {   /* Tape and Space: no sound of their own: Tape wears the
+                                                  * whole track, Space throws it into the plate (below) */
         for (j = 0; j < n; j++)
             crl[j] = crr[j] = 0.0f;
         atm_g_out = en_atm_gain = 0.0f;
@@ -6900,6 +6847,8 @@ static void render_chunk(int32_t *out, uint32_t n, float gain)
     eg += (1.0f - eg) * fx_wash;                 /* Wash: everything into the echo */
     epk = en_echo_pk;
     lf_amt += (((atm_char == ATM_TAPE && !(mutes & EN_M_NOISE)) ? (float)par[P_CRACKLE] * 0.01f : 0.0f) - lf_amt) *
+              fm_minf((float)n / (0.4f * EN_SR), 1.0f);
+    sp_amt += (((atm_char == ATM_SPACE && !(mutes & EN_M_NOISE)) ? (float)par[P_CRACKLE] * 0.01f : 0.0f) - sp_amt) *
               fm_minf((float)n / (0.4f * EN_SR), 1.0f);
     for (j = 0; j < n; j++) {
         float dl, dr, wl, wr, l, r, el, er, rin, sd, dry = 1.0f - 0.75f * fx_wash;
@@ -6967,7 +6916,8 @@ static void render_chunk(int32_t *out, uint32_t n, float gain)
         r = (r + crr[j]) * 0.75f * gain;
         if (lf_amt > 0.003f) {                   /* Tape: the whole track worn: the rate down (44 kHz to ~9), the highs gone,
                                                   * pushed into a soft clip, and the tape now and then dropping out */
-            const float a = lf_amt, wet = fm_minf(a * 4.0f, 1.0f), c = 0.9f - 0.78f * a;
+            const float a = lf_amt, wet = fm_minf(a * 4.0f, 1.0f), c = 0.9f - 0.78f * a, dv = 1.0f + 2.0f * a,
+                        mk = (1.0f + 0.2f * dv) / dv;
             float tl, tr2;
             lf_rng = lf_rng * 1664525u + 1013904223u;
             if ((lf_cnt -= 1.0f) <= 0.0f) {
@@ -6983,10 +6933,12 @@ static void render_chunk(int32_t *out, uint32_t n, float gain)
                                        : (2.0f + 6.0f * (float)(lf_rng >> 8) * (1.0f / 16777216.0f)) * EN_SR / (0.3f + a);
             }
             lf_g += (lf_gt - lf_g) * 0.002f;
-            tl = lf_l * lf_g * (1.0f + 2.0f * a);
-            tr2 = lf_r * lf_g * (1.0f + 2.0f * a);
-            tl = tl / (1.0f + fm_fabsf(tl)) * 1.6f + 0.004f * a * (float)(int32_t)lf_rng * (1.0f / 2147483648.0f);   /* (and a little hiss) */
-            tr2 = tr2 / (1.0f + fm_fabsf(tr2)) * 1.6f - 0.004f * a * (float)(int32_t)lf_rng * (1.0f / 2147483648.0f);
+            /* (the drive's makeup: level kept at x = 0.2, so the push into the clip colours the sound and does not
+             * raise the Drone: before, up to 4.8 times louder on the quiet parts) */
+            tl = lf_l * lf_g * dv;
+            tr2 = lf_r * lf_g * dv;
+            tl = tl / (1.0f + fm_fabsf(tl)) * mk + 0.004f * a * (float)(int32_t)lf_rng * (1.0f / 2147483648.0f);   /* (and a little hiss) */
+            tr2 = tr2 / (1.0f + fm_fabsf(tr2)) * mk - 0.004f * a * (float)(int32_t)lf_rng * (1.0f / 2147483648.0f);
             l += wet * (tl - l);
             r += wet * (tr2 - r);
         }
@@ -7028,7 +6980,7 @@ static void control(uint32_t n)                 /* once a chunk: the slow things
     fx_ctl(n);
     heads_step();
     fo_step(n);
-    pl_decay += ((en_frozen ? 0.9995f : pl_decay_t) - pl_decay) * 0.002f;
+    pl_decay += ((en_frozen ? 0.9995f : fm_maxf(pl_decay_t, 0.5f + 0.42f * sp_amt)) - pl_decay) * 0.002f;   /* (Space: a longer tail) */
     pl_dd2 = fm_clampf(pl_decay + 0.15f, 0.25f, 0.5f);
     rev_in_gain += ((en_frozen ? 0.0f : 1.0f) - rev_in_gain) * 0.01f;
     ein_gain += ((en_frozen ? 0.0f : 1.0f) - ein_gain) * 0.05f;

@@ -350,3 +350,42 @@ def main():
     name = "wirfahrn.fwsc"
     if a.release:
         # identity FM-1_719 ("719") + major, minor, patch as two digits each (1.0 -> FM-1_719010000): FM-1 is the
+        # model the update tools match on; the number is ours (Nachtfahrt uses 197). Nine digits, because 3-8 digit
+        # identities match catch-all patterns. Digits only after the underscore, as the tools parse it.
+        m = re.fullmatch(r"(\d{1,2})\.(\d{1,2})(?:\.(\d{1,2}))?(-[A-Za-z0-9]+)?", a.release)
+        if not m:
+            raise SystemExit(f"--release {a.release}: use X.Y[.Z][-suffix], up to two digits each")
+        PRODUCT = "FM-1_719%02d%02d%02d" % (int(m[1]), int(m[2]), int(m[3] or 0))
+        VERSION = a.release.upper()
+        name = f"wirfahrn-{a.release}.fwsc"
+    fm1pkg_make.SDK = a.sdk
+    for rel, sha in SDK_SHA256.items():          # fail early without the SDK
+        if hashlib.sha256(fm1pkg_make.sdk_file(rel)).hexdigest() != sha:
+            print(f"warning: SDK {rel} differs from AC79NN_SDK_V1.2.1; the package will not match the reference")
+    OUT.mkdir(parents=True, exist_ok=True)
+    with ThreadPoolExecutor(2) as ex:
+        gen, ldr = ex.submit(generate), ex.submit(build_loader)
+        gen.result()
+        ota = ldr.result()
+    img, syms, dis, rt = build_app()
+    errors, notes = check(img, syms, dis, rt)
+    hal_err = mmio_check()
+    errors += hal_err
+    if not hal_err:
+        notes.append("register access: hal/ only (src/, loader/ clean)")
+    for n in notes:
+        print("  ok   ", n)
+    for e in errors:
+        print("  FAIL ", e)
+    if errors:
+        raise SystemExit("build: checks failed")
+    pkg = fm1pkg_make.ufw(fm1pkg_make.flash_image(img, fm1pkg_make.KEY), ota, PRODUCT)
+    (OUT / name).write_bytes(pkg)
+    print(f"app      {OUT / 'amb.bin'}  {len(img)} B")
+    print(f"loader   {LDR / 'ota.bin'}  {len(ota)} B")
+    print(f"package  {OUT / name}  {len(pkg)} B, identity {PRODUCT}")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

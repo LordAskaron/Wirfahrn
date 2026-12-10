@@ -92,7 +92,7 @@ int en_voice_shake_n(int p)
  *  the Drone's Organ Strings Horn Saws Glass Choir; the Lead's Odyssey Mini Flute Theremin Synthi and the FM voices
  *  (5..7). Modes: 0 Ionian,
  *  1 Dorian, 2 Phrygian, 5 Aeolian. Repeat times: 1/8 1/8. 1/4 1/4. 1/2 1 bar. Drift: 2 4 8 16 32 64 bars, Hold.
- *  Play: the walk Home, Wander, Free. Grid: 8ths, 16ths. Atmosphere: None Wind Surf Space Air Tape Drops Hail Stereo Rain. The moves (filter motion spec 9): MW/MT/MR/MI a layer's
+ *  Play: the walk Home, Wander, Free. Grid: 8ths, 16ths. Atmosphere: None Wind Surf Space Air Tape Drops Hail Rain. The moves (filter motion spec 9): MW/MT/MR/MI a layer's
  *  Width, Time, Rate and Intro in bars (0 Drone, 1 Sequence, 2 Lead, 3 Sequence 2, 4 Atmosphere; the Sequence's Width
  *  is Sweep); the Lead's Width kept low; Bridge the middle section's move. Memory: how much the Lead keeps its ideas,
  *  the Lead's memory spec 3.3's starting values, to tune by ear; every piece's set, Mirage's 50 the default too, so
@@ -5016,7 +5016,7 @@ static void widen(uint32_t n)
  * a second; a little of it into the plate.
  * Four controls shape it, each -1..+1 around the piece's own (0), and a character (a preset of the mix): ready
  * on ARP's Noise page (P_NCOL .. P_NCHAR, into nctl) */
-const char *const EN_NCHAR_NAME[EN_NNCHAR] = {"None", "Wind", "Surf", "Space", "Air", "Tape", "Drops", "Hail", "Stereo Rain", "Water"};   /* (BERLIN: the
+const char *const EN_NCHAR_NAME[EN_NNCHAR] = {"None", "Wind", "Surf", "Space", "Air", "Tape", "Drops", "Hail", "Rain", "Water"};   /* (BERLIN: the
                                                   * Atmosphere's; the voices batch: Rain appended, so every one before it
                                                   * keeps its number in the pieces and the saves;
                                                   * NCHAR below is the dub's noise machine, heard as Tape) */
@@ -5269,29 +5269,18 @@ static void rain_drop(float col, float ring, float rate)
     rn_gl[k] = fm_cosf(p), rn_gr[k] = fm_sinf(p);
     rn_wait += -fm_logf(fm_maxf(w, 1e-6f)) * EN_SR / rate;
 }
-/* (2026-10-31) Rain: the author's own recording of rain (rainloop.c: 4.47 s, 22.05 kHz, mono, a seamless loop, low-passed
- * at 5 kHz, stored as SEA5: 5.7 bits a sample, 70 KB), played by two read heads, the left at the loop's speed from its
- * start, the right half a loop on and 1.3% faster, so the two never line up again (the pair repeats after ~5.8 minutes)
- * and the sides are independent, as rain is (the user's pick by ear of the candidates, "rain_stereo4_speeds"). The
- * synthesised Rain (many band-pass filters) went over 75% on the FM-1 and stopped itself; this costs a few multiplies a
- * sample. SEA (Dani Biro, MIT; the format and decoder from M-VAVE's fm1_open, MIT): chunks of 320 samples in 16 groups
- * of 20, each with a 4-bit scale, 5-bit codes, an 8-word LMS seed at the head of the chunk (so a head can start at any
- * chunk); a prediction from the last four samples and four weights, plus the code's residual; the weights nudged by its
- * sign. The decoder's sum of four 30-bit products is made exact in 32 bits (no 64-bit maths on the device): each
- * product's high bits summed (>>2) and the low two bits' sum added back, then >>11 (== >>13 of the whole). Colour is a
- * balanced tilt about 1 kHz (-50 dark, 0 as recorded, +50 bright); Density the level, Drift its swells (as Hail's showers) */
-#include "rainloop.c"
-#define RL_NG ((RL_N + 19u) / 20u)               /* its groups of 20 samples */
-#define RL_G 1.75f                               /* its level (as loud as Wind at the same level) */
-static rl_head_t rl_h[2];
+/* (2026-12-10) Rain: drops of the piano (below, dr_tick), no recording */
+#define RL_G 1.75f                               /* (its level, over DR_G) */
 static float rl_lp[2];
+#include "rl_dqt.c"
+static void dr_reset(void);
 /* (2026-11-01) Water: the user's recording of the water at Umeda (3.2 s, mono) turned out to be steady Gaussian noise
  * (kurtosis 3.06; its level wanders 0.2 dB over 0.25 s), so, "the cheap version is as good as the original" (the user,
  * comparing the two), no loop: white noise through the recording's spectrum, a side each (independent, so wide as the
  * Rain's two heads were). The spectrum fitted (tools/water_fit.py's numbers, 1.05 dB rms over 40 Hz .. 14 kHz; the
  * 1/3-octave levels within 2 dB): three parallel biquads (a low-pass at 95 Hz, a band-pass at 169 Hz, a band-pass at
  * 1.2 kHz; transposed direct form II) summed, then a one-pole low-pass at 2 kHz; the gains folded into the b's, for a
- * 16-bit uniform noise in, the recording's own rms (3529 of 32768) out. Colour and Density as Stereo Rain's */
+ * 16-bit uniform noise in, the recording's own rms (3529 of 32768) out. Colour and Density as Rain's */
 #define WL_G 1.75f                               /* its level (as loud as Wind at the same level, as the loop's was) */
 static const float WL_BQ[3][5] = {               /* b0 b1 b2 a1 a2 */
     {3.94086178f, 7.88172356f, 3.94086178f, -1.97134881f, 0.971529245f},
@@ -5313,7 +5302,6 @@ static inline float wl_tick(int ch, float x)     /* x: uniform noise in +-1 */
     wl_p[ch] += WL_K * (y - wl_p[ch]);
     return wl_p[ch];
 }
-static const uint32_t RL_STEP[2] = {2048u, 2075u};   /* (Q12 samples a 44.1 kHz sample: 0.5, and 0.5 x 1.013: 1.0132) */
 static uint32_t rl_next(const rl_head_t *h, uint32_t g) { return g + 1u < h->ng ? g + 1u : 0u; }
 static void rl_group(rl_head_t *h, uint32_t G, int16_t *out)   /* group G (a chunk's first seeds the state) into out[20] */
 {
@@ -5354,11 +5342,9 @@ static void rl_aim(rl_head_t *h, const uint8_t *d, uint32_t n)   /* the head on 
 {
     h->d = d, h->n = n, h->ng = (n + 19u) / 20u;
 }
-static void rl_reset(void)                       /* from the top: the left at the loop's start, the right half a loop on */
+static void rl_reset(void)
 {
-    rl_aim(&rl_h[0], RL_DATA, RL_N), rl_aim(&rl_h[1], RL_DATA, RL_N);
-    rl_start(&rl_h[0], 0);
-    rl_start(&rl_h[1], 154);
+    dr_reset();
     memset(wl_s, 0, sizeof wl_s), wl_p[0] = wl_p[1] = 0.0f;   /* (the Water's filters from rest) */
     rl_lp[0] = rl_lp[1] = 0.0f;
 }
@@ -5379,34 +5365,6 @@ static inline float rl_read(rl_head_t *h, uint32_t step)  /* a sample (linear be
     }
     return s0 + (s1 - s0) * f;
 }
-#ifdef EN_HOST
-uint32_t en_rl_wrap(int head)
-{
-    rl_head_t h;
-    uint32_t n = 0, last = 0;
-    rl_aim(&h, RL_DATA, RL_N);
-    rl_start(&h, 0);
-    do {
-        last = h.pos;
-        rl_read(&h, RL_STEP[head]);
-        n++;
-    } while (h.pos > last);
-    return n;
-}
-uint32_t en_rl_hash(void)
-{
-    rl_head_t h;
-    int16_t g[20];
-    uint32_t G, i, x = 2166136261u;
-    rl_aim(&h, RL_DATA, RL_N);
-    for (G = 0; G < RL_NG; G++) {
-        rl_group(&h, G, g);
-        for (i = 0; i < 20u && G * 20u + i < RL_N; i++)
-            x = (x ^ (uint16_t)g[i]) * 16777619u;
-    }
-    return x;
-}
-#endif
 /* (2026-10-31, Umeda) the Piano voice (BV_PIANO, the Lead's; SV_PIANO, the sequences'): three notes of a grand piano
  * (pianosamp.c: C3, C5 and C6 of the Kawai grand of Versilian Studios' Virtual Community Sample Library, CC0, from
  * Felucca, whose files name them C2, C4 and C5; 22.05 kHz, the first 2.38 s of each, its tail faded out; SEA5 like the
@@ -5418,6 +5376,68 @@ uint32_t en_rl_hash(void)
  * ~40 ms, in a spare slot (PN_N slots in all). The Tone knob dims it (a one-pole low-pass); Glide, Vibrato, Attack, the
  * Lead's envelope are not its */
 #include "pianosamp.c"
+/* Rain: single high notes of the piano struck at random (a Poisson rain), muffled: each a read head on the C6 sample,
+ * a pitch from the key's root, second, fourth, fifth and seventh (they sit in the piece's modes) from C6 to C7, a short
+ * decay, soft mostly, here or there; two one-pole low-passes a side over the lot. DR_N ring at once, a new drop taking
+ * the quietest */
+#define DR_N 4
+#define DR_RATE 5.0f                             /* (drops a second at Density's middle) */
+#define DR_G 2.9f
+typedef struct {
+    rl_head_t h;
+    uint32_t step;
+    float e, d, gl, gr;                          /* (its envelope, the decay a sample, its gain a side) */
+} dr_t;
+static dr_t dr[DR_N];
+static float dr_wait, dr_f[2][2];
+static void dr_reset(void)
+{
+    memset(dr, 0, sizeof dr), memset(dr_f, 0, sizeof dr_f);
+    dr_wait = 0.0f;
+}
+static void dr_strike(float rate)
+{
+    static const uint8_t SC[5] = {0, 2, 5, 7, 10};
+    const float u = atm_u(), p = atm_u() * (FM_PI / 2.0f), a = atm_u(), v = atm_u(), w = atm_u();
+    int note = (par[P_ROOT] + SC[(int)(u * 5.0f) % 5]) % 12, k = 0, i;
+    dr_t *q;
+    for (i = 1; i < DR_N; i++)
+        if (dr[i].e < dr[k].e)
+            k = i;
+    q = &dr[k];
+    rl_aim(&q->h, PN_DATA2, PN_N);
+    rl_start(&q->h, 0);
+    q->step = (uint32_t)(2048.0f * fm_exp2f((float)note * (1.0f / 12.0f)) + 0.5f);
+    q->e = 0.2f + 0.8f * a * a;
+    q->d = fm_expf(-1.0f / ((0.08f + 0.22f * v) * EN_SR));
+    q->gl = fm_cosf(p), q->gr = fm_sinf(p);
+    dr_wait += -fm_logf(fm_maxf(w, 1e-6f)) * EN_SR / rate;
+}
+static inline void dr_tick(float rate, float *l, float *r)
+{
+    float x = 0.0f, y = 0.0f;
+    int k;
+    if ((dr_wait -= 1.0f) <= 0.0f) {
+        if (SHED)                                /* (shedding: no new drop) */
+            dr_wait = 0.0f;
+        else
+            dr_strike(rate);
+    }
+    for (k = 0; k < DR_N; k++) {
+        dr_t *q = &dr[k];
+        float z;
+        if (q->e <= 0.0f)
+            continue;
+        z = rl_read(&q->h, q->step) * q->e * (DR_G / 32768.0f);
+        x += z * q->gl, y += z * q->gr;
+        q->e *= q->d;
+        if (q->e < 1e-3f)
+            q->e = 0.0f;
+    }
+    dr_f[0][0] += 0.2f * (x - dr_f[0][0]), dr_f[0][1] += 0.2f * (dr_f[0][0] - dr_f[0][1]);   /* (~1.5 kHz) */
+    dr_f[1][0] += 0.2f * (y - dr_f[1][0]), dr_f[1][1] += 0.2f * (dr_f[1][0] - dr_f[1][1]);
+    *l = dr_f[0][1], *r = dr_f[1][1];
+}
 #define PN_ACT 4                                 /* (voices ringing, not fading) */
 #define PN_SLOTS 6                               /* (and the ones fading out) */
 #define PN_G 1.0f
@@ -5745,8 +5765,8 @@ static void render_atmos(uint32_t n)
             const uint32_t rr = seq_rand(&atm_rng);
             xl = (float)(int32_t)(rr << 16) * (1.0f / 2147483648.0f);
             xr = (float)(int32_t)(rr & 0xFFFF0000u) * (1.0f / 2147483648.0f);
-            l = bed * rl_read(&rl_h[0], RL_STEP[0]);     /* (the tilt is applied below, after the Air hiss: it shapes both) */
-            r = bed * rl_read(&rl_h[1], RL_STEP[1]);
+            dr_tick(DR_RATE * busy, &l, &r);             /* (the tilt is applied below, after the Air hiss) */
+            l *= bed * 32768.0f, r *= bed * 32768.0f;
             break;
         }
         default:                                 /* Air: what a low-pass leaves, breathing with the gusts */
@@ -5767,7 +5787,7 @@ static void render_atmos(uint32_t n)
             atm_hl += 0.35f * (hl - atm_hl), atm_hr += 0.35f * (hr - atm_hr);
             l += 0.12f * air * (hl - atm_hl), r += 0.12f * air * (hr - atm_hr);
         }
-        if (c == ATM_RAINLOOP || c == ATM_WATER) {   /* (Stereo Rain's and the Water's Colour, over the loop and the hiss under it) */
+        if (c == ATM_RAINLOOP || c == ATM_WATER) {   /* (Rain's and the Water's Colour, over the drops and the hiss under it) */
             const float l0 = l, r0 = r;
             rl_lp[0] += kt * (l0 - rl_lp[0]);
             rl_lp[1] += kt * (r0 - rl_lp[1]);
@@ -5798,6 +5818,7 @@ static void render_atmos(uint32_t n)
         wn_y[ch][0] = fm_flush(wn_y[ch][0]), wn_y[ch][1] = fm_flush(wn_y[ch][1]);
         rl_lp[ch] = fm_flush(rl_lp[ch]);
         wl_p[ch] = fm_flush(wl_p[ch]);
+        dr_f[ch][0] = fm_flush(dr_f[ch][0]), dr_f[ch][1] = fm_flush(dr_f[ch][1]);
         for (k = 0; k < 3; k++)
             wl_s[ch][k][0] = fm_flush(wl_s[ch][k][0]), wl_s[ch][k][1] = fm_flush(wl_s[ch][k][1]);
     }

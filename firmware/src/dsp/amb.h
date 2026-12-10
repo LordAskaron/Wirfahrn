@@ -269,10 +269,7 @@ extern volatile float en_ch_vowel;               /* (Choir) the vowel heard: 0 '
 extern volatile uint32_t en_ch_work;             /* (Choir) its samples rendered so far */
 int en_ch_ok(void);                              /* 1: Choir's float state finite, no denormals */
 float en_ch_gain(float hz);                      /* (Choir) its three formants' gain at hz, as last set */
-uint32_t en_rl_wrap(int head);                 /* (host tests) the 44.1 kHz samples a read head plays from its start until it wraps:
-                                                  * the loop twice (2 x its samples) for the left, a little less for the right */
 float en_lc_gain(float hz);                     /* (host tests) the Choir lead's resonators' gain at hz, as last set */
-uint32_t en_rl_hash(void);                      /* (host tests) the rain loop decoded whole: an FNV-1a of its samples */
 int en_atm_ok(void);                             /* 1: the Atmosphere's float state finite, no denormals */
 int en_lead_cap(void);
 int en_lead_theme(int8_t *off, uint8_t *dur);
@@ -398,9 +395,7 @@ enum { EN_WALK_HOME, EN_WALK_WANDER, EN_WALK_FREE, EN_NWALK, EN_PLOOP = 4 };
 extern const char *const EN_WALK_NAME[EN_NWALK];
 #define EN_NNCHAR 10                     /* (BERLIN) the Atmosphere's: None, Wind, Surf, Space, Air, Tape, Drops (was Rain),
                                           * Hail (2026-10-30: appended, so every saved one keeps its character), Rain
-                                          * (2026-10-31: the author's recording of rain, a loop of SEA5 in rainloop.c; the
-                                          * heavy synthesised "Rain" of 0.9.6 to 0.9.8 had this place, taken away), Water
-                                          * (2026-11-01: the water at Umeda, as filtered noise fitted to the author's recording) */
+                                          * (2026-12-10: drops of the piano, no recording) */
 extern const char *const EN_NCHAR_NAME[EN_NNCHAR];   /* the noise's characters */
 extern volatile int8_t en_chord_slot;          /* the slot whose chord sounds, -1: a chord of the scale */
 int en_deg_of(uint32_t pool, int rel);         /* the scale degree for a note above the root (nearest in the pool) */

@@ -3,7 +3,7 @@
 # A nightly (test) build for the FM-1 that leaves the release alone: build it, make its installer page and stage the
 # files for the site's nightly/ folder. Nothing is pushed: publishing build/nightly_stage/ is a separate step (the
 # handoff, "Nightly"): its nightly/ goes to gh-pages under nightly/, its words/ is added to words/ (new files only).
-#   tools/nightly.sh [X.Y.Z]      default 0.9.99 (identity FM-1_197000999, apart from every release's), shown on the
+#   tools/nightly.sh [X.Y.Z]      default 0.9.99 (identity FM-1_719000999, apart from every release's), shown on the
 #                                  screen and the page as X.Y.Z-NIGHTLY
 set -e
 cd "$(dirname "$0")/.."

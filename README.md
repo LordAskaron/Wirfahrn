@@ -58,7 +58,7 @@ The key-by-key reference is in [MANUALE.md](MANUALE.md) (in Italian).
 
 ## Building and installing
 
-The package to install is `wirfahrn-1.0.0.fwsc`, downloadable from the repository's
+The package to install is `wirfahrn-1.0.1.fwsc`, downloadable from the repository's
 [Releases](https://github.com/LordAskaron/Wirfahrn/releases). To build it yourself see [BUILDING.md](BUILDING.md).
 **You install unofficial firmware at your own risk.**
 

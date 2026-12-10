@@ -17,7 +17,7 @@
 is a short one pointing back to the release; the rest as for a release (the caller publishes only some of it, under
 nightly/ on the site, so the release's pages are not touched)
 
-The package must be a release build (./build.sh --release X.Y): its identity, FM-1_197XXYYZZ, is what
+The package must be a release build (./build.sh --release X.Y): its identity, FM-1_719XXYYZZ, is what
 the installer checks the download against and what the FM-1 reports after the install."""
 import html
 import json
@@ -153,7 +153,7 @@ def main(pkg, version, out, nightly=False):
     pkg, out = Path(pkg), Path(out)
     raw = pkg.read_bytes()
     product = product_of(raw)
-    if not re.fullmatch(r"FM-1_197\d{6}", product):
+    if not re.fullmatch(r"FM-1_719\d{6}", product):
         raise SystemExit(f"{pkg}: identity {product!r}: make a release build (./build.sh --release X.Y)")
     if b"FELUCCA-LOADER-1" not in raw:
         raise SystemExit(f"{pkg}: no update loader in it")

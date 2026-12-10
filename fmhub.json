@@ -1,8 +1,9 @@
 {
   "what": "A generative electronic music machine for the FM-1: a night motorway, a breathing drone, circling sequences, a chromatic lead to play over them and a drum section. Inspired by Kraftwerk, Jarre and Eno. A fork of Nachtfahrt.",
   "displayname": "Wirfahrn",
-  "author": "LordAskaron",
+  "author": "alb:bis",
   "kinds": "synth",
   "image": "docs/img/wirfahrn-home.png",
-  "sounds": "CC0: piano from the Virtual Community Sample Library (VCSL)"
+  "sounds": "CC0: piano from the Virtual Community Sample Library (VCSL)",
+  "verify": "hub-4d666fcf"
 }

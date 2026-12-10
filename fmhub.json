@@ -3,5 +3,6 @@
   "displayname": "Wirfahrn",
   "author": "LordAskaron",
   "kinds": "synth",
-  "image": "docs/img/wirfahrn-home.png"
+  "image": "docs/img/wirfahrn-home.png",
+  "sounds": "licensed: piano from VCSL (CC0); rain recording by FartyPants, from Nachtfahrt (GPL-3.0 repository)"
 }

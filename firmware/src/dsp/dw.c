@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
-/* Batteria e basso, come tools/demo.py (suono approvato) con la piastra al posto della convoluzione.
+/* Batteria, basso e chitarra, come tools/demo.py (suono approvato) con la piastra al posto della convoluzione.
  * La piastra e' quella di Wirfahrn (ramo main, firmware/src/dsp/amb.c). */
 #include "dw.h"
 #include "fastmath.h"
@@ -128,12 +128,14 @@ static bq_t f_pick[C_PICK_N], f_low[C_LOW_N], f_hp[C_HP_N], f_send[C_SEND_N];
 /* ------------------------------------------------------------ stato --- */
 /* scritti dal ciclo principale, letti dall'audio */
 static volatile int w_play, w_note = -1, w_prev = -1, w_bpm = 132, w_chorus = 50, w_reverb = 50,
-                    w_ritmo, w_linea, w_batt = 1, w_panic;
-static int running, ritmo, linea, batt = 1, step, bar;
+                    w_ritmo, w_linea, w_panic,
+                    w_gkeys, w_gshift, w_gpre;
+static int running, ritmo, linea, step, bar;
 static float to_step;               /* campioni al prossimo sedicesimo */
 static float lfo, mix_ch = 0.9f, wet_g = S_WET;
 #define CH_N 512
-static float ch_buf[CH_N];
+static float ch_buf[CH_N], chg_buf[CH_N];      /* basso, chitarra */
+static float lfo_g, mix_g = 0.8f;
 static int ch_w;
 
 typedef struct { const int16_t *d; int n, i; float pos, r, v; } nota_t;
@@ -147,12 +149,18 @@ static inline float suona(colpo_t *c) { return c->i < c->n ? (float)c->d[c->i++]
 /* ------------------------------------------------------------ ritmi --- */
 typedef struct { uint16_t cassa, cassa2, rullo, piatto, forte; const char *nome; } ritmo_t;
 static const ritmo_t RITMI[EN_NRITMI] = {   /* bit = sedicesimo; cassa2: battute pari */
-    {0x0101, 0x0501, 0x1010, 0x5555, 0x1111, "DRITTO"},          /* quello approvato */
-    {0x1111, 0x1111, 0x1010, 0x4444, 0x4444, "IN QUATTRO"},
-    {0x0541, 0x0541, 0x1010, 0x5555, 0x1111, "SPINTO"},
-    {0x0501, 0x0501, 0x1010, 0xFFFF, 0x1111, "SEDICESIMI"},
-    {0x0401, 0x0481, 0x0100, 0x5555, 0x1111, "MEZZO TEMPO"},
-    {0x0101, 0x0101, 0xD010, 0x0000, 0x0000, "MARCIA"},
+    {0x0101, 0x0501, 0x1010, 0x5555, 0x1111, "STRAIGHT"},        /* quella approvata */
+    {0x1111, 0x1111, 0x1010, 0x4444, 0x4444, "FOUR FLOOR"},
+    {0x0541, 0x0541, 0x1010, 0x5555, 0x1111, "DRIVING"},
+    {0x0501, 0x0501, 0x1010, 0xFFFF, 0x1111, "SIXTEENTHS"},
+    {0x0401, 0x0481, 0x0100, 0x5555, 0x1111, "HALF TIME"},
+    {0x0101, 0x0101, 0xD010, 0x0000, 0x0000, "MARCH"},
+    {0x0505, 0x0505, 0x1010, 0x5555, 0x5555, "MOTORIK"},
+    {0x0481, 0x0489, 0x1010, 0x5555, 0x1111, "BROKEN"},
+    {0x0001, 0x0001, 0x0100, 0x1111, 0x1111, "SPARSE"},
+    {0x1111, 0x1111, 0x0000, 0x5555, 0x4444, "NO SNARE"},
+    {0x1111, 0x1111, 0x1010, 0xDDDD, 0x1111, "GALLOP HAT"},
+    {0x0000, 0x0000, 0x0000, 0x0000, 0x0000, "OFF"},
 };
 
 static float hz(int n) { return 440.0f * fm_exp2f((float)(n - 69) * (1.0f / 12.0f)); }
@@ -189,22 +197,191 @@ static inline float suona_basso(void)
     return x * e * basso.v;
 }
 
+/* --------------------------------------------------------- chitarra --- */
+/* Sei voci sui campioni della prova (Sol3, La3; La4 per le note alte), col suo chorus.
+ * Un preset suona i tasti come sono (con le armonie) oppure li arpeggia a tempo. */
+#define G_VOCI 6
+#define G_RIL 2646                  /* 120 ms: il tasto lasciato */
+enum { G_NOTE, G_ARP, G_STRUM };
+typedef struct {
+    const char *nome;
+    int tipo, passo;                /* passo: sedicesimi tra una nota e l'altra */
+    int n;                          /* quante voci di seq */
+    int8_t seq[8];                  /* G_NOTE: intervalli; G_ARP: posizioni tra le note tenute */
+    uint16_t colpi;                 /* G_STRUM: bit = sedicesimo */
+    int sfas;                       /* campioni tra una corda e l'altra */
+} chit_t;
+static const chit_t CHITARRE[EN_NCHITARRE] = {
+    {"CLEAN",      G_NOTE,  0, 1, {0},                      0,      0},
+    {"OCTAVES",    G_NOTE,  0, 2, {0, 12},                  0,      0},
+    {"FIFTHS",     G_NOTE,  0, 3, {0, 7, 12},               0,      265},
+    {"SUS NINTH",  G_NOTE,  0, 3, {0, 7, 14},               0,      660},
+    {"WAVE",       G_ARP,   2, 8, {0, 1, 2, 3, 2, 1, 2, 1}, 0,      0},   /* quello della prova */
+    {"RISING",     G_ARP,   2, 4, {0, 1, 2, 3},             0,      0},
+    {"PEDAL",      G_ARP,   2, 8, {0, 1, 0, 2, 0, 3, 0, 2}, 0,      0},
+    {"SHIMMER",    G_ARP,   1, 6, {0, 1, 2, 3, 2, 1},       0,      0},
+    {"DOTTED",     G_ARP,   3, 4, {0, 2, 1, 3},             0,      0},
+    {"STRUM",      G_STRUM, 1, 0, {0},                      0x4949, 330},
+};
+
+typedef struct {
+    const int16_t *d;
+    int len, attesa, dur, i, ril, tasto;        /* tasto: -1 = nota di un arpeggio */
+    float pos, r, v, ultimo;
+    uint32_t eta;
+} voce_t;
+static voce_t voci[G_VOCI];
+static uint32_t g_eta, g_prima;
+static int g_giro, g_via, g_cont;              /* arpeggio: nota nel giro, partito, sedicesimi */
+static float g_salto, g_tempo;                 /* residuo di una voce rubata; orologio a strumento fermo */
+
+static void corda(int midi, int tasto, int attesa, int dur, float v)
+{
+    voce_t *x = &voci[0];
+    int k;
+    for (k = 0; k < G_VOCI; k++) {
+        if (!voci[k].d) {
+            x = &voci[k];
+            break;
+        }
+        if (voci[k].eta < x->eta)
+            x = &voci[k];
+    }
+    if (x->d)
+        g_salto += x->ultimo;
+    if (midi < 57)
+        x->d = S_G3, x->len = S_G3_N, x->r = hz(midi) / 196.0f;
+    else if (midi < 69)
+        x->d = S_A3, x->len = S_A3_N, x->r = hz(midi) / 219.6f;
+    else
+        x->d = S_A4, x->len = S_A4_N, x->r = hz(midi) / 439.6f;
+    x->dur = (int)((float)(x->len - 1) / x->r);
+    if (dur > 0 && dur < x->dur)
+        x->dur = dur;
+    x->attesa = attesa, x->i = 0, x->ril = -1, x->tasto = tasto;
+    x->pos = 0.0f, x->v = v, x->ultimo = 0.0f, x->eta = ++g_eta;
+}
+
+static float suona_chitarra(void)
+{
+    float s = g_salto;
+    int j;
+    g_salto = fm_flush(g_salto * 0.97f);
+    for (j = 0; j < G_VOCI; j++) {
+        voce_t *x = &voci[j];
+        float f, y, e = 1.0f;
+        int k, resta;
+        if (!x->d)
+            continue;
+        if (x->attesa > 0) {
+            x->attesa--;
+            continue;
+        }
+        resta = x->dur - 1 - x->i;
+        k = (int)x->pos, f = x->pos - (float)k;
+        if (resta < 0 || k >= x->len - 1 || x->ril == 0) {
+            x->d = 0;
+            continue;
+        }
+        y = ((float)x->d[k] + (float)(x->d[k + 1] - x->d[k]) * f) * (1.0f / 32768.0f);
+        x->pos += x->r, x->i++;
+        if (resta < FADE)
+            e = (float)resta * (1.0f / (float)FADE);
+        if (x->ril > 0)
+            e *= (float)x->ril-- * (1.0f / (float)G_RIL);
+        x->ultimo = y * e * x->v;
+        s += x->ultimo;
+    }
+    return s;
+}
+
+/* le note tenute in ordine; per gli arpeggi, con meno di quattro si completa il giro */
+static int accordo(uint32_t tasti, int shift, int *m)
+{
+    int k, n = 0, i;
+    for (k = 0; k < EN_NTASTI_CH && n < G_VOCI; k++)
+        if (tasti >> k & 1u)
+            m[n++] = 53 + k + shift;            /* il tasto Fa4 suona Fa3, come nella prova */
+    if (n == 1)
+        m[1] = m[0] + 7, m[2] = m[0] + 12, m[3] = m[0] + 7, n = 4;
+    else if (n > 1 && n < 4) {
+        for (i = n; i < 4; i++)
+            m[i] = m[i - n] + 12;
+        n = 4;
+    }
+    return n;
+}
+
+static void chitarra_passo(float lungo, int passo)
+{
+    const chit_t *c = &CHITARRE[w_gpre];
+    uint32_t tasti = (uint32_t)w_gkeys;
+    int m[G_VOCI], n, k;
+    if (!tasti || c->tipo == G_NOTE)
+        return;
+    if (!g_via) {                               /* parte in battere */
+        if (running && c->tipo == G_ARP && (passo & 1))
+            return;
+        g_via = 1, g_giro = 0, g_cont = 0;
+    }
+    n = accordo(tasti, w_gshift, m);
+    if (c->tipo == G_STRUM) {
+        if (c->colpi >> (running ? passo : g_cont & 15) & 1u) {
+            int h = 0;
+            for (k = 0; k < EN_NTASTI_CH && h < G_VOCI; k++)
+                if (tasti >> k & 1u) {
+                    corda(53 + k + w_gshift, -1, h * c->sfas, (int)(lungo * 3.0f), 0.3f);
+                    h++;
+                }
+        }
+    } else if (g_cont % c->passo == 0) {
+        corda(m[c->seq[g_giro] % n], -1, 0, (int)(lungo * 6.0f), 0.4f);
+        g_giro = (g_giro + 1) % c->n;
+    }
+    g_cont++;
+}
+
+/* tasti premuti e lasciati, e l'orologio degli arpeggi quando il ritmo e' fermo */
+static void chitarra_tasti(void)
+{
+    uint32_t tasti = (uint32_t)w_gkeys, nuovi = tasti & ~g_prima;
+    const chit_t *c = &CHITARRE[w_gpre];
+    int k, j, h;
+    for (j = 0; j < G_VOCI; j++)
+        if (voci[j].d && voci[j].tasto >= 0 && voci[j].ril < 0 && !(tasti >> voci[j].tasto & 1u))
+            voci[j].ril = G_RIL;
+    if (c->tipo == G_NOTE)
+        for (k = 0; k < EN_NTASTI_CH; k++)
+            if (nuovi >> k & 1u)
+                for (h = 0; h < c->n; h++)
+                    corda(53 + k + w_gshift + c->seq[h], k, h * c->sfas, 0, c->n > 1 ? 0.3f : 0.4f);
+    if (!tasti)
+        g_via = 0;
+    else if (!g_prima)
+        g_tempo = 0.025f * (float)SR;           /* il tempo di premere tutto l'accordo */
+    g_prima = tasti;
+    if (!running && tasti && c->tipo != G_NOTE && (g_tempo -= 1.0f) <= 0.0f) {
+        float lungo = (float)SR * 15.0f / (float)w_bpm;
+        g_tempo += lungo;
+        chitarra_passo(lungo, 0);
+    }
+}
+
 static void sedicesimo(float lungo)
 {
     const ritmo_t *r;
     uint16_t bit;
     if (step == 0)                              /* i cambi, a inizio battuta */
-        ritmo = w_ritmo, linea = w_linea, batt = w_batt;
+        ritmo = w_ritmo, linea = w_linea;
     r = &RITMI[ritmo];
     bit = (uint16_t)(1u << step);
-    if (batt) {
-        if (r->piatto & bit)
-            r->forte & bit ? colpo(&piatto, S_HAT0, S_HAT0_N, 1.0f) : colpo(&piatto, S_HAT1, S_HAT1_N, 1.0f);
-        if (((bar & 1) ? r->cassa2 : r->cassa) & bit)
-            colpo(&cassa, S_KICK, S_KICK_N, 1.0f);
-        if (r->rullo & bit)
-            colpo(&rullo, S_SNARE, S_SNARE_N, 1.0f);
-    }
+    if (r->piatto & bit)
+        r->forte & bit ? colpo(&piatto, S_HAT0, S_HAT0_N, 1.0f) : colpo(&piatto, S_HAT1, S_HAT1_N, 1.0f);
+    if (((bar & 1) ? r->cassa2 : r->cassa) & bit)
+        colpo(&cassa, S_KICK, S_KICK_N, 1.0f);
+    if (r->rullo & bit)
+        colpo(&rullo, S_SNARE, S_SNARE_N, 1.0f);
+    chitarra_passo(lungo, step);
     {
         const int8_t *p = S_LINEE[linea][bar & 1][step];
         int n = w_note;
@@ -218,7 +395,7 @@ static void sedicesimo(float lungo)
 /* ------------------------------------------------------------ audio --- */
 static void campione(float *ol, float *or_)
 {
-    float x, pk, low, a, c[2], s, wl, wr, drm;
+    float x, pk, low, a, c[2], g[2], gx, s, wl, wr, drm;
     int j;
     if (running) {
         to_step -= 1.0f;
@@ -228,6 +405,7 @@ static void campione(float *ol, float *or_)
             sedicesimo(lungo);
         }
     }
+    chitarra_tasti();
     x = suona_basso();
     pk = x;
     FILTRO(C_PICK_N, C_PICK, f_pick, pk);
@@ -249,16 +427,31 @@ static void campione(float *ol, float *or_)
         k = (int)p, f = p - (float)k;
         c[j] = (a + mix_ch * (ch_buf[k] + (ch_buf[(k + 1) & (CH_N - 1)] - ch_buf[k]) * f)) / (1.0f + mix_ch * 0.5f) + low;
     }
+    gx = suona_chitarra();
+    mix_g += (0.016f * (float)w_chorus - mix_g) * 0.002f;
+    lfo_g += 0.45f / (float)SR;
+    if (lfo_g >= 1.0f)
+        lfo_g -= 1.0f;
+    chg_buf[ch_w] = gx;
+    for (j = 0; j < 2; j++) {
+        float d = (12.0f + 3.5f * fm_sin_turns(lfo_g + (j ? 0.25f : 0.0f))) * (SR / 1000.0f);
+        float p = (float)ch_w - d, f;
+        int k;
+        if (p < 0.0f)
+            p += CH_N;
+        k = (int)p, f = p - (float)k;
+        g[j] = (gx + mix_g * (chg_buf[k] + (chg_buf[(k + 1) & (CH_N - 1)] - chg_buf[k]) * f)) / (1.0f + mix_g * 0.5f);
+    }
     ch_w = (ch_w + 1) & (CH_N - 1);
     s = 0.5f * (c[0] + c[1]);
     FILTRO(C_HP_N, C_HP, f_hp, s);
-    s *= 0.45f;
+    s = s * 0.45f + 0.5f * (g[0] + g[1]);
     FILTRO(C_SEND_N, C_SEND, f_send, s);
     reverb(s, &wl, &wr);
     wet_g += (S_WET * (float)w_reverb * 0.02f - wet_g) * 0.002f;
     drm = (suona(&cassa) + suona(&rullo) + suona(&piatto)) * 2.2f;
-    *ol = fm_tanhf((c[0] * 0.55f + drm + wl * wet_g) * 1.1f) * S_NORM;
-    *or_ = fm_tanhf((c[1] * 0.55f + drm + wr * wet_g) * 1.1f) * S_NORM;
+    *ol = fm_tanhf(((c[0] + g[0]) * 0.55f + drm + wl * wet_g) * 1.1f) * S_NORM;
+    *or_ = fm_tanhf(((c[1] + g[1]) * 0.55f + drm + wr * wet_g) * 1.1f) * S_NORM;
 }
 
 /* 22,05 -> 44,1 kHz: un campione e' quello vero, l'altro un filtro a mezza banda */
@@ -270,11 +463,16 @@ void en_render(int32_t *out, uint32_t n, uint32_t gain_q12)
     uint32_t j;
     int ch, k;
     if (w_panic)
+    {
+        int k_;
         w_panic = 0, basso.n = 0, clic.n = cassa.n = rullo.n = piatto.n = 0;
+        for (k_ = 0; k_ < G_VOCI; k_++)
+            voci[k_].d = 0;
+    }
     if (w_play != running) {
         running = w_play;
         if (running)
-            step = 0, bar = 0, to_step = 1.0f;
+            step = 0, bar = 0, to_step = 1.0f, g_via = 0;
     }
     if (w_prev >= 0) {
         if (!running)
@@ -308,7 +506,7 @@ void en_init(void)
 }
 void en_play(int on) { w_play = on != 0; }
 int en_playing(void) { return w_play; }
-void en_panic(void) { w_note = -1, w_panic = 1; }
+void en_panic(void) { w_note = -1, w_gkeys = 0, w_panic = 1; }
 void en_note(int midi) { w_note = midi; }
 void en_preview(int midi) { w_prev = midi; }
 void en_set_bpm(int v) { w_bpm = v < EN_BPM_MIN ? EN_BPM_MIN : v > EN_BPM_MAX ? EN_BPM_MAX : v; }
@@ -316,7 +514,9 @@ void en_set_chorus(int v) { w_chorus = v; }
 void en_set_reverb(int v) { w_reverb = v; }
 void en_set_ritmo(int i) { w_ritmo = i; }
 void en_set_linea(int i) { w_linea = i; }
-void en_set_batteria(int on) { w_batt = on; }
+void en_guitar(uint32_t keys, int shift) { w_gshift = shift, w_gkeys = (int)keys; }
+void en_set_chitarra(int i) { w_gpre = i; }
+const char *en_nome_chitarra(int i) { return CHITARRE[i].nome; }
 const char *en_nome_linea(int i) { return S_NOMI[i]; }
 const char *en_nome_ritmo(int i) { return RITMI[i].nome; }
 int en_beat(void) { return ((step + 15) & 15) >> 2; }

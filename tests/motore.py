@@ -14,7 +14,7 @@ h=open('firmware/src/dsp/suoni.h').read()
 val=lambda n:float(re.search(rf'#define {n} ([\d.]+)f',h)[1])
 rif=np.tanh((b*.55+drm[:,None]*2.2+piastra(mono,val('S_DECAY'))*val('S_WET'))*1.1)*val('S_NORM')
 subprocess.run(['gcc','-O2','-Wall','tests/motore_host.c','-o','build/motore','-lm'],check=True)
-for i in range(8):
+for i in range(16):
     raw=subprocess.run(['build/motore',str(i)],capture_output=True,check=True).stdout
     x=np.frombuffer(raw,np.int16).reshape(-1,2)/32767*32767*256/8300000
     sf.write(f'build/fw_linea_{i+1}.wav',x,44100,subtype='PCM_16')

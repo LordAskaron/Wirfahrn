@@ -6,6 +6,7 @@ import ast,io,contextlib
 with contextlib.redirect_stdout(io.StringIO()):
     exec(open('tools/piastra.py').read().replace('confronto_','gen_'))
 from scipy.signal import butter
+A4=load('guitar_A4.wav',439.6,0.95)          # solo firmware: le note alte della chitarra
 k_wet=float(np.sqrt((p**2).mean())/np.sqrt((piastra(mono,round(float(dec),2))**2).mean()))*.3
 LINEE=ast.literal_eval(open('tools/linee.py').read().split('LINEE=')[1].split('\nbars=')[0])
 out=['/* Generato da tools/gen_suono.py: non modificare. */','#pragma once','#include <stdint.h>']
@@ -13,7 +14,7 @@ def arr(nome,x):
     v=np.clip(np.round(np.asarray(x)*32767),-32768,32767).astype(int)
     out.append(f'#define {nome}_N {len(v)}\nstatic const int16_t {nome}[{len(v)}] = {{')
     out.extend(','.join(map(str,v[i:i+20]))+',' for i in range(0,len(v),20));out.append('};')
-for nome,x in (('S_BF',F[0]),('S_BG',G[0]),('S_CLIC',ck),('S_KICK',kick),('S_SNARE',snare),('S_HAT0',hats[0]),('S_HAT1',hats[1])):
+for nome,x in (('S_BF',F[0]),('S_BG',G[0]),('S_G3',g3[0]),('S_A3',a3[0]),('S_A4',A4[0]),('S_CLIC',ck),('S_KICK',kick),('S_SNARE',snare),('S_HAT0',hats[0]),('S_HAT1',hats[1])):
     arr(nome,x)
 for nome,f,t in (('C_PICK',[1400,4500],'bandpass'),('C_LOW',150,'lowpass'),('C_HP',220,'highpass'),('C_SEND',[250,5000],'bandpass')):
     sos=butter(2,f,t,fs=SR,output='sos')
@@ -34,6 +35,6 @@ out.append(f'#define N_LINEE {len(LINEE)}\nstatic const int8_t S_LINEE[N_LINEE][
 for nome,*righe in LINEE:
     out.append('{'+','.join('{'+','.join('{%d,%d}'%c for c in passi(righe[b%len(righe)]))+'}' for b in (0,1))+'}, /* '+nome+' */')
 out.append('};')
-out.append('static const char *const S_NOMI[N_LINEE] = {'+','.join('"%s"'%l[0][2:].upper() for l in LINEE)+'};')
+out.append('static const char *const S_NOMI[N_LINEE] = {'+','.join('"%s"'%l[0].split('_',1)[1].upper() for l in LINEE)+'};')
 open('firmware/src/dsp/suoni.h','w').write('\n'.join(out)+'\n')
 print(f'suoni.h: piastra {dec:.2f}, wet {k_wet:.3f}, norm {g:.3f}')

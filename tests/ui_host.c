@@ -51,18 +51,25 @@ int main(void)
     palette_set(1);
     en_init(), ui_init();
     premi(B_PLAY); assert(en_playing());
-    KEYS = 1; giro(); assert(ui.note == 41);            /* Fa = Fa2 */
+    for (int k = 0; k < 12; k++) { KEYS = 1u << k; giro(); assert(ui.note == 41 + k); }   /* Fa..Mi in ordine */
     KEYS = 0; giro(); assert(ui.note == -1);
-    premi(B_ARP); KEYS = 1u << 3; giro(); KEYS = 0; giro(); assert(ui.note == 44);   /* bloccato: Lab */
-    foto("build/ui_1.ppm");
-    premi(B_OCTDN); assert(ui.page == PG_RITMO && ui.ritmo == 0);
-    premi(B_OCTDN); assert(ui.ritmo == 1);
-    ENC[EN_K1] = 3; giro(); assert(ui.linea == 3);
-    premi(B_OCTUP); assert(!ui.batt);
+    premi(B_OCTUP); KEYS = 1; giro(); assert(ui.note == 53); KEYS = 0; giro();
+    premi(B_OCTDN); premi(B_OCTDN); premi(B_OCTDN); assert(ui.oct == -1);
+    premi(B_OCTUP); assert(ui.oct == 0);
     BTN = 1u << B_OCTDN; giro(); BTN |= 1u << B_OCTUP; giro(); BTN = 0; giro();
-    assert(ui.ritmo == 1 && !ui.batt);                  /* insieme: nessun cambio */
+    assert(ui.oct == 0);                                  /* insieme: nessun cambio */
+    premi(B_ARP); KEYS = 1u << 3; giro(); KEYS = 0; giro(); assert(ui.note == 44);   /* bloccato: Ab */
+    foto("build/ui_1.ppm");
+    premi(B_SEL); assert(ui.page == PG_MENU && ui.voce == V_BASS);
+    ENC[EN_PRESET] = 99; giro(); assert(ui.preset[V_BASS] == EN_NLINEE - 1);
+    premi(B_SEL); assert(ui.voce == V_GUITAR);
+    ENC[EN_PRESET] = 4; giro(); assert(ui.preset[V_GUITAR] == 4);
+    premi(B_SEL); assert(ui.voce == V_DRUMS);
+    ENC[EN_PRESET] = 99; giro(); assert(!strcmp(en_nome_ritmo(ui.preset[V_DRUMS]), "OFF"));
     foto("build/ui_2.ppm");
+    premi(B_SEL); assert(ui.voce == V_BASS);
     premi(B_HOME); assert(ui.page == PG_MAIN);
+    ENC[EN_PRESET] = -3; giro(); assert(ui.preset[V_BASS] == EN_NLINEE - 1);
     ENC[EN_K1] = 500; giro(); assert(ui.bpm == EN_BPM_MAX);
     premi(B_GLO); foto("build/ui_3.ppm");
     puts("ui: ok");

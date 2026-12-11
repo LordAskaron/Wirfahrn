@@ -1,15 +1,24 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
-/* Schermo, tasti e manopole. Pagine: principale, ritmo (OCT-), setup (GLO). */
-enum { PG_MAIN, PG_RITMO, PG_SETUP };
+/* Schermo, tasti e manopole. Pagine: principale, menu (SEL), setup (GLO). Scritte in inglese. */
+enum { PG_MAIN, PG_MENU, PG_SETUP };
+enum { V_BASS, V_GUITAR, V_DRUMS, NV };
 static struct {
-    int page, bpm, chorus, reverb, linea, ritmo, batt, latch, note, dirty;
+    int page, bpm, chorus, reverb, voce, preset[NV], oct, latch, note, dirty;
     uint32_t held, keys, order[12], clock, t_say, t_draw;
-    int octdn_solo;
+    int oct_solo;
     const char *say_a, *say_b;
 } ui;
 
 #define N_BASSO 12                        /* Fa3..Mi4 */
-static int nota_di(int k) { return 37 + ((53 + k) % 12 + 11) % 12; }   /* Do#2..Do3: Fa = Fa2, come nella prova */
+static int nota_di(int k) { return 41 + k + 12 * ui.oct; }   /* Fa2..Mi3, in ordine */
+
+static const char *const VOCI[NV] = {"BASS", "GUITAR", "DRUMS"};
+static const int N_PRESET[NV] = {EN_NLINEE, EN_NCHITARRE, EN_NRITMI};
+static const char *nome_preset(int v)
+{
+    int i = ui.preset[v];
+    return v == V_BASS ? en_nome_linea(i) : v == V_GUITAR ? en_nome_chitarra(i) : en_nome_ritmo(i);
+}
 
 static void numero(char *b, uint32_t v)
 {
@@ -25,7 +34,7 @@ static void numero(char *b, uint32_t v)
 
 static const char *nome_nota(int midi)
 {
-    static const char *const N[12] = {"DO", "DO#", "RE", "MIb", "MI", "FA", "FA#", "SOL", "LAb", "LA", "SIb", "SI"};
+    static const char *const N[12] = {"C", "C#", "D", "Eb", "E", "F", "F#", "G", "Ab", "A", "Bb", "B"};
     return midi < 0 ? "-" : N[midi % 12];
 }
 
@@ -52,28 +61,35 @@ static void disegna(void)
             cv_text((240 - text_w(&FONT_B, ui.say_b)) / 2, o + 130, &FONT_B, ui.say_b, C_HI);
         } else if (ui.page == PG_SETUP) {
             cv_text(12, o + 10, &FONT_B, "SETUP", C_WHITE);
-            numero(t, plat_cpu_pct()), riga(o + 60, "CPU ORA %", t, C_HI);
-            numero(t, plat_cpu_peak()), riga(o + 90, "CPU PICCO %", t, C_WHITE);
-            numero(t, plat_xruns()), riga(o + 120, "BUCHI AUDIO", t, C_HI);
-            riga(o + 150, "VERSIONE", EN_VERSION, C_HI);
-            cv_text(12, o + 210, &FONT_S, "HOME: ESCI", C_DIM);
-        } else if (ui.page == PG_RITMO) {
-            cv_text(12, o + 10, &FONT_B, "RITMO", C_WHITE);
-            numero(t, (uint32_t)ui.linea + 1u), riga(o + 50, "K1 LINEA", t, C_HI);
-            cv_text(12, o + 76, &FONT_B, en_nome_linea(ui.linea), C_WHITE);
-            numero(t, (uint32_t)ui.ritmo + 1u), riga(o + 116, "K2 BATTERIA", t, C_HI);
-            cv_text(12, o + 142, &FONT_B, en_nome_ritmo(ui.ritmo), C_WHITE);
-            riga(o + 180, "OCT+", ui.batt ? "BATTERIA SI" : "BATTERIA NO", C_HI);
-            cv_text(12, o + 214, &FONT_S, "HOME: ESCI", C_DIM);
+            numero(t, plat_cpu_pct()), riga(o + 60, "CPU NOW %", t, C_HI);
+            numero(t, plat_cpu_peak()), riga(o + 90, "CPU PEAK %", t, C_WHITE);
+            numero(t, plat_xruns()), riga(o + 120, "AUDIO DROPOUTS", t, C_HI);
+            riga(o + 150, "VERSION", EN_VERSION, C_HI);
+            cv_text(12, o + 210, &FONT_S, "HOME: EXIT", C_DIM);
+        } else if (ui.page == PG_MENU) {
+            int v;
+            cv_text(12, o + 10, &FONT_B, "PRESETS", C_WHITE);
+            for (v = 0; v < NV; v++) {
+                int yy = o + 38 + 56 * v, sel = v == ui.voce;
+                if (sel)
+                    cv_rect(4, yy, 3, 44, C_HI);
+                cv_text(12, yy + 4, &FONT_B, VOCI[v], sel ? C_WHITE : C_DIM);
+                numero(t, (uint32_t)ui.preset[v] + 1u);
+                cv_text(228 - text_w(&FONT_B, t), yy + 4, &FONT_B, t, sel ? C_HI : C_DIM);
+                cv_text(12, yy + 26, &FONT_B, nome_preset(v), sel ? C_HI : C_GRAY);
+            }
+            cv_text(12, o + 218, &FONT_S, "SEL: NEXT        HOME: EXIT", C_DIM);
         } else {
             cv_text(12, o + 10, &FONT_B, "DARKWAVE", C_WHITE);
+            if (ui.oct)
+                riga(o + 10, "", ui.oct > 0 ? "OCT +1" : "OCT -1", C_AMB);
             cv_text((240 - text_w(&FONT_L, nome_nota(ui.note))) / 2, o + 48, &FONT_L, nome_nota(ui.note),
                     ui.latch ? C_WHITE : C_HI);
             numero(t, (uint32_t)ui.bpm), riga(o + 110, "K1 TEMPO", t, C_HI);
             numero(t, (uint32_t)ui.chorus), riga(o + 138, "K2 CHORUS", t, C_HI);
-            numero(t, (uint32_t)ui.reverb), riga(o + 166, "K3 RIVERBERO", t, C_HI);
-            cv_text(12, o + 200, &FONT_S, en_nome_linea(ui.linea), C_AMB);
-            cv_text(12, o + 218, &FONT_S, ui.latch ? "ARP: BASSO BLOCCATO" : en_playing() ? "IN CORSO" : "PLAY PER PARTIRE",
+            numero(t, (uint32_t)ui.reverb), riga(o + 166, "K3 REVERB", t, C_HI);
+            cv_text(12, o + 200, &FONT_S, en_nome_linea(ui.preset[V_BASS]), C_AMB);
+            cv_text(12, o + 218, &FONT_S, ui.latch ? "ARP: BASS LATCHED" : en_playing() ? "PLAYING" : "PRESS PLAY",
                     C_DIM);
         }
         cv_blit(0, (uint32_t)y);
@@ -89,6 +105,7 @@ static void tasti(void)
     uint32_t k, best = 0;
     int bk = -1;
     ui.keys = keys;
+    en_guitar((plat_keys() >> N_BASSO) & ((1u << EN_NTASTI_CH) - 1u), 12 * ui.oct);
     for (k = 0; k < N_BASSO; k++) {
         if (down >> k & 1u) {
             ui.order[k] = ++ui.clock;
@@ -107,43 +124,62 @@ static void tasti(void)
     en_note(ui.note);
 }
 
+static void ottava(int d)
+{
+    int o = limita(ui.oct + d, -1, 1);
+    if (o == ui.oct)
+        return;
+    if (ui.latch && ui.note >= 0)
+        ui.note += 12 * (o - ui.oct);
+    ui.oct = o;
+    ui_say("OCTAVE", o > 0 ? "+1" : o < 0 ? "-1" : "0");
+}
+
+static void cambia_preset(int d)
+{
+    int v = ui.voce, i = limita(ui.preset[v] + d, 0, N_PRESET[v] - 1);
+    ui.preset[v] = i;
+    if (v == V_BASS)
+        en_set_linea(i);
+    else if (v == V_GUITAR)
+        en_set_chitarra(i);
+    else
+        en_set_ritmo(i);
+    ui.dirty = 1;
+}
+
 void ui_input_only(void)
 {
     uint32_t b = plat_buttons(), down = b & ~ui.held, up = ui.held & ~b;
-    int d1 = plat_enc(EN_K1), d2 = plat_enc(EN_K2), d3 = plat_enc(EN_K3);
+    const uint32_t giu = 1u << B_OCTDN, su = 1u << B_OCTUP;
+    int d1 = plat_enc(EN_K1), d2 = plat_enc(EN_K2), d3 = plat_enc(EN_K3), dp = plat_enc(EN_PRESET);
     ui.held = b;
-    (void)plat_enc(EN_K4), (void)plat_enc(EN_SELECT), (void)plat_enc(EN_ALGO), (void)plat_enc(EN_PRESET);
-    tasti();
+    (void)plat_enc(EN_K4), (void)plat_enc(EN_SELECT), (void)plat_enc(EN_ALGO);
     if (down)
         ui.say_a = 0;
+    /* OCT- / OCT+ agiscono al rilascio, e non se premuti insieme (aggiornamento) */
+    if (down & (giu | su))
+        ui.oct_solo = 1;
+    if ((b & giu) && (b & su))
+        ui.oct_solo = 0;
+    if ((up & (giu | su)) && ui.oct_solo)
+        ottava(up & su ? 1 : -1);
+    tasti();
     if (down & (1u << B_PLAY))
         en_play(!en_playing()), ui.dirty = 1;
     if (down & (1u << B_ARP))
         ui.latch = !ui.latch, ui.dirty = 1;
+    if (down & (1u << B_SEL)) {
+        ui.voce = ui.page == PG_MENU ? (ui.voce + 1) % NV : V_BASS;
+        ui.page = PG_MENU, ui.dirty = 1;
+    }
     if (down & (1u << B_HOME))
         ui.page = PG_MAIN, ui.dirty = 1;
     if (down & (1u << B_GLO))
         ui.page = ui.page == PG_SETUP ? PG_MAIN : PG_SETUP, ui.dirty = 1;
-    /* OCT- agisce al rilascio, e non se intanto c'e' OCT+ (insieme: aggiornamento) */
-    if (down & (1u << B_OCTDN))
-        ui.octdn_solo = !(b & (1u << B_OCTUP));
-    if (b & (1u << B_OCTUP) && b & (1u << B_OCTDN))
-        ui.octdn_solo = 0;
-    if ((up & (1u << B_OCTDN)) && ui.octdn_solo) {
-        if (ui.page != PG_RITMO)
-            ui.page = PG_RITMO;
-        else
-            ui.ritmo = (ui.ritmo + 1) % EN_NRITMI, en_set_ritmo(ui.ritmo);
-        ui.dirty = 1;
-    }
-    if ((up & (1u << B_OCTUP)) && !(b & (1u << B_OCTDN)) && !(up & (1u << B_OCTDN)) && ui.page == PG_RITMO)
-        ui.batt = !ui.batt, en_set_batteria(ui.batt), ui.dirty = 1;
-    if (ui.page == PG_RITMO) {
-        if (d1)
-            ui.linea = limita(ui.linea + d1, 0, EN_NLINEE - 1), en_set_linea(ui.linea), ui.dirty = 1;
-        if (d2)
-            ui.ritmo = limita(ui.ritmo + d2, 0, EN_NRITMI - 1), en_set_ritmo(ui.ritmo), ui.dirty = 1;
-    } else if (ui.page == PG_MAIN) {
+    if (ui.page == PG_MENU && dp)
+        cambia_preset(dp);
+    if (ui.page != PG_SETUP) {
         if (d1)
             ui.bpm = limita(ui.bpm + d1, EN_BPM_MIN, EN_BPM_MAX), en_set_bpm(ui.bpm), ui.dirty = 1;
         if (d2)
@@ -163,6 +199,7 @@ static void luci(void)
     for (i = 0; i < N_BASSO; i++)
         if (nota_di((int)i) == ui.note)
             k |= 1u << i;
+    k |= plat_keys() & (((1u << EN_NTASTI_CH) - 1u) << N_BASSO);
     plat_glow(1);
     plat_play_red(0);
     plat_leds(b, k);
@@ -188,7 +225,7 @@ void ui_init(void)
     static int fatto;
     if (!fatto) {
         fatto = 1;
-        ui.bpm = 132, ui.chorus = ui.reverb = 50, ui.batt = 1, ui.note = -1;
+        ui.bpm = 132, ui.chorus = ui.reverb = 50, ui.note = -1;
     }
     ui.held = plat_buttons(), ui.keys = plat_keys(), ui.say_a = 0, ui.dirty = 1;
 }

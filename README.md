@@ -1,5 +1,24 @@
 # Darkwave / post-punk per M-VAVE FM-1 (nome da scegliere)
 
+## Firmware 0.1 (2026-12-11): batteria e basso
+
+`firmware/` viene da Wirfahrn (ramo `main`): hardware, USB, aggiornamento e piastra. Motore nuovo in
+`firmware/src/dsp/dw.c`; campioni e filtri in `suoni.h`, generato da `tools/gen_suono.py` (non a mano).
+Il pacchetto `darkwave-0.1.fwsc` lo compila GitHub Actions. **Non ancora provato sull'FM-1.**
+
+| Comando | Cosa fa |
+| --- | --- |
+| Fa3-Mi4 | nota del basso (vince l'ultimo tasto) |
+| PLAY / ARP | parte e si ferma / blocca il basso |
+| K1 K2 K3 | tempo, chorus, riverbero (50 = suono approvato) |
+| OCT- | pagina ritmo; ancora OCT-: batteria successiva |
+| pagina ritmo | K1 linea, K2 batteria, OCT+ batteria sì/no, HOME esce |
+| GLO | CPU e versione |
+| OCT- + OCT+ 5 s | aggiornamento |
+
+Mancano: chitarra sui tasti, looper, MIDI, salvataggio delle impostazioni. La batteria 1 è quella approvata;
+le altre cinque sono proposte da ascoltare. Prove al computer: `tests/motore.py`, `tests/ui_host.c`.
+
 ## Appunti per riprendere (2026-12-10)
 
 **Obiettivo:** firmware FM-1 con il suono post-punk/darkwave degli ultimi anni.

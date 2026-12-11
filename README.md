@@ -11,7 +11,18 @@ Mancano anche 3-4 band o brani di riferimento.
 **Giudizio sulla prima prova** (132 BPM, Fm Db Ab Eb): chitarra bellissima; chorus ottimo; basso un po' più
 riverberato e con più plettro. La seconda prova (`tools/demo.py`) applica le due modifiche: da giudicare.
 
-**Batteria:** ora è sintetizzata; ci sono campioni propri da aggiungere in `samples/`.
+**Giudizio sulla seconda prova** (2026-12-11): basso meglio, ma attacco da ammorbidire; batteria da
+cambiare (rullante troppo rumoroso, senza gated reverb). Richiesta: quella del kit Linn di Wirfahrn.
+
+**Terza prova** (`tools/demo.py`), **approvata** il 2026-12-11 ("il sound c'è"): attacco del basso più morbido (meno plettro e click);
+cassa, rullante con gated reverb e charleston del kit Linn, rifatti con le formule di `firmware/src/dsp/amb.c`
+(ramo `main`), tutti sintetizzati.
+
+**Batteria:** ci sono campioni propri da aggiungere in `samples/`.
+
+**Fase due: il firmware.** Da decidere l'organizzazione: l'autore non vuole una macchina che ripeta sempre
+gli stessi giri. Proposta: l'armonia la suona chi usa lo strumento (basso che segue la nota tenuta, chitarra
+suonata sui tasti, riff registrabili). Primo passo tecnico: verificare che chorus e riverbero reggano in tempo reale.
 
 ## Campioni (suonati dall'autore, WAV 44,1 kHz 24 bit stereo)
 

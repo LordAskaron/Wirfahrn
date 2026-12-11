@@ -30,11 +30,15 @@ suonata sui tasti, riff registrabili). Primo passo tecnico: verificare che choru
 | --- | --- |
 | bass_F2.wav | 0,47 s, crescente di circa 27 centesimi |
 | bass_G2.wav | 1,0 s, crescente di circa 34 centesimi |
+| bass_E2.wav | 0,95 s; suona a 79,4 Hz (Re♯2 +36 centesimi) |
+| bass_A2.wav | 0,95 s; suona a 105,8 Hz (Sol♯2 +33 centesimi) |
+| guitar_A4.wav | accordata, 439,6 Hz (il «la3» italiano) |
 | guitar_G3.wav | accordata |
 | guitar_A3.wav | accordata |
 | guitar_chord_GBG.wav | accordo, non usato |
 
-Servono ancora: Mi e La gravi di basso (almeno 1,5 s), Mi alto di chitarra. Licenza dei campioni: da decidere.
+I tre nuovi (2026-12-11) non sono ancora usati in `tools/demo.py`; nel firmware va usata l'altezza misurata, non il nome.
+Licenza dei campioni: da decidere.
 
 ## Dati tecnici
 

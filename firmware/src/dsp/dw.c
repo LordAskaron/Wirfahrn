@@ -220,7 +220,7 @@ static const chit_t CHITARRE[EN_NCHITARRE] = {
     {"WAVE",       G_ARP,   2, 8, {0, 1, 2, 3, 2, 1, 2, 1}, 0,      0},   /* quello della prova */
     {"RISING",     G_ARP,   2, 4, {0, 1, 2, 3},             0,      0},
     {"PEDAL",      G_ARP,   2, 8, {0, 1, 0, 2, 0, 3, 0, 2}, 0,      0},
-    {"SHIMMER",    G_ARP,   1, 6, {0, 1, 2, 3, 2, 1},       0,      0},
+    {"SHIMMER",    G_ARP,   2, 6, {0, 1, 2, 3, 2, 1},       0,      0},
     {"DOTTED",     G_ARP,   3, 4, {0, 2, 1, 3},             0,      0},
     {"STRUM",      G_STRUM, 1, 0, {0},                      0x4949, 330},
 };
@@ -234,7 +234,14 @@ typedef struct {
 static voce_t voci[G_VOCI];
 static uint32_t g_eta, g_prima;
 static int g_giro, g_via, g_cont;              /* arpeggio: nota nel giro, partito, sedicesimi */
-static float g_salto, g_tempo;                 /* residuo di una voce rubata; orologio a strumento fermo */
+static uint32_t g_rnd = 12345u;
+static float g_salto, g_tempo;
+static float uman(void)                         /* -1..1, a caso: nessuna nota e' uguale all'altra */
+{
+    g_rnd = g_rnd * 1664525u + 1013904223u;
+    return (float)(int32_t)(g_rnd >> 8) * (1.0f / 8388608.0f) - 1.0f;
+}
+                 /* residuo di una voce rubata; orologio a strumento fermo */
 
 static void corda(int midi, int tasto, int attesa, int dur, float v)
 {
@@ -250,9 +257,7 @@ static void corda(int midi, int tasto, int attesa, int dur, float v)
     }
     if (x->d)
         g_salto += x->ultimo;
-    if (midi < 57)
-        x->d = S_G3, x->len = S_G3_N, x->r = hz(midi) / 196.0f;
-    else if (midi < 69)
+    if (midi < 69)
         x->d = S_A3, x->len = S_A3_N, x->r = hz(midi) / 219.6f;
     else
         x->d = S_A4, x->len = S_A4_N, x->r = hz(midi) / 439.6f;
@@ -331,12 +336,13 @@ static void chitarra_passo(float lungo, int passo)
             int h = 0;
             for (k = 0; k < EN_NTASTI_CH && h < G_VOCI; k++)
                 if (tasti >> k & 1u) {
-                    corda(G_BASE + k + w_gshift, -1, h * c->sfas, (int)(lungo * 3.0f), 0.3f);
+                    corda(G_BASE + k + w_gshift, -1, h * c->sfas, (int)(lungo * 3.0f), 0.3f * (1.0f + 0.1f * (float)h));
                     h++;
                 }
         }
     } else if (g_cont % c->passo == 0) {
-        corda(m[c->seq[g_giro] % n], -1, 0, (int)(lungo * 6.0f), 0.4f);
+        corda(m[c->seq[g_giro] % n], -1, (int)(uman() * 0.04f * lungo + 0.04f * lungo),
+              (int)(lungo * (float)c->passo * 2.5f), 0.4f * (1.0f + 0.15f * uman()) * (g_giro == 0 ? 1.2f : 1.0f));
         g_giro = (g_giro + 1) % c->n;
     }
     g_cont++;
@@ -356,7 +362,7 @@ static void chitarra_tasti(void)
         for (k = 0; k < EN_NTASTI_CH; k++)
             if (nuovi >> k & 1u) {
                 for (h = 0; h < c->n; h++)
-                    corda(G_BASE + k + w_gshift + c->seq[h], k, h * c->sfas + ord * 330, 0, c->n > 1 ? 0.3f : 0.4f);
+                    corda(G_BASE + k + w_gshift + c->seq[h], k, h * c->sfas + ord * 600, 0, (c->n > 1 ? 0.3f : 0.4f) * (1.0f + 0.12f * uman()));
                 ord++;
             }
     }

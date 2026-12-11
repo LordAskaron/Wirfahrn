@@ -201,6 +201,7 @@ static inline float suona_basso(void)
 /* Sei voci sui campioni della prova (Sol3, La3; La4 per le note alte), col suo chorus.
  * Un preset suona i tasti come sono (con le armonie) oppure li arpeggia a tempo. */
 #define G_VOCI 6
+#define G_BASE 41                   /* nota del primo tasto (Fa4): Fa2, un ottava sotto la prova */
 #define G_RIL 2646                  /* 120 ms: il tasto lasciato */
 enum { G_NOTE, G_ARP, G_STRUM };
 typedef struct {
@@ -301,7 +302,7 @@ static int accordo(uint32_t tasti, int shift, int *m)
     int k, n = 0, i;
     for (k = 0; k < EN_NTASTI_CH && n < G_VOCI; k++)
         if (tasti >> k & 1u)
-            m[n++] = 53 + k + shift;            /* il tasto Fa4 suona Fa3, come nella prova */
+            m[n++] = G_BASE + k + shift;            /* il tasto Fa4 suona Fa2: un ottava sotto la prova */
     if (n == 1)
         m[1] = m[0] + 7, m[2] = m[0] + 12, m[3] = m[0] + 7, n = 4;
     else if (n > 1 && n < 4) {
@@ -330,7 +331,7 @@ static void chitarra_passo(float lungo, int passo)
             int h = 0;
             for (k = 0; k < EN_NTASTI_CH && h < G_VOCI; k++)
                 if (tasti >> k & 1u) {
-                    corda(53 + k + w_gshift, -1, h * c->sfas, (int)(lungo * 3.0f), 0.3f);
+                    corda(G_BASE + k + w_gshift, -1, h * c->sfas, (int)(lungo * 3.0f), 0.3f);
                     h++;
                 }
         }
@@ -355,7 +356,7 @@ static void chitarra_tasti(void)
         for (k = 0; k < EN_NTASTI_CH; k++)
             if (nuovi >> k & 1u) {
                 for (h = 0; h < c->n; h++)
-                    corda(53 + k + w_gshift + c->seq[h], k, h * c->sfas + ord * 330, 0, c->n > 1 ? 0.3f : 0.4f);
+                    corda(G_BASE + k + w_gshift + c->seq[h], k, h * c->sfas + ord * 330, 0, c->n > 1 ? 0.3f : 0.4f);
                 ord++;
             }
     }

@@ -18,7 +18,7 @@ int main(void)
         for (b = 0; b < 4; b++) {
             uint32_t keys = 0;
             long len = (long)(44100 * 4 * 60.0 / 132);
-            for (j = 0; j < 4; j++) if (CH[b][j]) keys |= 1u << (CH[b][j] - 53);
+            for (j = 0; j < 4; j++) if (CH[b][j] && (p >= 4 || j == 0 || j == 2)) keys |= 1u << (CH[b][j] - 53);
             en_note(RAD[b]);
             en_guitar(keys, 0);
             for (n = 0; n < len; n += 256) {

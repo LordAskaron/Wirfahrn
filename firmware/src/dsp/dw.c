@@ -350,11 +350,15 @@ static void chitarra_tasti(void)
     for (j = 0; j < G_VOCI; j++)
         if (voci[j].d && voci[j].tasto >= 0 && voci[j].ril < 0 && !(tasti >> voci[j].tasto & 1u))
             voci[j].ril = G_RIL;
-    if (c->tipo == G_NOTE)
+    if (c->tipo == G_NOTE) {
+        int ord = 0;                            /* tasti premuti insieme: una corda dopo l'altra, come una pennata */
         for (k = 0; k < EN_NTASTI_CH; k++)
-            if (nuovi >> k & 1u)
+            if (nuovi >> k & 1u) {
                 for (h = 0; h < c->n; h++)
-                    corda(53 + k + w_gshift + c->seq[h], k, h * c->sfas, 0, c->n > 1 ? 0.3f : 0.4f);
+                    corda(53 + k + w_gshift + c->seq[h], k, h * c->sfas + ord * 330, 0, c->n > 1 ? 0.3f : 0.4f);
+                ord++;
+            }
+    }
     if (!tasti)
         g_via = 0;
     else if (!g_prima)
